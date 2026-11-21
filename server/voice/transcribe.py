@@ -12,8 +12,8 @@ from server.config import VoiceConfig
 
 log = logging.getLogger(__name__)
 
-# No personal or finance data here: it goes to the transcription provider with every clip.
-HINT = "The speaker is talking to Ka, their personal assistant, about their life, work and money."
+# No prompt on purpose: on short or quiet clips the model returns the prompt as the transcript
+# (a spoken "hi" came back as the old hint sentence and was sent to Ka).
 # The provider reads the format from the file name, so it must match the recorded type.
 ACCEPTED = {
     "audio/mp4": "voice.mp4",
@@ -59,7 +59,6 @@ class OpenAITranscriber:
         kwargs: dict = {
             "model": self.cfg.model,
             "file": (name, audio, base_type(mime)),
-            "prompt": HINT,
         }
         if self.cfg.language:
             kwargs["language"] = self.cfg.language

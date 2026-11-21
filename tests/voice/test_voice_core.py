@@ -3,7 +3,7 @@ import openai
 
 from server.config import VoiceConfig
 from server.voice.clean import clean_transcript
-from server.voice.transcribe import HINT, OpenAITranscriber, TranscribeError, file_name_for
+from server.voice.transcribe import OpenAITranscriber, TranscribeError, file_name_for
 
 
 def test_silence_phrases_and_empty_text_are_dropped():
@@ -37,14 +37,15 @@ class FakeClient:
         return self.result
 
 
-def test_openai_transcriber_sends_named_file_model_and_hint():
+def test_openai_transcriber_sends_named_file_and_model_but_no_prompt():
     client = FakeClient(result=type("R", (), {"text": " Hello Ka "})())
     t = OpenAITranscriber(VoiceConfig(language="en"), "k", client=client)
     assert t.transcribe(b"x" * 2000, "audio/mp4") == " Hello Ka "
     call = client.calls[0]
     assert call["model"] == "gpt-4o-mini-transcribe"
     assert call["file"][0] == "voice.mp4" and call["file"][2] == "audio/mp4"
-    assert call["prompt"] == HINT and call["language"] == "en"
+    # a prompt comes back as the transcript of short or quiet clips ("hi" became the hint)
+    assert "prompt" not in call and call["language"] == "en"
 
 
 def test_provider_error_becomes_readable_transcribe_error():

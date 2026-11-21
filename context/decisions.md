@@ -394,6 +394,6 @@ Calls made in the build (see the plan's ledger rulings): opaque account ids `u_`
 
 - Voice starts as dictation for hands-free use in the car: tap the mic, speak, tap again, and the transcript is sent to Ka with no review step. Ka does not speak back. This replaces the v1 plan of the browser's own speech-to-text, which is unreliable in the iPhone home-screen app.
 - The phone records one clip and uploads it to `POST /api/voice/transcribe`, which uses OpenAI (`gpt-4o-mini-transcribe`, set in `config.yaml`); batch was chosen over live streaming because a weak mobile signal loses streamed words. Flag `voice`.
-- It works in every chat, finance ones included, so finance audio goes to OpenAI; the transcription hint carries no personal or finance data, and nothing is stored.
+- It works in every chat, finance ones included, so finance audio goes to OpenAI; no transcription prompt is sent (the model echoed it back for short clips), and nothing is stored.
 - The code sits in its own `voice` family (`server/voice/`, `ui/src/features/voice/`, `context/flows/voice/`) so a later live mode joins it. Plan: `Docs/superpowers/plans/2026-11-21-ka-voice-dictation.md`.
 

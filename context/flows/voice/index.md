@@ -12,7 +12,7 @@ sequenceDiagram
     P->>P: MediaRecorder, one clip (max 2 min)
     P->>V: multipart audio
     V->>T: transcribe(bytes, mime)
-    T->>O: voice.mp4 + hint
+    T->>O: voice.mp4, no prompt
     O-->>T: text
     V-->>P: {"text"} after clean_transcript
     P->>C: send(text), the usual chat stream
@@ -22,14 +22,14 @@ sequenceDiagram
 
 In the car the owner taps the mic. `useDictation.toggle` calls `startRecording` (`recorder.ts`): `getUserMedia` opens the mic, `pickMime` chooses `audio/mp4` (the only type iOS records), `MediaRecorder.start(1000)` collects a chunk every second (without a timeslice some iOS versions return an empty blob), and a screen wake lock stops iOS locking the screen after 30 s, which would end the recording. The placeholder reads `Listening 0:07` and the entity docks as the bright ring. A second tap stops it; the mic tracks and the wake lock are released at once, so the mic indicator goes off and the car's Bluetooth leaves call mode. A clip under 1 s is dropped without uploading.
 
-`api.transcribe` posts the blob. The route (behind flag `voice`) counts the call against a 30 per 10 minutes limit per account, checks the type with `file_name_for` (OpenAI reads the format from the file name, so `audio/mp4` must arrive as `voice.mp4`), refuses bodies under 1 KB or over 10 MB (an oversize body gets 413 in `app.py` before it is spooled), then runs `OpenAITranscriber.transcribe` in a worker thread. The model is `voice.model` in `config.yaml` (`gpt-4o-mini-transcribe` by default) with a fixed hint naming Ka. `clean_transcript` drops empty text and the phrases speech models invent over silence ("Thank you for watching."). The text comes back, `ChatPage` passes it to `send`, and it appears as the owner's bubble before Ka thinks.
+`api.transcribe` posts the blob. The route (behind flag `voice`) counts the call against a 30 per 10 minutes limit per account, checks the type with `file_name_for` (OpenAI reads the format from the file name, so `audio/mp4` must arrive as `voice.mp4`), refuses bodies under 1 KB or over 10 MB (an oversize body gets 413 in `app.py` before it is spooled), then runs `OpenAITranscriber.transcribe` in a worker thread. The model is `voice.model` in `config.yaml` (`gpt-4o-mini-transcribe` by default). `clean_transcript` drops empty text and the phrases speech models invent over silence ("Thank you for watching."). The text comes back, `ChatPage` passes it to `send`, and it appears as the owner's bubble before Ka thinks.
 
 ## Why this way
 
 - **Batch, not browser speech recognition.** The browser's own recognizer is unreliable in the iPhone home-screen app, stops after short pauses and punctuates poorly. Live streaming would show words sooner but loses them when the mobile signal drops; a recorded clip survives and can be retried.
 - **No review step.** The owner wants hands-free: the transcript is sent as is. The bubble shows what Ka heard, and writes still need the Yes tap.
 - **Chat flow untouched.** Transcription is its own call, so the chat's 409/429 rules, private routing and approvals apply to spoken messages unchanged.
-- **Hint without personal data.** Account and merchant names would help accuracy but are finance data the private routing keeps off cloud models. The audio itself does go to OpenAI, in finance chats too (owner's call). `voice.base_url` can later point at a local OpenAI-compatible Whisper server.
+- **No prompt.** A transcription prompt helps spell names, but on short or quiet clips the model returns the prompt itself as the transcript: a spoken "hi" came back as the hint sentence and went to Ka. So no prompt is sent. The audio goes to OpenAI, in finance chats too (owner's call). `voice.base_url` can later point at a local OpenAI-compatible Whisper server.
 - **Nothing kept.** The clip lives only for the request (Starlette spools a clip over 1 MB, about a minute, to an unnamed temp file deleted when the request ends); logs carry size, type and seconds, never text.
 
 ## Failure cases
