@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { registerDraft, takeDraft } from '../auth/session'
 import { Icon } from '../../lib/icons'
+import type { Dictation } from '../voice/dictation'
+import { MicButton } from '../voice/MicButton'
 
 export function Composer({
   disabled,
@@ -9,6 +11,7 @@ export function Composer({
   placeholder,
   chrome,
   onFocusChange,
+  voice,
 }: {
   disabled: boolean
   onSend: (t: string) => void
@@ -17,6 +20,8 @@ export function Composer({
   chrome: 'on' | 'dim' | 'off'
   /** focused, or still holding text after losing focus: the design's "typing" phase */
   onFocusChange: (typing: boolean) => void
+  /** present only while flag voice is on: the mic takes the send button's place in an empty box */
+  voice?: { state: Dictation; onToggle: () => void; onDiscard: () => void }
 }) {
   const [text, setText] = useState('')
   useEffect(() => {
@@ -38,6 +43,8 @@ export function Composer({
     onFocusChange(false)
     onSend(t)
   }
+  const speaking = voice !== undefined && voice.state.s !== 'idle' && voice.state.s !== 'failed'
+  const showMic = voice !== undefined && !text.trim()
   return (
     <div className="composer" data-docked={docked} data-chrome={chrome} data-busy={disabled}>
       <input
@@ -45,15 +52,23 @@ export function Composer({
         aria-label="Message Ka"
         placeholder={placeholder}
         value={text}
+        readOnly={speaking}
         enterKeyHint="send"
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          if (voice?.state.s === 'failed') voice.onDiscard() // typing instead drops the unsent clip
+          setText(e.target.value)
+        }}
         onFocus={() => onFocusChange(true)}
         onBlur={() => onFocusChange(text.trim() !== '')}
         onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && submit()}
       />
-      <button type="button" aria-label="Send" onClick={submit} disabled={disabled || !text.trim()}>
-        <Icon name="send" />
-      </button>
+      {showMic ? (
+        <MicButton state={voice.state} disabled={disabled} onToggle={voice.onToggle} />
+      ) : (
+        <button type="button" aria-label="Send" onClick={submit} disabled={disabled || !text.trim()}>
+          <Icon name="send" />
+        </button>
+      )}
     </div>
   )
 }

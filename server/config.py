@@ -57,6 +57,17 @@ class GoogleConfig(BaseModel):
         return v.expanduser()
 
 
+class VoiceConfig(BaseModel):
+    """Speech-to-text for the chat mic. base_url can point at a local OpenAI-compatible server."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    provider: Literal["openai"] = "openai"
+    model: str = "gpt-4o-mini-transcribe"
+    base_url: str | None = None
+    language: str | None = None  # ISO 639-1, e.g. "en"; unset lets the model detect it
+
+
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -66,6 +77,7 @@ class Config(BaseModel):
     private_models: list[ModelConfig] = []  # tried in order for finance conversations
     prices: dict[str, Price] = {}  # model id -> price; lets the loop cost cap see every call
     google: GoogleConfig | None = None
+    voice: VoiceConfig = VoiceConfig()
     ui_hosts: list[str] = []
     # Set by server.users.user_config: data_repo then points at users/<user_id> and repo_root at
     # the shared data repo, which holds the database and the denylist.

@@ -157,6 +157,8 @@ button:disabled { cursor: default; }
 .composer[data-docked="true"] input { padding-left: 56px; }
 .composer button { position: absolute; right: 6px; bottom: 6px; transition: opacity 200ms ease; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 10px; background: transparent; color: var(--t2); }
 .composer[data-busy="true"] button { opacity: .3; }
+.composer .mic[data-state="starting"], .composer .mic[data-state="recording"] { color: var(--lapis-hi); }
+.composer .mic:disabled { opacity: .3; }
 
 /* the Ka entity, as in the design prototype: positioned inside the 720px chat area */
 .entity-stage { position: absolute; inset: 0 20px var(--dock-b); pointer-events: none; z-index: 1; } /* bottom inset here, not in each top: a resize starts no transition */

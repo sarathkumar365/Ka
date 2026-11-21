@@ -10,6 +10,7 @@ flags:
   web_search: false
   movies: false
   loops: false
+  voice: false
 ui_hosts: []  # extra Host names the UI accepts, e.g. a tailscale hostname
 models:
   # Each task uses the cheapest model that passes its evals. Chat: Haiku on OpenRouter with zero
@@ -24,5 +25,8 @@ private_models:  # finance conversations, tried in order; an Ollama entry can go
 # cap uses it; a model not listed counts at the dearest price here. Leave empty to skip estimates.
 # prices:
 #   set-me: {input_per_m: 0.15, output_per_m: 0.60}
+# Speech-to-text for the chat mic (flag voice), key from OPENAI_API_KEY. base_url can later point
+# at a local OpenAI-compatible Whisper server.
+# voice: {provider: openai, model: "gpt-4o-mini-transcribe", language: en}
 google:  # Drive statement inbox and Sheet copy; each account sets its folder and Sheet in Settings
   client_file: set-me  # path to the OAuth desktop client JSON, kept outside the repo

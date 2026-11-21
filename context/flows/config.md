@@ -19,6 +19,10 @@ flowchart LR
 
 Feature flags are plain booleans in `flags`; a missing flag means off, unknown names are rejected, and every check goes through `server.flags.is_on` (see `flags.md`). Settings shows the known flags read-only; they are changed only in the file. API keys are listed by name in `.env.example`.
 
+## Voice
+
+`voice:` sets speech-to-text for the chat mic (flag `voice`): `provider: openai`, `model` (default `gpt-4o-mini-transcribe`), optional `language` and `base_url`. The key is `OPENAI_API_KEY`. `base_url` can point at a local OpenAI-compatible Whisper server later with no code change. See [voice](voice/index.md).
+
 ## Model tiers
 
 `Config.model_for(task)` picks a model by task type, not by another model: `chat` is `models.default`, `small` (nightly extraction, page summaries) and `grader` (eval judge) fall back to the default when not set. Finance chats and category suggestions keep using the private chain, because they carry finance data. OpenRouter-only options on a model: `zdr`, `only`, `fallbacks` (sent as the `models` list, so OpenRouter tries backups in order), `cache` (the system prompt becomes a text part with `cache_control: ephemeral`) and `reasoning` (`low|medium|high` thinking effort, e.g. on the private finance model). The adapter reads `usage.cost` and `prompt_tokens_details.cached_tokens` into `Usage`, and tracing records them.

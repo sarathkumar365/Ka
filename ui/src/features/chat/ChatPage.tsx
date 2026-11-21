@@ -13,6 +13,8 @@ import { Markdown } from './Markdown'
 import { initialState, reduce, type ChatItem, type Phase } from './state'
 import { ToolLine } from './ToolLine'
 import { useTypewriter } from './useTypewriter'
+import type { Dictation } from '../voice/dictation'
+import { useDictation } from '../voice/useDictation'
 
 /** The composer doubles as the status line while Ka works (design: Thinking, Searching). */
 const RUNNING: Record<string, string> = {
@@ -35,7 +37,14 @@ const RUNNING: Record<string, string> = {
   import_statement: 'Preparing a statement import',
 }
 
-function placeholderFor(phase: Phase, hasItems: boolean, tool?: string): string {
+const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+
+function placeholderFor(phase: Phase, hasItems: boolean, tool?: string, voice?: Dictation, seconds = 0): string {
+  if (phase === 'idle' && voice) {
+    if (voice.s === 'starting' || voice.s === 'recording') return `Listening ${clock(seconds)}`
+    if (voice.s === 'sending') return 'Transcribing'
+    if (voice.s === 'failed') return voice.message
+  }
   if (phase === 'thinking') return 'Thinking'
   if (phase === 'searching') return (tool && RUNNING[tool]) || 'Working'
   if (phase === 'waiting') return 'Answer yes or no above' // the box cannot send until then
@@ -51,6 +60,8 @@ export function ChatPage() {
   const nav = useNavigate()
   const qc = useQueryClient()
   const { data: onboarding } = useQuery({ queryKey: keys.onboarding, queryFn: api.onboardingStatus, retry: false })
+  const { data: settings } = useQuery({ queryKey: keys.settings, queryFn: api.settings })
+  const voiceOn = settings?.flags.voice === true
   const [state, dispatch] = useReducer(reduce, initialState)
   const [loading, setLoading] = useState(false) // history of the opened chat is on its way
   const abort = useRef<AbortController | null>(null)
@@ -137,6 +148,12 @@ export function ChatPage() {
     [state.conversationId, nav, qc],
   )
 
+  const dictation = useDictation(send, (message) => dispatch({ type: 'error', message }))
+  const { discard } = dictation
+  // a clip from one chat must never post into the next one
+  useEffect(() => discard(), [id, discard])
+  const dictating = dictation.state.s !== 'idle'
+
   const decide = (approvalId: string, approve: boolean) => {
     dispatch({ type: 'decide', approvalId, approve })
     api.answerApproval(approvalId, approve).catch(() =>
@@ -179,7 +196,7 @@ export function ChatPage() {
   }
   return (
     <div className="chat col" data-typing={typing}>
-      <Entity mode={entityMode(state.phase, !empty, typing)} />
+      <Entity mode={entityMode(state.phase, !empty, typing, dictating && dictation.state.s !== 'failed')} />
       <div
         className="msgs"
         ref={scroller}
@@ -204,7 +221,7 @@ export function ChatPage() {
           ))}
         </div>
       </div>
-      {empty && !busy && (
+      {empty && !busy && !dictating && (
         <div className="empty">
           {emptyState(onboarding) === 'setup' ? (
             <>
@@ -226,15 +243,16 @@ export function ChatPage() {
       )}
       {/* the placeholder is the visible status; this line reads it out to screen readers */}
       <div className="vh" role="status">
-        {busy ? placeholderFor(state.phase, !empty, lastTool) : ''}
+        {busy || dictating ? placeholderFor(state.phase, !empty, lastTool, dictation.state, dictation.seconds) : ''}
       </div>
       <Composer
         disabled={busy}
         onSend={send}
-        docked={state.phase !== 'searching' && (!empty || busy)}
-        placeholder={placeholderFor(state.phase, !empty, lastTool)}
-        chrome={!empty || busy ? 'on' : typing ? 'off' : 'dim'}
+        docked={state.phase !== 'searching' && (!empty || busy || dictating)}
+        placeholder={placeholderFor(state.phase, !empty, lastTool, dictation.state, dictation.seconds)}
+        chrome={!empty || busy || dictating ? 'on' : typing ? 'off' : 'dim'}
         onFocusChange={setTyping}
+        voice={voiceOn ? { state: dictation.state, onToggle: dictation.toggle, onDiscard: discard } : undefined}
       />
     </div>
   )

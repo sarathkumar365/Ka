@@ -30,6 +30,7 @@
 | data repo | `flows/data-repo.md` | `server/integrations/data_repo/{loader,writer}.py`, `server/integrations/data_repo/schemas/*`, `server/users.py`, `server/users_starter/*` |
 | login | `flows/login.md` | `ui/src/features/auth/*`, `ui/src/app/{Shell,routes}.tsx`, `server/auth/*`, `server/api/{auth,deps}.py`, `server/users.py`, `server/locks.py`, `server/jobs.py`, `server/store/migrations.py` |
 | tracing | `flows/tracing.md` | `server/tracing.py`, `server/agent/loop.py` |
+| voice | `flows/voice/index.md` | `server/voice/*`, `server/api/voice.py`, `ui/src/features/voice/*`, `ui/src/features/chat/{Composer,ChatPage}.tsx`, `ui/src/features/chat/entityStyle.ts` |
 | flags | `flows/flags.md` | `server/flags.py`, `server/api/settings.py` |
 | config | `flows/config.md` | `server/config.py`, `server/env.py`, `config.example.yaml` |
 | commit guard | `flows/commit-guard.md` | `scripts/commit_guard.py`, `scripts/hooks/pre-commit` |

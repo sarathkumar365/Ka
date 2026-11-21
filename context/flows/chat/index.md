@@ -24,6 +24,8 @@ The person types "relabel account A-01". The model calls `propose_change`; the l
 
 One element, the Ka entity, changes shape per phase: a blob on the empty home, the composer's border while typing, a ring while thinking, a sliding bar while a tool runs, a halo while waiting for a yes. The composer's placeholder carries the status. Everything is measured from one bottom value so it lines up on iPhones, and the thread follows new text only while the reader is at the end. Details: [entity.md](entity.md).
 
+With flag `voice` on, the mic takes the send button's place in an empty box; a spoken message is transcribed first and then sent through this flow unchanged ([voice flow](../voice/index.md)).
+
 ## Why this way
 
 - **Loop unchanged.** The loop's `approve` callback is synchronous, so the web layer blocks a worker thread instead of changing the loop. Cost: one thread per running turn.

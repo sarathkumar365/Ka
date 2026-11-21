@@ -25,6 +25,7 @@ FLAGS: dict[str, FlagInfo] = {
     "web_search": FlagInfo("Web search and page reading"),
     "movies": FlagInfo("Movies toolkit (TMDB)"),
     "loops": FlagInfo("Scheduled tasks that run on their own"),
+    "voice": FlagInfo("Mic button in chat: speak a message to Ka"),
 }
 
 

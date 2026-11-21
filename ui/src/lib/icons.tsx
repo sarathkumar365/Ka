@@ -25,6 +25,13 @@ const shapes = {
   close: <path d="M5 5l10 10M15 5L5 15" />,
   chevron: <path d="M8 6l4 4-4 4" />,
   send: <path d="M10 15V5M6 9l4-4 4 4" />,
+  mic: (
+    <>
+      <rect x="7.5" y="3" width="5" height="9" rx="2.5" />
+      <path d="M5 10a5 5 0 0 0 10 0M10 15v2" />
+    </>
+  ),
+  stop: <rect x="6" y="6" width="8" height="8" rx="1.5" />,
   check: <path d="M5 10.5l3.2 3L15 7" />,
   dash: <path d="M5 10h10" />,
 } satisfies Record<string, ReactNode>

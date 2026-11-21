@@ -224,6 +224,18 @@ export const api = {
     }
     return res.json()
   },
+  /** One recorded clip to its text; the chat stream sends the text as usual. */
+  async transcribe(blob: Blob, signal?: AbortSignal): Promise<{ text: string }> {
+    const ext = blob.type.includes('webm') ? 'webm' : 'mp4'
+    const form = new FormData()
+    form.append('audio', blob, `voice.${ext}`)
+    const res = await fetch('/api/voice/transcribe', { method: 'POST', body: form, signal })
+    if (res.status === 401) onUnauthorized()
+    if (!res.ok) {
+      throw new ApiError(res.status, await readDetail(res))
+    }
+    return res.json()
+  },
   answerApproval: (id: string, approve: boolean) => post(`/approvals/${id}`, { approve }),
   authStatus: () =>
     call<AuthStatus>('/auth/status').then((s) => {

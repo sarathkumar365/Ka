@@ -14,3 +14,11 @@ test('entity tops are plain percentages, so a keyboard opening never starts a tr
     expect(entityStyle(mode, 0, false).t).not.toContain('var(')
   expect(entityStyle('typing', 0, false).t).toBe('calc(100% - 80px)')
 })
+
+test('listening docks the entity as the bright waiting ring', () => {
+  expect(entityMode('idle', false, false, true)).toBe('listening')
+  expect(entityMode('idle', true, true, true)).toBe('listening')
+  const { tr: _a, tr2: _b, ...listen } = entityStyle('listening', 0, false)
+  const { tr: _c, tr2: _d, ...wait } = entityStyle('waiting', 0, false)
+  expect(listen).toEqual(wait)
+})

@@ -1,9 +1,11 @@
 import type { Phase } from './state'
 
 /** Port of `entity()` in Design/extracted/app.html: geometry per phase, inside the 720px chat area. */
-export type EntityMode = 'empty' | 'typing' | 'thinking' | 'searching' | 'answering' | 'waiting' | 'docked'
+export type EntityMode = 'empty' | 'typing' | 'thinking' | 'searching' | 'answering' | 'waiting' | 'docked' | 'listening'
 
-export function entityMode(phase: Phase, hasItems: boolean, typing: boolean): EntityMode {
+/** `listening`: the mic is recording or its clip is uploading (only while Ka itself is idle). */
+export function entityMode(phase: Phase, hasItems: boolean, typing: boolean, listening = false): EntityMode {
+  if (phase === 'idle' && listening) return 'listening'
   if (phase === 'idle') return hasItems ? 'docked' : typing ? 'typing' : 'empty'
   return phase
 }
@@ -67,7 +69,7 @@ export function entityStyle(mode: EntityMode, beat: number, sw: boolean): Entity
     Object.assign(e, { l: sw ? 'calc(100% - 64px)' : '20px', t: 'calc(100% - 36px)', w: '44px', h: '5px', r: '3px', bw: '2.5px', bg: 'var(--lapis)' })
     left = '900ms ease-in-out'
   }
-  if (mode === 'waiting')
+  if (mode === 'waiting' || mode === 'listening')
     Object.assign(e, { l: '15px', t: 'calc(100% - 65px)', w: '26px', h: '26px', r: '13px', bc: 'var(--lapis-hi)', sh: '0 0 0 5px var(--lapis-wash)' })
   return {
     ...e,

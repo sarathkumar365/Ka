@@ -15,6 +15,7 @@ from server.config import Config
 from server.flags import is_on
 from server.jobs import account_ids, for_each_account
 from server.store.db import Db
+from server.voice.transcribe import Transcriber, build_transcriber
 
 
 class SPAStatic(StaticFiles):
@@ -33,6 +34,7 @@ UPLOAD_LIMIT = 5 * 10 * 1024 * 1024 + 1024 * 1024  # five files of 10 MB plus fo
 # The onboarding send also carries up to five 60k memory pastes and the basics.
 UPLOAD_PATHS = {
     "/api/intake/onboarding": UPLOAD_LIMIT + 5 * 60_000 + 64 * 1024,
+    "/api/voice/transcribe": 10 * 1024 * 1024 + 64 * 1024,  # voice.MAX_AUDIO plus form overhead
 }
 SECURITY_HEADERS = {
     "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; "
@@ -50,11 +52,23 @@ def create_app(
     start_scheduler: bool = False,
     private_factory: Callable[[], Adapter] | None = None,
     small_factory: Callable[[], Adapter] | None = None,
+    transcriber_factory: Callable[[Config], Transcriber] | None = None,
 ) -> FastAPI:
     from server.auth.middleware import require_session
     from server.tracing import traced_factory
 
-    from . import activity, auth, chat, conversations, google, intake, loops, onboarding, pending
+    from . import (
+        activity,
+        auth,
+        chat,
+        conversations,
+        google,
+        intake,
+        loops,
+        onboarding,
+        pending,
+        voice,
+    )
     from . import settings as settings_api
     from .approvals import ApprovalBroker
 
@@ -117,6 +131,7 @@ def create_app(
     app.state.cfg = cfg
     app.state.adapter_factory = adapter_factory
     app.state.private_factory = private_factory
+    app.state.transcriber_factory = transcriber_factory or (lambda c: build_transcriber(c.voice))
     app.state.broker = ApprovalBroker()
     app.state.approval_timeout = approval_timeout
     app.state.running = set()
@@ -136,6 +151,7 @@ def create_app(
         onboarding,
         loops,
         google,
+        voice,
     ):
         app.include_router(module.router, prefix="/api")
     if UI_DIST.is_dir():
