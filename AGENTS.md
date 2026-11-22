@@ -31,3 +31,8 @@ Never load any `*.interview.md` file (keeps context lean).
 ## Docs
 - When a flow changes, update its `context/flows/` doc in the same commit (use the `flow-docs` skill).
 - Tests: keep them few. One test per risky behaviour (money, parsing, guard, store), not per function.
+
+## Issues
+- `context/issues/tracker.md` tracks every known issue, with evidence, bucket and status. Read it before working on agent behaviour, memory, tools or routing.
+- Found an issue? Add it there (next free `KA-NNN`, one bucket, evidence by conversation and message id, no personal data).
+- Fixed one? Set its status to `fixed` with the commit hash in the same commit. `verified` only after it is checked in real use.

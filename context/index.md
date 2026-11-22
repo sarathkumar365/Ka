@@ -5,6 +5,7 @@
 | `decisions.md` | Why each choice was made: redacted design spec plus dated addenda (steps 1-3, UI, intake, first-run, Google, categories, private routing, send-once) |
 | `conventions.md` | Code style, testing, naming |
 | `flows/` | One doc per core flow (see below) |
+| `issues/tracker.md` | Every known issue: bucket, severity, evidence, status (`open`, `in-progress`, `fixed`, `verified`, `wontfix`). Every agent adds what it finds and updates status when it fixes one |
 
 ## Flows
 
