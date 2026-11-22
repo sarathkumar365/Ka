@@ -280,7 +280,12 @@ here; any change that fixes one updates its status in the same commit.
 - **Status:** fixed (`4e7ba43`, 2026-11-21)
 - **Severity:** medium
 - **Evidence:** `C-20261121-1693dd6ab24e7cfe` msg 88: the user message is the old hint sentence
-  ("The speaker is talking to Ka, their personal assistant, ..."), not what was said.
+  ("The speaker is talking to Ka, their personal assistant, ..."), not what was said (the owner
+  said "hi"). msg 89: Ka answered the hint as if it were the question. Server log for that turn:
+  `POST /api/voice/transcribe` 200, then `POST /api/chat` 200, so the echo passed
+  `clean_transcript` and was sent with no review step.
+- **Cause:** OpenAI transcription models return the `prompt` as the transcript for short or quiet
+  clips. The prompt was the fixed hint added in `e3f7ef7`.
 - **Fix:** `server/voice/transcribe.py` sends no prompt.
 - **Next:** mark `verified` after a short "hi" on the phone transcribes correctly.
 
