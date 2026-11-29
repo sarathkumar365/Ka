@@ -26,21 +26,21 @@ here; any change that fixes one updates its status in the same commit.
 
 | ID | Bucket | Title | Severity | Status |
 |---|---|---|---|---|
-| KA-001 | Context | System prompt has a thin picture of the owner | high | in-progress |
-| KA-002 | Memory | A correction in chat is not kept | high | in-progress |
-| KA-003 | Memory | Extraction copies profile and jobs into memory, with duplicates | medium | in-progress |
-| KA-004 | Memory | Extraction reads assistant and tool output as evidence | medium | in-progress |
-| KA-005 | Memory | Ka learns only overnight | medium | in-progress |
-| KA-006 | Tools | "Find jobs" answered with the owner's own work history | high | in-progress |
+| KA-001 | Context | System prompt has a thin picture of the owner | high | fixed |
+| KA-002 | Memory | A correction in chat is not kept | high | fixed |
+| KA-003 | Memory | Extraction copies profile and jobs into memory, with duplicates | medium | fixed |
+| KA-004 | Memory | Extraction reads assistant and tool output as evidence | medium | fixed |
+| KA-005 | Memory | Ka learns only overnight | medium | fixed |
+| KA-006 | Tools | "Find jobs" answered with the owner's own work history | high | fixed |
 | KA-007 | Tools | News question searched past chats first | medium | open |
-| KA-008 | Tools | `web_search` called with `limit: 10` over the schema max of 5 | low | in-progress |
-| KA-009 | Tools | Core toolkit text claims web search when the flag is off | low | in-progress |
-| KA-010 | Prompt | Ka offers to act instead of acting | medium | in-progress |
+| KA-008 | Tools | `web_search` called with `limit: 10` over the schema max of 5 | low | fixed |
+| KA-009 | Tools | Core toolkit text claims web search when the flag is off | low | fixed |
+| KA-010 | Prompt | Ka offers to act instead of acting | medium | fixed |
 | KA-011 | Routing | Finance toolkit loaded for news and a crypto price | high | fixed |
 | KA-012 | Routing | Chat stuck on the private model, no reply | high | fixed |
 | KA-013 | Prompt | Ka offered web search while web was off | medium | fixed |
-| KA-014 | Model | One small model does every job | medium | in-progress |
-| KA-015 | Feedback | No eval cases for the behaviour failures above | high | in-progress |
+| KA-014 | Model | One small model does every job | medium | fixed |
+| KA-015 | Feedback | No eval cases for the behaviour failures above | high | fixed |
 | KA-016 | Voice | Short clip came back as the transcription prompt and was sent | medium | fixed |
 | KA-017 | Ops | OpenRouter key expired: private chats and their extraction fail | high | open |
 | KA-018 | Ops | Phone UI fixes not checked on a real iPhone | medium | fixed |
@@ -64,7 +64,7 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-001 System prompt has a thin picture of the owner
 
-- **Status:** in-progress
+- **Status:** fixed (`055745b`, 2026-11-28); evals E-001, E-005, E-106 not yet run live.
 - **Severity:** high
 - **Found:** 2026-11-21, review of phone chats
 - **Symptom:** asked for jobs at their level, Ka described the owner as "mid-to-senior" and
@@ -78,14 +78,14 @@ here; any change that fixes one updates its status in the same commit.
   records fetched mid-turn.
 - **Industry pattern:** a short always-present user card ("core memory"), kept current by the
   system, plus retrieval for detail.
-- **Fix:** prompt carries core-topic memory plus untopiced entries and a one-line list of other topics; `read_memory` reads the rest. Fix on branch fix/22nov-fixes (uncommitted); eval E-001, E-005, E-106 not yet run live.
+- **Fix:** prompt carries core-topic memory plus untopiced entries and a one-line list of other topics; `read_memory` reads the rest. Fix in 055745b; eval E-001, E-005, E-106 not yet run live.
 - **Related:** KA-002, KA-003, KA-006.
 
 ## Memory
 
 ### KA-002 A correction in chat is not kept
 
-- **Status:** in-progress. Fix on branch fix/22nov-fixes (uncommitted); eval E-002 not yet run live.
+- **Status:** fixed (`055745b`, 2026-11-28); eval E-002 not yet run live.
 - **Severity:** high
 - **Found:** 2026-11-21
 - **Symptom:** "Im not senior" was acknowledged but not saved. The next chat, two minutes later,
@@ -103,7 +103,7 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-003 Extraction copies profile and jobs into memory, with duplicates
 
-- **Status:** in-progress. Fix on branch fix/22nov-fixes (uncommitted); eval E-003 not yet run live.
+- **Status:** fixed (`055745b`, 2026-11-28); eval E-003 not yet run live.
 - **Severity:** medium
 - **Found:** 2026-11-21
 - **Symptom:** after one "what do you know about me" chat, memory gained 11 entries that repeat
@@ -123,8 +123,8 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-004 Extraction reads assistant and tool output as evidence
 
-- **Status:** in-progress
-- **Note:** Fix on branch fix/22nov-fixes (uncommitted); eval E-004 not yet run live.
+- **Status:** fixed (`055745b`, 2026-11-28)
+- **Note:** Fix in 055745b; eval E-004 not yet run live.
 - **Severity:** medium
 - **Found:** 2026-11-21
 - **Evidence:**
@@ -138,8 +138,8 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-005 Ka learns only overnight
 
-- **Status:** in-progress
-- **Note:** Fix on branch fix/22nov-fixes (uncommitted); eval E-005 not yet run live. Partly addressed: in-chat saving and a shorter extraction interval; today's chats are still read the next day.
+- **Status:** fixed (`055745b`, 2026-11-28)
+- **Note:** Fix in 055745b; eval E-005 not yet run live. Partly addressed: in-chat saving and a shorter extraction interval; today's chats are still read the next day.
 - **Severity:** medium
 - **Found:** 2026-11-21
 - **Evidence:** `server/api/app.py` `_jobs`: extraction runs hourly per account and catches up to
@@ -150,7 +150,7 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-006 "Find jobs" answered with the owner's own work history
 
-- **Status:** in-progress. Fix on branch fix/22nov-fixes (uncommitted); eval E-006a, E-006b not yet
+- **Status:** fixed (`055745b`, 2026-11-28); eval E-006a, E-006b not yet
   run live. Core shrank to six tools; `get_jobs` became `profile_work_history` in a `profile`
   toolkit that is loaded on demand, and a `jobs` toolkit adds `jobs_find_postings`.
 - **Severity:** high
@@ -177,7 +177,7 @@ here; any change that fixes one updates its status in the same commit.
   `search_conversations {"query": "news top headlines today"}`, msg 27 answer "I don't have any
   saved news in your personal data" and asks again.
 - **Root cause:** same as KA-006: the model picks a tool by keyword, not by task.
-- **Note:** on branch fix/22nov-fixes (uncommitted), past-chat search is no longer always loaded:
+- **Note:** in 055745b, past-chat search is no longer always loaded:
   it is `profile_search_conversations` in the `profile` toolkit, whose index line says "Not for:
   job postings (jobs), news". Re-check with a news question in the pending live eval before
   changing the status.
@@ -185,7 +185,7 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-008 `web_search` called with `limit: 10` over the schema max of 5
 
-- **Status:** in-progress. Fix on branch fix/22nov-fixes (uncommitted); eval E-008 not yet run live.
+- **Status:** fixed (`055745b`, 2026-11-28); eval E-008 not yet run live.
 - **Severity:** low
 - **Found:** 2026-11-21
 - **Evidence:** `C-20261121-dd8e5943480ef81e` msg 51 (`limit: 10`), msg 52 error "limit: Input
@@ -196,7 +196,7 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-009 Core toolkit text claims web search when the flag is off
 
-- **Status:** in-progress. Fix on branch fix/22nov-fixes (uncommitted); eval E-009 not yet run live.
+- **Status:** fixed (`055745b`, 2026-11-28); eval E-009 not yet run live.
 - **Severity:** low
 - **Found:** 2026-11-21
 - **Evidence:** `server/toolkits/core/manifest.yaml:2` description is hand-written and lists
@@ -208,7 +208,7 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-010 Ka offers to act instead of acting
 
-- **Status:** in-progress. Fix on branch fix/22nov-fixes (uncommitted); eval E-010, E-101..E-108
+- **Status:** fixed (`055745b`, 2026-11-28); eval E-010, E-101..E-108
   not yet run live.
 - **Severity:** medium
 - **Found:** 2026-11-21
@@ -258,17 +258,15 @@ here; any change that fixes one updates its status in the same commit.
 - **Fix:** `server/agent/adapters/chain.py` raises `PrivateUnavailable` with a message the
   person sees.
 - **Next:** mark `verified` once a private chat with a dead key shows the message on the phone.
-- **Note:** patch removed; toolkit index now generated with Not for lines (branch fix/22nov-fixes,
-  uncommitted); eval E-011a/b not yet run live.
-- **Note:** private chain removed with the private model route (KA-014, branch fix/22nov-fixes,
-  uncommitted): finance chats now use `models.chat`, so this failure mode is gone.
+- **Note:** patch removed; toolkit index now generated with Not for lines (055745b); eval E-011a/b not yet run live.
+- **Note:** private chain removed with the private model route (KA-014, 055745b): finance chats now use `models.chat`, so this failure mode is gone.
 - **Related:** KA-011, KA-014, KA-017.
 
 ## Model
 
 ### KA-014 One small model does every job
 
-- **Status:** in-progress (branch fix/22nov-fixes)
+- **Status:** fixed (`055745b`, 2026-11-28); eval runs pending live.
 - **Severity:** medium
 - **Evidence:** `config.yaml` `models.default` is `openai gpt-5.4-mini`; no `small` model, so
   extraction and summaries also use it (`server/api/app.py` falls back to the chat model).
@@ -276,14 +274,14 @@ here; any change that fixes one updates its status in the same commit.
 - **Industry pattern:** tiering: stronger model for the conversation, cheap one for routine work.
 - **Fix:** models chosen per task category (`Config.model_for`, `JOB_CATEGORY` in
   `server/config.py`; picks in `config.example.yaml`); the private model route removed.
-- **Note:** Fix on branch fix/22nov-fixes (uncommitted); eval (none specific; full suite) not yet
+- **Note:** Fix in 055745b; eval (none specific; full suite) not yet
   run live. Model slugs are `set-me` until checked at setup.
 
 ## Feedback
 
 ### KA-015 No eval cases for the behaviour failures above
 
-- **Status:** in-progress. Fix on branch fix/22nov-fixes (uncommitted); eval all cases in
+- **Status:** fixed (`055745b`, 2026-11-28); eval all cases in
   `tests/evals/cases_issues.py` and `tests/evals/cases_style.py` not yet run live.
 - **Severity:** high
 - **Evidence:** `tests/evals/` has a harness, cases and a judge, but no case for job search
@@ -337,13 +335,13 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-019 Tracing not set up and no feedback on replies
 
-- **Status:** in-progress
+- **Status:** in-progress (code in `055745b`; Langfuse setup and hand checks are the owner's)
 - **Severity:** medium
 - **Evidence:** no Langfuse keys in `.env`, so no traces exist to review; replies had no rating,
   so bad chats were found only by the owner reading them. Design doc 14 Nov 2026 calls the tracing
   part "KA-015"; the tracker's KA-015 is eval cases.
 - **Fix:** tracing code and feedback (thumbs and note, `user-feedback` score) exist behind flags
   `tracing` and `feedback`. Owner setup steps and hand checks in `Docs/post-build-setup.md` step 5.
-- **Note:** Fix on branch fix/22nov-fixes (uncommitted); eval (none) not yet run live. Langfuse not
+- **Note:** Fix in 055745b; eval (none) not yet run live. Langfuse not
   yet installed, hand checks not yet done.
 - **Related:** KA-015.
