@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { initialState, reduce, type ChatAction } from './state'
+import { initialState, pendingReply, reduce, type ChatAction } from './state'
 
 const run = (actions: ChatAction[]) => actions.reduce(reduce, initialState)
 
@@ -7,9 +7,9 @@ test('a full turn builds items and walks the phases', () => {
   let s = run([{ type: 'send', text: 'hi' }])
   expect(s.phase).toBe('thinking')
   s = reduce(s, { type: 'conversation', id: 'C-1' })
-  s = reduce(s, { type: 'tool_call', name: 'get_jobs', args: {} })
+  s = reduce(s, { type: 'tool_call', name: 'profile_work_history', args: {} })
   expect(s.phase).toBe('searching')
-  s = reduce(s, { type: 'tool_result', name: 'get_jobs', result: '[]' })
+  s = reduce(s, { type: 'tool_result', name: 'profile_work_history', result: '[]' })
   s = reduce(s, { type: 'approval', approvalId: 'a1', summary: 'S', diff: 'D' })
   expect(s.phase).toBe('waiting')
   s = reduce(s, { type: 'decide', approvalId: 'a1', approve: true })
@@ -27,4 +27,22 @@ test('an error becomes a notice and returns to idle', () => {
   const s = run([{ type: 'send', text: 'x' }, { type: 'error', message: 'no credits' }])
   expect(s.phase).toBe('idle')
   expect(s.items.at(-1)).toEqual({ kind: 'notice', text: 'no credits' })
+})
+
+test('pendingReply: on for the whole wait, off for answer, pending approval, error and idle', () => {
+  const sent = run([{ type: 'send', text: 'hi' }])
+  expect(pendingReply(sent.items, sent.phase)).toBe(true)
+  const tool = reduce(sent, { type: 'tool_call', name: 't', args: {} })
+  expect(pendingReply(tool.items, tool.phase)).toBe(true)
+  const asked = reduce(tool, { type: 'approval', approvalId: 'A', summary: 's', diff: 'd' })
+  expect(pendingReply(asked.items, asked.phase)).toBe(false)
+  const decided = reduce(asked, { type: 'decide', approvalId: 'A', approve: true })
+  expect(decided.phase).toBe('thinking')
+  expect(pendingReply(decided.items, decided.phase)).toBe(true)
+  const ans = reduce(decided, { type: 'answer', text: 'yo' })
+  expect(pendingReply(ans.items, ans.phase)).toBe(false)
+  const err = reduce(sent, { type: 'error', message: 'boom' })
+  expect(pendingReply(err.items, err.phase)).toBe(false)
+  const done = reduce(ans, { type: 'done' })
+  expect(pendingReply(done.items, done.phase)).toBe(false)
 })

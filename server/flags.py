@@ -19,13 +19,17 @@ FLAGS: dict[str, FlagInfo] = {
     "web_ui": FlagInfo("Web app served by ka serve"),
     "intake": FlagInfo("Onboarding intake of resumes and memory exports"),
     "category_suggestions": FlagInfo("Model-suggested categories for new merchants"),
-    "private_routing": FlagInfo("Finance chats go to the private model chain"),
     "google": FlagInfo("Drive statement inbox and Sheet copy"),
     "tracing": FlagInfo("OpenTelemetry traces to Langfuse"),
     "web_search": FlagInfo("Web search and page reading"),
     "movies": FlagInfo("Movies toolkit (TMDB)"),
     "loops": FlagInfo("Scheduled tasks that run on their own"),
     "voice": FlagInfo("Mic button in chat: speak a message to Ka"),
+    "feedback": FlagInfo("Thumbs up and down on Ka replies, sent to Langfuse as scores"),
+}
+# Removed flags get a message that says what happened, not "unknown flag".
+REMOVED_FLAGS: dict[str, str] = {
+    "private_routing": "removed on 22 Nov with the private model route; delete it from flags",
 }
 
 

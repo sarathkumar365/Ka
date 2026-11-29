@@ -19,17 +19,22 @@ def list_conversations(db: Db = Depends(get_db)):
 def get_conversation(conv_id: str, db: Db = Depends(get_db)):
     if not db.conversation_exists(conv_id):
         raise HTTPException(404, "no such conversation")
-    return {"id": conv_id, "items": to_items(db.messages(conv_id))}
+    items = to_items(db.messages(conv_id), db.assistant_ids(conv_id), db.feedback_for(conv_id))
+    return {"id": conv_id, "items": items}
 
 
-def to_items(messages: list[dict]) -> list[dict]:
+def to_items(
+    messages: list[dict], ids: list[int] | None = None, feedback: dict | None = None
+) -> list[dict]:
     """Stored OpenAI-format messages -> UI items; a tool call and its result become one item."""
     results = {m["tool_call_id"]: m["content"] for m in messages if m["role"] == "tool"}
     items: list[dict] = []
+    ids, feedback = iter(ids or []), feedback or {}
     for m in messages:
         if m["role"] == "user" and m.get("content"):
             items.append({"kind": "user", "text": m["content"]})
         elif m["role"] == "assistant":
+            message_id = next(ids, None)  # assistant rows and ids are in the same order
             for c in m.get("tool_calls") or []:
                 fn = c["function"]
                 try:
@@ -45,5 +50,12 @@ def to_items(messages: list[dict]) -> list[dict]:
                     }
                 )
             if m.get("content"):
-                items.append({"kind": "assistant", "text": m["content"]})
+                items.append(
+                    {
+                        "kind": "assistant",
+                        "text": m["content"],
+                        "id": message_id,
+                        "feedback": feedback.get(message_id),
+                    }
+                )
     return items

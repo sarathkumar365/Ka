@@ -1,12 +1,14 @@
-"""Read tools over the YAML data files."""
+"""Profile toolkit: the owner's profile, work history, keyword search, edits and past chats."""
 
+from dataclasses import asdict
 from typing import Any
 
 from pydantic import Field
 
-from server.agent.tools.registry import ToolContext, ToolError, tool
+from server.agent.tools.registry import PendingWrite, ToolContext, ToolError, tool
 from server.integrations.data_repo.loader import KaData
 from server.integrations.data_repo.schemas.common import KaModel
+from server.integrations.data_repo.writer import ChangeError, Patch, apply_change, plan_change
 
 SNIPPET_CHARS = 160
 
@@ -24,26 +26,35 @@ class SearchArgs(KaModel):
     limit: int = Field(default=20, ge=1, le=100)
 
 
-@tool("get_profile", "Return the owner's profile.", NoArgs, activity="Read your profile")
-def get_profile(args: NoArgs, ctx: ToolContext):
+@tool(
+    "profile_get",
+    "Return the owner's profile.",
+    NoArgs,
+    risk="safe",
+    toolkit="profile",
+    activity="Read your profile",
+)
+def get(args: NoArgs, ctx: ToolContext):
     return ctx.data.profile
 
 
 @tool(
-    "get_jobs",
-    "Return work history: domains, jobs and their highlights (retired ones only on request). "
-    "Each job has a `key` to use with propose_change.",
+    "profile_work_history",
+    "Return the owner's own work history: domains, jobs and their highlights (retired ones only "
+    "on request). Each job has a `key` to use with profile_propose_change.",
     JobsArgs,
+    risk="safe",
+    toolkit="profile",
     activity="Read your jobs",
 )
-def get_jobs(args: JobsArgs, ctx: ToolContext):
+def work_history(args: JobsArgs, ctx: ToolContext):
     out = ctx.data.jobs.model_dump(mode="json")
     if not args.include_retired:
         for job in out["jobs"]:
             job["highlights"] = [h for h in job["highlights"] if not h["retired"]]
     for job in out["jobs"]:
         job["key"] = (
-            f"{job['company']}|{job['start']}"  # what propose_change needs to address a job
+            f"{job['company']}|{job['start']}"  # what profile_propose_change needs to address a job
         )
     return out
 
@@ -90,9 +101,11 @@ def _records(data: KaData) -> list[tuple[str, str, str, str | None]]:
 
 
 @tool(
-    "search",
+    "profile_search",
     "Keyword search across all personal data files.",
     SearchArgs,
+    risk="safe",
+    toolkit="profile",
     activity="Searched your data",
 )
 def search(args: SearchArgs, ctx: ToolContext):
@@ -107,3 +120,57 @@ def search(args: SearchArgs, ctx: ToolContext):
     if any(h["file"] in FINANCE_FILES for h in hits[: args.limit]):
         ctx.mark_private()  # account numbers and merchant rules are finance data
     return {"hits": hits[: args.limit], "truncated": len(hits) > args.limit}
+
+
+FINANCE_TARGETS = {"account", "merchant_rule", "transaction_type"}
+
+
+@tool(
+    "profile_propose_change",
+    "Propose an edit to personal data (profile, jobs, highlights, guardrails, accounts, ...). "
+    "Shows a diff; nothing is saved until the owner approves. "
+    "A job is addressed by the `key` profile_work_history returns.",
+    Patch,
+    approval=True,
+    risk="risky",
+    toolkit="profile",
+    activity="Proposed a change to your data",
+)
+def propose_change(args: Patch, ctx: ToolContext):
+    root = ctx.config.data_repo
+    if args.target in FINANCE_TARGETS:
+        ctx.mark_private()  # the diff shows account or merchant data
+    try:
+        plan = plan_change(root, args)
+    except ChangeError as e:
+        raise ToolError(str(e)) from e
+
+    def apply() -> str:
+        try:
+            return f"committed {apply_change(root, plan)}"
+        except ChangeError as e:
+            raise ToolError(str(e)) from e
+
+    return PendingWrite(summary=plan.message, diff=plan.diff, apply=apply)
+
+
+class ConversationSearchArgs(KaModel):
+    query: str = Field(min_length=1)
+    limit: int = Field(default=10, ge=1, le=50)
+
+
+@tool(
+    "profile_search_conversations",
+    "Keyword search across past chats with the owner. Returns snippets with conversation ids.",
+    ConversationSearchArgs,
+    risk="safe",
+    toolkit="profile",
+    activity="Searched past chats",
+)
+def search_conversations(args: ConversationSearchArgs, ctx: ToolContext):
+    if ctx.db is None:
+        raise ToolError("conversation store not available")
+    hits = ctx.db.search(args.query, args.limit)
+    if any(ctx.db.is_private(h.conversation_id) for h in hits):
+        ctx.mark_private()  # snippets from a finance chat carry its amounts
+    return {"hits": [asdict(h) for h in hits]}

@@ -3,9 +3,9 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
-from server.agent.adapters import AdapterError, build_adapter, build_private_adapter
+from server.agent.adapters import AdapterError, build_adapter
 from server.chat import chat_loop
-from server.config import ConfigError, load_config
+from server.config import JOB_CATEGORY, ConfigError, load_config
 from server.env import load_env
 from server.finance.importer import ImportFailed, commit_import, prepare_import
 from server.finance.parser import StatementFormatError
@@ -123,8 +123,7 @@ def _queue_suggestions(cfg, store, merchants: list[str], types: list[str]) -> in
         print("nothing to suggest")
         return 0
     try:
-        # merchant texts are finance data: the private chain when routing is on
-        adapter = _private_adapter(cfg) or build_adapter(cfg.models["default"])
+        adapter = build_adapter(cfg.model_for(JOB_CATEGORY["category_suggestions"]))
         cats = suggest_categories(merchants, load_data(cfg.data_repo), adapter)
         tags = suggest_types(types, adapter)
     except (AdapterError, ConfigError) as e:
@@ -209,38 +208,20 @@ def _statements(_args: argparse.Namespace) -> int:
     return 0
 
 
-def _private_adapter(cfg):
-    """The private model chain when routing is on; raises ConfigError if it cannot be built."""
-    if not is_on(cfg, "private_routing"):
-        return None
-    if not cfg.private_models:
-        raise ConfigError("flag private_routing is on but private_models is empty in config.yaml")
-    try:
-        return build_private_adapter(cfg)
-    except AdapterError as e:
-        raise ConfigError(f"private model: {e}") from e
-
-
 def _chat(args: argparse.Namespace) -> int:
     load_env()
     cfg = _cfg()
-    which = "local" if args.local else "default"
+    which = "local" if args.local else "chat"
     if which not in cfg.models:
         print(f"error: no models.{which} in config.yaml")
-        return 2
-    try:
-        private = _private_adapter(cfg)
-    except ConfigError as e:
-        print(f"error: {e}")
         return 2
     from server.tracing import TracedAdapter, setup_tracing, shutdown_tracing
 
     adapter = build_adapter(cfg.models[which])
     if setup_tracing(cfg):
         adapter = TracedAdapter(adapter, "chat")
-        private = TracedAdapter(private, "private") if private else None
     try:
-        chat_loop(cfg, adapter, resume=args.resume, private_adapter=private)
+        chat_loop(cfg, adapter, resume=args.resume)
     finally:
         shutdown_tracing()
     return 0
@@ -256,22 +237,19 @@ def _serve(args: argparse.Namespace) -> int:
     if not is_on(cfg, "web_ui"):
         print("error: flag web_ui is off in config.yaml")
         return 2
-    if "default" not in cfg.models:
-        print("error: no models.default in config.yaml")
+    if "chat" not in cfg.models:
+        print("error: no models.chat in config.yaml")
         return 2
-    model = cfg.models["default"]
-    build_adapter(model)  # fail now, not on the first message, if the key is missing
-    try:
-        private = _private_adapter(cfg)
-    except ConfigError as e:
-        print(f"error: {e}")
-        return 2
+    by_job = {job: cfg.model_for(cat) for job, cat in JOB_CATEGORY.items() if job != "eval_judge"}
+    for model in by_job.values():
+        build_adapter(model)  # fail now, not on the first message, if a key is missing
     app = create_app(
         cfg,
-        lambda: build_adapter(model),
+        lambda: build_adapter(by_job["chat"]),
         start_scheduler=True,
-        private_factory=(lambda: build_private_adapter(cfg)) if private else None,
-        small_factory=lambda: build_adapter(cfg.model_for("small")),
+        extraction_factory=lambda: build_adapter(by_job["nightly_extraction"]),
+        loop_factory=lambda: build_adapter(by_job["loops"]),
+        classification_factory=lambda: build_adapter(by_job["category_suggestions"]),
     )
     # One place reads X-Forwarded-For: uvicorn, trusting only the local tailnet proxy. It takes the
     # proxy's own (last) entry, so a client cannot pick its address; client_ip then sees that address.
@@ -292,13 +270,13 @@ def _intake(args: argparse.Namespace) -> int:
     if not is_on(cfg, "intake"):
         print("error: flag intake is off in config.yaml")
         return 2
-    if "default" not in cfg.models:
-        print("error: no models.default in config.yaml")
+    if "chat" not in cfg.models:
+        print("error: no models.chat in config.yaml")
         return 2
     if not args.files and not args.memory:
         print("error: give document files, or --memory FILE")
         return 2
-    adapter = build_adapter(cfg.models["default"])
+    adapter = build_adapter(cfg.models["chat"])  # same model as the web onboarding
     db = Db(cfg.db_path, cfg.user_id)
     if db.running_intake_job():
         print("error: another intake job is running")
@@ -345,9 +323,8 @@ def _extract(args: argparse.Namespace) -> int:
     if not is_on(cfg, "nightly_extraction"):
         print("error: flag nightly_extraction is off in config.yaml")
         return 2
-    which = "local" if args.local else "default"
-    if which not in cfg.models:
-        print(f"error: no models.{which} in config.yaml")
+    if args.local and "local" not in cfg.models:
+        print("error: no models.local in config.yaml")
         return 2
     day = date.fromisoformat(args.date) if args.date else date.today()
     try:
@@ -355,9 +332,10 @@ def _extract(args: argparse.Namespace) -> int:
             day,
             Db(cfg.db_path, cfg.user_id),
             load_data(cfg.data_repo),
-            build_adapter(cfg.models["local"] if args.local else cfg.model_for("small")),
+            build_adapter(
+                cfg.models["local"] if args.local else cfg.model_for(JOB_CATEGORY["nightly_extraction"])
+            ),
             datetime.now(),
-            private_adapter=_private_adapter(cfg),
         )
     except (AdapterError, ConfigError) as e:
         print(f"error: {e}")
@@ -441,10 +419,10 @@ def _loops(args: argparse.Namespace) -> int:
         from server.loops.service import execute
 
         load_env()
-        private = (lambda: build_private_adapter(cfg)) if cfg.private_models else None
         execute(
-            load_config(), cfg.user_id, args.id, lambda: build_adapter(cfg.model_for("chat")), private
-        )
+            load_config(), cfg.user_id, args.id,
+            lambda: build_adapter(cfg.model_for(JOB_CATEGORY["loops"])),
+        )  # fmt: skip
         run = store.runs(args.id, 1)[0]
         print(f"{run.status} {run.reason} {run.result}")
         return 0

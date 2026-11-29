@@ -1,3 +1,4 @@
 name: movies
 description: Movie taste, new releases and where to watch in Canada.
+not_for: "the owner's other data, news"
 flag: movies

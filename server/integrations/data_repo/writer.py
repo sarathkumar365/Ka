@@ -245,6 +245,18 @@ def plan_batch(root: Path, patches: list[Patch], message: str) -> ChangePlan:
     return _finish_plan(root, ed, message, ",".join(keys))
 
 
+def plan_memory_replace(root: Path, scope: str, fields: dict, replaces: str, today: str) -> ChangePlan:
+    """Add a memory and retire the one it replaces in one commit.
+
+    Two commits would leave two active entries on one topic in between, which the schema rejects.
+    """
+    ed = _Editor(root)
+    key = _edit(ed, Patch(target="memory", op="add", scope=scope, fields=fields))
+    retire = {"status": "retired", "replaced_by": key, "updated": today}
+    _edit(ed, Patch(target="memory", op="update", scope=scope, key=replaces, fields=retire))
+    return _finish_plan(root, ed, f"data: replace memory {replaces} with {key}", key)
+
+
 def apply_change(root: Path, plan: ChangePlan) -> str:
     paths = sorted(plan.files)
     # every account's folder is in one git repo: one lock at its top, so commits never overlap

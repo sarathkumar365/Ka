@@ -24,17 +24,18 @@ def memory_exporter(ctx):
 def test_turn_model_and_tool_spans_nest(ctx, memory_exporter):
     ctx.db = Db(":memory:", "avery")
     cid = ctx.db.new_conversation(NOW())
+    ctx.db.add_toolkit(cid, "profile", NOW())
     replies = [
-        Reply(tool_calls=[ToolCall("1", "get_profile", "{}")], usage=Usage(10, 2)),
+        Reply(tool_calls=[ToolCall("1", "profile_get", "{}")], usage=Usage(10, 2)),
         Reply(text="ok", usage=Usage(12, 1)),
     ]
     adapter = tracing.TracedAdapter(FakeAdapter(replies), task="chat")
     run_turn("who am I", conv_id=cid, db=ctx.db, adapter=adapter, ctx=ctx, approve=lambda p: True, now=NOW)
     spans = memory_exporter.get_finished_spans()
     by = {s.name: s for s in spans}
-    assert {"turn", "model", "tool:get_profile"} <= by.keys()
+    assert {"turn", "model", "tool:profile_get"} <= by.keys()
     assert by["model"].parent.span_id == by["turn"].context.span_id
-    assert by["tool:get_profile"].parent.span_id == by["turn"].context.span_id
+    assert by["tool:profile_get"].parent.span_id == by["turn"].context.span_id
     assert by["model"].attributes["langfuse.session.id"] == cid
     assert by["turn"].attributes["langfuse.user.id"] == "avery"
     assert by["model"].attributes["langfuse.observation.type"] == "generation"
@@ -62,9 +63,11 @@ def test_private_spans_carry_no_content(ctx, memory_exporter):
     ctx.db = Db(":memory:", "avery")
     cid = ctx.db.new_conversation(NOW())
     ctx.db.mark_private(cid)
-    private = tracing.TracedAdapter(FakeAdapter([Reply(text="you spent 812.40", usage=Usage(10, 2))]), task="private")
-    run_turn("what did I spend at the cafe", conv_id=cid, db=ctx.db, adapter=private, ctx=ctx,
+    chat = tracing.TracedAdapter(FakeAdapter([Reply(text="you spent 812.40", usage=Usage(10, 2))]), task="chat")
+    run_turn("what did I spend at the cafe", conv_id=cid, db=ctx.db, adapter=chat, ctx=ctx,
              approve=lambda p: True, now=NOW)
+    with tracing.private_content():  # extraction of a private chat runs outside any turn
+        tracing.TracedAdapter(FakeAdapter([Reply(text="[]")]), task="extraction").complete([], [])
     with tracing.tool_span("finance_sum", {"ids": ["T-1"]}, private=lambda: True) as span:
         span.result("812.40")
     for s in memory_exporter.get_finished_spans():
@@ -72,3 +75,15 @@ def test_private_spans_carry_no_content(ctx, memory_exporter):
         assert "langfuse.observation.output" not in s.attributes, s.name
     model = next(s for s in memory_exporter.get_finished_spans() if s.name == "model")
     assert model.attributes["gen_ai.usage.input_tokens"] == 10
+
+
+def test_model_span_after_a_finance_tool_carries_no_content(ctx, memory_exporter):
+    ctx.db = Db(":memory:", "avery")
+    cid = ctx.db.new_conversation(NOW())
+    ctx.db.add_toolkit(cid, "finance", NOW())
+    replies = [Reply(tool_calls=[ToolCall("1", "finance_coverage", "{}")]), Reply(text="812.40")]
+    chat = tracing.TracedAdapter(FakeAdapter(replies), task="chat")
+    run_turn("spend?", conv_id=cid, db=ctx.db, adapter=chat, ctx=ctx, approve=lambda p: True, now=NOW)
+    models = [s for s in memory_exporter.get_finished_spans() if s.name == "model"]
+    assert ctx.db.is_private(cid)  # the marker stays: same model, but the chat is finance now
+    assert "langfuse.observation.input" not in models[-1].attributes

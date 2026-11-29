@@ -154,3 +154,12 @@ def test_an_account_ahead_of_the_server_never_extracts_a_half_day(ctx, monkeypat
     monkeypatch.setattr("server.scheduler.catch_up_extraction", lambda c, d, a, today, **k: seen.append(today) or [])
     nightly_job(cfg, lambda: object()).run()
     assert seen == [server_today]
+
+
+def test_serve_uses_configured_extraction_interval(ctx):
+    from server.api.app import _jobs
+
+    cfg = ctx.config.model_copy(update={"flags": {"nightly_extraction": True}})
+    cfg = cfg.model_copy(update={"extraction": cfg.extraction.model_copy(update={"every_hours": 6})})
+    job = next(j for j in _jobs(cfg, lambda: object()) if j.id == "nightly_extraction")
+    assert job.trigger == {"trigger": "interval", "hours": 6}

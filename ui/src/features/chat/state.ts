@@ -3,13 +3,14 @@ export type ChatEvent =
   | { type: 'tool_call'; name: string; args: Record<string, unknown> }
   | { type: 'tool_result'; name: string; result: string }
   | { type: 'approval'; approvalId: string; summary: string; diff: string }
-  | { type: 'answer'; text: string }
+  | { type: 'answer'; text: string; messageId?: number }
   | { type: 'stopped'; text: string }
   | { type: 'error'; message: string }
   | { type: 'done' }
 
 export type ChatItem =
-  | { kind: 'user' | 'assistant'; text: string }
+  | { kind: 'user'; text: string }
+  | { kind: 'assistant'; text: string; messageId?: number; feedback?: { rating: 'up' | 'down'; note?: string | null } | null }
   | { kind: 'tool'; name: string; args: Record<string, unknown>; result?: string }
   | { kind: 'approval'; approvalId: string; summary: string; diff: string; decision?: 'yes' | 'no' }
   | { kind: 'notice'; text: string }
@@ -21,6 +22,14 @@ export type ChatAction =
   | { type: 'send'; text: string }
   | { type: 'decide'; approvalId: string; approve: boolean }
   | { type: 'load'; conversationId: string | null; items: ChatItem[] }
+
+/** True while a turn runs and has no answer text yet, so the ring marks where the reply will land. */
+export function pendingReply(items: ChatItem[], phase: Phase): boolean {
+  if (phase !== 'thinking' && phase !== 'searching') return false
+  const turn = items.slice(items.findLastIndex((x) => x.kind === 'user') + 1)
+  if (items.length === 0 || items.every((x) => x.kind !== 'user')) return false
+  return !turn.some((x) => x.kind === 'assistant' || x.kind === 'notice' || (x.kind === 'approval' && !x.decision))
+}
 
 export const initialState: ChatState = { items: [], phase: 'idle', conversationId: null }
 
@@ -57,7 +66,7 @@ export function reduce(state: ChatState, a: ChatAction): ChatState {
         ),
       }
     case 'answer':
-      return add({ kind: 'assistant', text: a.text }, 'answering')
+      return add({ kind: 'assistant', text: a.text, messageId: a.messageId }, 'answering')
     case 'stopped':
       return add({ kind: 'notice', text: a.text }, 'idle')
     case 'error':

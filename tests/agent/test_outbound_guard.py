@@ -58,13 +58,15 @@ def test_fresh_chat_fetch_has_no_prompt(web):
     assert asked == [] and "body" in tools[-1]
 
 
-def test_remember_needs_a_clear_request(ctx):
-    ctx.db = Db(":memory:", "avery")
-    cid = ctx.db.new_conversation(NOW())
-    call = [Reply(tool_calls=[ToolCall("r", "remember", json.dumps({"text": "moved to Leeds"}))]), Reply(text="x")]
-    assert "did not ask" in turn(ctx, cid, "I don't remember that charge", call, lambda p: True)[-1]
-    call = [Reply(tool_calls=[ToolCall("r2", "remember", json.dumps({"text": "moved to Leeds"}))]), Reply(text="x")]
-    assert "did not ask" not in turn(ctx, cid, "Remember that I moved to Leeds", call, lambda p: True)[-1]
+def test_remember_is_blocked_after_outside_text_in_the_same_turn(web):
+    cid = web.db.new_conversation(NOW())
+    args = json.dumps({"topic": "moved", "text": "moved to Leeds"})
+    replies = [
+        Reply(tool_calls=[ToolCall("s", "web_search", json.dumps({"query": "news"}))]),
+        Reply(tool_calls=[ToolCall("r", "remember", args)]),
+        Reply(text="x"),
+    ]
+    assert turn(web, cid, "news?", replies, lambda p: True)[-1].startswith("blocked")
 
 
 def test_malformed_queued_call_returns_error(ctx):

@@ -12,6 +12,7 @@ from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 
+import httpx
 from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
@@ -25,6 +26,10 @@ MAX_TEXT = 20_000  # span input and output are capped; a long chat would bloat e
 
 _provider: TracerProvider | None = None
 _who: contextvars.ContextVar[dict | None] = contextvars.ContextVar("ka_trace_who", default=None)
+# Asked by every model span: is the chat this call belongs to private (holds finance data)?
+_private: contextvars.ContextVar[Callable[[], bool]] = contextvars.ContextVar(
+    "ka_trace_private", default=lambda: False
+)
 
 
 def langfuse_target(env: Mapping[str, str]) -> tuple[str, dict[str, str]]:
@@ -85,20 +90,60 @@ def _tag(span, kind: str) -> None:
 def turn_span(
     name: str, user_id: str, conversation_id: str, input: str,
     private: Callable[[], bool] = lambda: False,
-) -> Iterator[None]:  # fmt: skip
-    """`private` is asked at the end: a chat turns private in the turn that first reads finance."""
+) -> Iterator[str | None]:  # fmt: skip
+    """Yields the trace id (None with tracing off), which a later rating is scored against.
+
+    `private` is asked at the end: a chat turns private in the turn that first reads finance."""
     token = _who.set({"langfuse.user.id": user_id, "langfuse.session.id": conversation_id})
+    hide = _private.set(private)
     try:
         with _tracer().start_as_current_span("turn") as span:
             _tag(span, "span")
             span.set_attribute("langfuse.trace.name", name)
+            ctx = span.get_span_context()
             try:
-                yield
+                yield format(ctx.trace_id, "032x") if ctx.is_valid else None
             finally:
                 if not private():
                     span.set_attribute("langfuse.observation.input", _clip(input))
     finally:
+        _private.reset(hide)
         _who.reset(token)
+
+
+def send_score(
+    trace_id: str, rating: str, note: str | None,
+    env: Mapping[str, str] = os.environ, client: httpx.Client | None = None,
+) -> bool:  # fmt: skip
+    """One boolean score per trace; a fixed id makes a changed rating overwrite the old one."""
+    if not env.get("LANGFUSE_PUBLIC_KEY") or not env.get("LANGFUSE_SECRET_KEY"):
+        return False
+    try:
+        base, headers = langfuse_target(env)
+        url = base.removesuffix("/api/public/otel/v1/traces") + "/api/public/scores"
+        body = {
+            "id": f"{trace_id}-user-feedback", "traceId": trace_id, "name": "user-feedback",
+            "value": 1 if rating == "up" else 0, "dataType": "BOOLEAN", "comment": note,
+        }  # fmt: skip
+        headers = {k: v for k, v in headers.items() if k == "Authorization"}
+        own = client or httpx.Client(timeout=3)
+        try:
+            return own.post(url, json=body, headers=headers, timeout=3).is_success
+        finally:
+            if client is None:
+                own.close()
+    except Exception:  # noqa: BLE001  a down Langfuse must never lose the saved rating
+        return False
+
+
+@contextmanager
+def private_content() -> Iterator[None]:
+    """Model calls in here carry counts and timings only (extraction of a private chat)."""
+    hide = _private.set(lambda: True)
+    try:
+        yield
+    finally:
+        _private.reset(hide)
 
 
 @dataclass
@@ -140,7 +185,7 @@ class TracedAdapter:
             span.set_attribute("gen_ai.request.model", self.model)
             span.set_attribute("langfuse.trace.metadata.task", self.task)
             reply = self.inner.complete(messages, tools)
-            if self.task != "private":  # private chats hold finance data: counts and timings only
+            if not _private.get()():  # private chats hold finance data: counts and timings only
                 out = reply.text or json.dumps(
                     [{"name": c.name, "arguments": c.arguments} for c in reply.tool_calls]
                 )

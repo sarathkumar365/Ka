@@ -10,6 +10,6 @@ def test_search_conversations_tool_returns_hits_as_json(ctx):
     ctx.db = Db(":memory:", "avery")
     cid = ctx.db.new_conversation(NOW)
     ctx.db.add_message(cid, {"role": "user", "content": "plan the Lisbon trip"}, NOW)
-    out = run_tool("search_conversations", {"query": "lisbon"}, ctx)
+    out = run_tool("profile_search_conversations", {"query": "lisbon"}, ctx)
     assert out["hits"][0]["conversation_id"] == cid
     assert "Lisbon" in out["hits"][0]["snippet"]

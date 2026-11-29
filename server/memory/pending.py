@@ -5,7 +5,13 @@ from pathlib import Path
 from typing import Literal
 
 from server.integrations.data_repo.loader import KaData, load_data
-from server.integrations.data_repo.writer import ChangeError, Patch, apply_change, plan_change
+from server.integrations.data_repo.writer import (
+    ChangeError,
+    Patch,
+    apply_change,
+    plan_change,
+    plan_memory_replace,
+)
 from server.store.db import Db
 
 KIND = "memory"
@@ -28,6 +34,7 @@ def queue_memory(
     source: str | None,
     now: datetime,
     toolkit: str = "core",
+    topic: str | None = None,
 ) -> dict:
     key = _key(text)
     mem = data.memory if toolkit == "core" else data.toolkit_memory.get(toolkit)
@@ -38,7 +45,15 @@ def queue_memory(
         return {"queued": False, "reason": "duplicate"}
     if replaces is not None and replaces not in active:
         raise PendingError(f"cannot replace {replaces}: not an active memory")
-    payload = {"type": type, "text": text.strip(), "replaces": replaces, "toolkit": toolkit}
+    if topic is not None:
+        same = mem.active_by_topic().get(topic)
+        if replaces is None:
+            replaces = same.id if same else None
+        elif same is not None and same.id != replaces:
+            raise PendingError(f"topic {topic!r} is held by {same.id}, not {replaces}")
+    payload = {
+        "type": type, "text": text.strip(), "replaces": replaces, "toolkit": toolkit, "topic": topic
+    }  # fmt: skip
     return {"queued": True, "pending_id": db.add_pending(KIND, payload, source, now, key)}
 
 
@@ -57,6 +72,11 @@ def approve_pending(item_id: int, root: Path, db: Db, today: date) -> str:
         raise PendingError("already in memory; reject this item")
     if p.get("replaces") and p["replaces"] not in active:
         raise PendingError(f"{p['replaces']} is no longer active; reject or re-queue this item")
+    replaces = p.get("replaces")
+    topic = p.get("topic")
+    if topic and not replaces:  # the topic gained an entry since this was queued
+        same = mem.active_by_topic().get(topic)
+        replaces = same.id if same else None
     fields = {
         "type": p["type"],
         "text": p["text"],
@@ -64,27 +84,24 @@ def approve_pending(item_id: int, root: Path, db: Db, today: date) -> str:
         "updated": today.isoformat(),
         "status": "active",
     }
+    if not topic and replaces:  # the replacement takes over the old entry's topic
+        topic = active[replaces].topic
+    if topic:
+        fields["topic"] = topic
     if item.source:
         fields["source"] = item.source
     try:
-        plan = plan_change(root, Patch(target="memory", op="add", scope=scope, fields=fields))
+        if replaces:
+            plan = plan_memory_replace(root, scope, fields, replaces, today.isoformat())
+        else:
+            plan = plan_change(root, Patch(target="memory", op="add", scope=scope, fields=fields))
         commit = apply_change(root, plan)
     except ChangeError as e:
         raise PendingError(str(e)) from e
-    db.set_pending_status(item_id, "approved")  # the new entry exists now; do not queue it twice
+    db.set_pending_status(item_id, "approved")
     result = f"added {plan.key} ({commit})"
-    if p.get("replaces"):
-        retire = Patch(
-            target="memory",
-            scope=scope,
-            op="update",
-            key=p["replaces"],
-            fields={"status": "retired", "replaced_by": plan.key, "updated": today.isoformat()},
-        )
-        try:
-            result += f"; retired {p['replaces']} ({apply_change(root, plan_change(root, retire))})"
-        except ChangeError as e:
-            raise PendingError(f"{result}, but could not retire {p['replaces']}: {e}") from e
+    if replaces:
+        result += f"; retired {replaces}"
     return result
 
 
@@ -118,6 +135,10 @@ def queue_tool_write(
     return db.add_pending(TOOL_WRITE, payload, "loop", now)
 
 
+# Cards queued before the profile and loops toolkits existed still hold the old tool names.
+RENAMED = {"schedule_task": "loops_schedule_task", "propose_change": "profile_propose_change"}
+
+
 def approve_tool_write(item_id: int, ctx) -> str:
     """Run the tool again now and apply it only if it still proposes exactly what the card showed."""
     import json
@@ -128,7 +149,8 @@ def approve_tool_write(item_id: int, ctx) -> str:
     if item is None or item.status != "pending" or item.kind != TOOL_WRITE:
         raise PendingError(f"no pending loop write {item_id}")
     try:
-        result = run_tool(item.payload["tool"], item.payload["args"], ctx)
+        name = RENAMED.get(item.payload["tool"], item.payload["tool"])
+        result = run_tool(name, item.payload["args"], ctx)
         if isinstance(result, PendingWrite) and result.diff != item.payload.get("diff", ""):
             # the owner approved what the card showed; apply nothing else, show them the new one
             ctx.db.set_pending_payload(

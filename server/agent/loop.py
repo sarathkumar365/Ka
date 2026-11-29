@@ -1,30 +1,26 @@
 """The agent loop: model call, tools, approval, repeat. Knows only interfaces, never a provider."""
 
 import json
-import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from server.flags import is_on
 from server.store.db import Db
 from server.toolkits.base import available, visible_tools
 from server.tracing import tool_span, turn_span
 
 from .adapters import Adapter, ToolCall, tool_specs
-from .context import compact_history
+from .context import REMOVED, compact_history, conversation_read_untrusted
 from .prompt import build_system_prompt
 from .tools import REGISTRY, PendingWrite, ToolContext, ToolError, run_tool
 
 MAX_TOOL_CALLS = 10
 BLOCKED = "blocked: untrusted content was read this turn; ask the owner to confirm in a new message"
-
-
-# remember skips approval, so only a message that starts by asking for it counts: "remember that
-# ...", "please remember ...". "I don't remember that charge" does not.
-ASKED_TO_REMEMBER = re.compile(
-    r"\s*(?:(?:please|ka|hey ka)[\s,]+)?(?:(?:can|could|will) you\s+)?remember\b", re.IGNORECASE
+REMEMBER_BLOCKED = (
+    "blocked: outside text from earlier in this conversation is still in view; "
+    "use propose_memory so the owner approves it"
 )
 
 
@@ -41,7 +37,7 @@ class Event:
 
 
 def _execute(
-    call: ToolCall, ctx: ToolContext, approve: Callable[[PendingWrite], bool], emit, owner_text: str
+    call: ToolCall, ctx: ToolContext, approve: Callable[[PendingWrite], bool], emit
 ) -> str:
     try:
         args = json.loads(call.arguments or "{}")
@@ -49,9 +45,6 @@ def _execute(
         return "invalid JSON arguments"
     if not isinstance(args, dict):
         return "invalid JSON arguments: expected an object"
-    if call.name == "remember" and not ASKED_TO_REMEMBER.match(owner_text):
-        # remember saves with no approval and lands in the system prompt, so only an explicit ask may use it
-        return "error: the owner did not ask you to remember anything; use propose_memory instead"
     emit(Event("tool_call", {"name": call.name, "args": args}))
     private = lambda: ctx.db is not None and ctx.db.is_private(ctx.conversation_id)
     with tool_span(call.name, args, private) as span:
@@ -92,16 +85,16 @@ def run_turn(
     approve: Callable[[PendingWrite], bool],
     on_event: Callable[[Event], None] = lambda e: None,
     now: Callable[[], datetime] = datetime.now,
-    private_adapter: Adapter | None = None,
     queue_risky: Callable[[str, dict, PendingWrite | None, bool], str] | None = None,
     hidden: frozenset[str] = frozenset(),
 ) -> str:
     """queue_risky set means headless (a loop): no one can answer, so every risky call becomes a
     card for the owner instead of running, remember included, and nothing is blocked."""
-    with turn_span("chat turn", db.user_id, conv_id, user_text, lambda: db.is_private(conv_id)):
+    private = lambda: db.is_private(conv_id)
+    with turn_span("chat turn", db.user_id, conv_id, user_text, private) as trace_id:
         return _turn(
-            user_text, conv_id, db, adapter, ctx, approve, on_event, now, private_adapter,
-            queue_risky, hidden,
+            user_text, conv_id, db, adapter, ctx, approve, on_event, now, queue_risky, hidden,
+            trace_id,
         )  # fmt: skip
 
 
@@ -124,21 +117,41 @@ def _queue(c: ToolCall, ctx: ToolContext, queue_risky, tainted: bool) -> str:
     return queue_risky(c.name, args, proposal, tainted)
 
 
+def _now_stamp(moment: datetime, data) -> str:
+    """The owner's local time for the model. Not in the system prompt (that stays cached all chat)."""
+    zone = None
+    name = data.profile.timezone if data is not None and data.profile else None
+    if name:
+        try:
+            zone = ZoneInfo(name)
+        except ZoneInfoNotFoundError:
+            zone = None
+    local = moment.astimezone(zone) if zone else moment.astimezone()
+    return f"[Now: {local:%A %Y-%m-%d %H:%M} {local.tzname()}]"
+
+
+def _with_now(messages: list[dict], index: int, stamp: str) -> list[dict]:
+    """Prefix this turn's user message in the model copy only; the stored one is untouched."""
+    out = list(messages)
+    out[index] = {**out[index], "content": f"{stamp} {out[index]['content']}"}
+    return out
+
+
 def _turn(
-    user_text, conv_id, db, adapter, ctx, approve, on_event, now, private_adapter, queue_risky,
-    hidden=frozenset(),
+    user_text, conv_id, db, adapter, ctx, approve, on_event, now, queue_risky, hidden=frozenset(),
+    trace_id=None,
 ) -> str:
     ctx.db, ctx.conversation_id = db, conv_id
-    if private_adapter is not None and db.is_private(conv_id):
-        adapter = private_adapter
     system = {
         "role": "system",
         "content": build_system_prompt(
-            ctx.data, ctx.today(), available(ctx.config), web=is_on(ctx.config, "web_search")
+            ctx.data, ctx.today(), available(ctx.config),
+            [t.name for t in visible_tools(ctx.config, [])],
         ),
     }
     start = len(db.messages(conv_id))  # this turn's user message lands at this index
     db.add_message(conv_id, {"role": "user", "content": user_text}, now())
+    stamp = _now_stamp(now(), ctx.data)
     used = 0
     tainted = False  # per turn: the next owner message starts clean
     last = ""
@@ -147,9 +160,11 @@ def _turn(
             t for t in visible_tools(ctx.config, db.loaded_toolkits(conv_id)) if t.name not in hidden
         ]
         names = {t.name for t in visible}
-        reply = adapter.complete(
-            [system, *compact_history(db.messages(conv_id), start)], tool_specs(visible)
-        )
+        history = compact_history(db.messages(conv_id), start)
+        reply = adapter.complete([system, *_with_now(history, start, stamp)], tool_specs(visible))
+        # Statement text and movie data from earlier turns stay in the model input (only web
+        # results are compacted), so a planted line could still steer remember a turn later.
+        in_view = conversation_read_untrusted([m for m in history if m.get("content") != REMOVED])
         text = reply.text if reply.tool_calls else (reply.text or "(no answer)")
         message: dict = {"role": "assistant", "content": text}
         if reply.tool_calls:
@@ -161,10 +176,10 @@ def _turn(
                 }
                 for c in reply.tool_calls
             ]
-        db.add_message(conv_id, message, now())
+        message_id = db.add_message(conv_id, message, now(), trace_id)
         if not reply.tool_calls:
             answer = text
-            on_event(Event("answer", {"text": answer}))
+            on_event(Event("answer", {"text": answer, "message_id": message_id}))
             return answer
         refused = False
         # A risky call is blocked once outside text was read this turn, or when another call in
@@ -179,24 +194,23 @@ def _turn(
                 last = f"{c.name} {c.arguments}"
                 tool = REGISTRY.get(c.name)
                 risky = tool is not None and tool.risk == "risky"
+                stale = c.name == "remember" and in_view
                 if c.name in names and risky and queue_risky is not None:
                     on_event(Event("tool_call", {"name": c.name, "args": {}}))
-                    result = _queue(c, ctx, queue_risky, bool(tainted or readers - {c.id}))
-                elif c.name in names and risky and (tainted or readers - {c.id}):
-                    result = BLOCKED
+                    result = _queue(c, ctx, queue_risky, bool(tainted or readers - {c.id} or stale))
+                elif c.name in names and risky and (tainted or readers - {c.id} or stale):
+                    result = BLOCKED if tainted or readers - {c.id} else REMEMBER_BLOCKED
                     db.add_activity(
                         "blocked", f"Blocked {c.name} after untrusted content", now(), conv_id
                     )
                 elif c.name in names:
-                    result = _execute(c, ctx, approve, on_event, user_text)
+                    result = _execute(c, ctx, approve, on_event)
                     tainted = tainted or (tool is not None and tool.untrusted)
                 else:  # not loaded, flagged off or made up: the model must not reach it
                     result = f"error: unknown tool: {c.name}"
-                if private_adapter is not None and tool is not None and tool.private:
+                if tool is not None and tool.private:
+                    # finance data is now in the history: traces and extraction treat it apart
                     db.mark_private(conv_id)
-                if private_adapter is not None and db.is_private(conv_id):
-                    # finance data is now in the history: nothing more goes to the default model
-                    adapter = private_adapter
                 on_event(Event("tool_result", {"name": c.name, "result": result}))
             db.add_message(
                 conv_id, {"role": "tool", "tool_call_id": c.id, "content": result}, now()
@@ -205,6 +219,8 @@ def _turn(
             answer = (
                 f"Stopped after {MAX_TOOL_CALLS} tool calls without an answer. Last step: {last}"
             )
-            db.add_message(conv_id, {"role": "assistant", "content": answer}, now())
-            on_event(Event("stopped", {"text": answer}))
+            message_id = db.add_message(
+                conv_id, {"role": "assistant", "content": answer}, now(), trace_id
+            )
+            on_event(Event("stopped", {"text": answer, "message_id": message_id}))
             return answer

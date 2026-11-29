@@ -18,7 +18,7 @@ def test_summariser_calls_count_against_the_run(ctx, monkeypatch):
     import server.toolkits.core.web as w
 
     small = ModelConfig(provider="openai", model="small-model")
-    ctx.config = ctx.config.model_copy(update={"flags": {"web_search": True}, "models": {"small": small}})
+    ctx.config = ctx.config.model_copy(update={"flags": {"web_search": True}, "models": {"extraction": small}})
     summarised = []
     monkeypatch.setattr(w, "fetch_page", lambda url, summarise=None: summarised.append(summarise("long")) or
                         Page(url=url, title="p", text="t", published=None, truncated=True))

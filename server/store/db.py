@@ -129,13 +129,19 @@ class Db:
         ).fetchone()
         return row is not None
 
-    def add_message(self, conv_id: str, message: dict, now: datetime) -> int:
+    def add_message(
+        self, conv_id: str, message: dict, now: datetime, trace_id: str | None = None
+    ) -> int:
         if not self.conversation_exists(conv_id):
             raise KeyError("no such conversation")
         with self.conn:
             cur = self.conn.execute(
-                "insert into messages (conversation_id, role, body, at, user_id) values (?,?,?,?,?)",
-                (conv_id, message["role"], json.dumps(message), now.isoformat(), self.user_id),
+                "insert into messages (conversation_id, role, body, at, user_id, trace_id)"
+                " values (?,?,?,?,?,?)",
+                (
+                    conv_id, message["role"], json.dumps(message), now.isoformat(),
+                    self.user_id, trace_id,
+                ),
             )
             text = message.get("content")
             if message["role"] in ("user", "assistant") and isinstance(text, str) and text:
@@ -151,6 +157,55 @@ class Db:
             (conv_id, self.user_id),
         ).fetchall()
         return _repair([json.loads(r[0]) for r in rows])
+
+    def assistant_ids(self, conv_id: str) -> list[int]:
+        rows = self.conn.execute(
+            "select id from messages where conversation_id=? and user_id=? and role='assistant'"
+            " order by id",
+            (conv_id, self.user_id),
+        ).fetchall()
+        return [r[0] for r in rows]
+
+    def set_feedback(
+        self, message_id: int, rating: Literal["up", "down"], note: str | None, now: datetime
+    ) -> str | None:
+        """Upsert this user's rating of one of Ka's replies; returns the reply's trace id."""
+        row = self.conn.execute(
+            "select conversation_id, trace_id from messages"
+            " where id=? and user_id=? and role='assistant'",
+            (message_id, self.user_id),
+        ).fetchone()
+        if row is None:
+            raise KeyError("no such message")
+        stamp = now.isoformat()
+        with self.conn:
+            self.conn.execute(
+                "insert into feedback (user_id, message_id, conversation_id, rating, note,"
+                " created, updated) values (?,?,?,?,?,?,?)"
+                " on conflict (user_id, message_id) do update set"
+                " rating=excluded.rating, note=excluded.note, updated=excluded.updated",
+                (self.user_id, message_id, row[0], rating, note, stamp, stamp),
+            )
+        return row[1]
+
+    def current_feedback(self, message_id: int) -> tuple[str, str | None, str | None, bool] | None:
+        """(rating, note, trace id, chat is private) as saved now, or None."""
+        row = self.conn.execute(
+            "select f.rating, f.note, m.trace_id, f.conversation_id from feedback f"
+            " join messages m on m.id = f.message_id"
+            " where f.message_id=? and f.user_id=?",
+            (message_id, self.user_id),
+        ).fetchone()
+        if row is None:
+            return None
+        return row[0], row[1], row[2], self.is_private(row[3])
+
+    def feedback_for(self, conv_id: str) -> dict[int, dict]:
+        rows = self.conn.execute(
+            "select message_id, rating, note from feedback where conversation_id=? and user_id=?",
+            (conv_id, self.user_id),
+        ).fetchall()
+        return {r[0]: {"rating": r[1], "note": r[2]} for r in rows}
 
     def search(self, query: str, limit: int = 10) -> list[SearchHit]:
         words = re.findall(r"\w+", query)

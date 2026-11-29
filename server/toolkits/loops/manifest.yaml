@@ -1,0 +1,4 @@
+name: loops
+description: Schedule a task Ka runs later on its own (a weekly check, a reminder).
+not_for: "saving a fact (use remember)"
+flag: loops

@@ -16,7 +16,7 @@ def commits(ctx):
 def test_propose_change_writes_only_on_apply(ctx):
     before = (commits(ctx), (ctx.config.data_repo / "accounts.yaml").read_text())
     pending = run_tool(
-        "propose_change",
+        "profile_propose_change",
         {"target": "account", "op": "update", "key": "A-01", "fields": {"label": "Main"}},
         ctx,
     )
@@ -29,7 +29,8 @@ def test_propose_change_writes_only_on_apply(ctx):
 
 def test_remember_saves_immediately(ctx):
     ctx.today = lambda: date(2031, 4, 1)
-    out = run_tool("remember", {"text": "Prefers remote roles", "type": "preference"}, ctx)
+    args = {"topic": "remote_roles", "text": "Prefers remote roles", "type": "preference"}
+    out = run_tool("remember", args, ctx)
     assert out["id"] == "M-0002"
     entry = load_data(ctx.config.data_repo).memory.entries[-1]
     assert (entry.text, entry.type, entry.created) == (

@@ -175,7 +175,7 @@ export function StepSend({
     navTimer.current = window.setTimeout(onReview, 350) // Pending fades in behind the travelling ring
   }
 
-  const provider = providerName(settings?.models.default?.provider)
+  const provider = providerName(settings?.models.chat?.provider)
   const b = draft.basics
   const memory = toItems(draft.memory)
 

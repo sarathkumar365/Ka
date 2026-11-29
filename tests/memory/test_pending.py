@@ -51,7 +51,7 @@ def test_approve_contradiction_adds_new_and_retires_old_with_replaced_by(setup):
     by_id = {e.id: e for e in load_data(repo).memory.entries}
     new = next(e for e in by_id.values() if e.text == "Prefers hybrid roles")
     assert by_id["M-0001"].status == "retired" and by_id["M-0001"].replaced_by == new.id
-    assert git(repo, "rev-list", "--count", "HEAD") == str(int(before) + 2)
+    assert git(repo, "rev-list", "--count", "HEAD") == str(int(before) + 1)
 
 
 def test_approve_with_dirty_memory_file_leaves_item_pending(setup):

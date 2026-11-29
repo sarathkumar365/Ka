@@ -6,18 +6,27 @@ const LABELS: Record<string, string> = {
   finance_search_transactions: 'Searched transactions',
   finance_sum_transactions: 'Added up transactions',
   finance_list_statements: 'Listed statements',
-  search_conversations: 'Searched past chats',
-  get_jobs: 'Read your jobs',
-  get_profile: 'Read your profile',
-  propose_change: 'Proposed a change',
+  profile_search_conversations: 'Searched past chats',
+  profile_work_history: 'Read your jobs',
+  profile_get: 'Read your profile',
+  profile_propose_change: 'Proposed a change',
+  jobs_find_postings: 'Searched job postings',
   propose_memory: 'Suggested a memory',
   remember: 'Saved a memory',
+  read_memory: 'Read a memory',
+  profile_search: 'Searched your records',
+  loops_schedule_task: 'Proposed a scheduled task',
   finance_import_statement: 'Prepared a statement import',
   // names before the finance_ prefix, still in older saved chats
   search_transactions: 'Searched transactions',
   sum_transactions: 'Added up transactions',
   list_statements: 'Listed statements',
   import_statement: 'Prepared a statement import',
+  // names before the profile_ prefix, still in older saved chats
+  search_conversations: 'Searched past chats',
+  get_jobs: 'Read your jobs',
+  get_profile: 'Read your profile',
+  propose_change: 'Proposed a change',
 }
 
 function rows(result?: string): number | null {

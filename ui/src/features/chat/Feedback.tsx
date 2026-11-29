@@ -1,0 +1,79 @@
+import { useMutation } from '@tanstack/react-query'
+import { useState } from 'react'
+import { sendFeedback } from '../../lib/api'
+
+type Rating = 'up' | 'down'
+type Props = { messageId: number; initial: { rating?: Rating; note?: string | null } }
+
+export function Feedback({ messageId, initial }: Props) {
+  const [rating, setRating] = useState<Rating | undefined>(initial.rating)
+  const [noting, setNoting] = useState(false)
+  const [note, setNote] = useState(initial.note ?? '')
+  const [noteSent, setNoteSent] = useState(Boolean(initial.note))
+  const send = useMutation({
+    mutationFn: (v: { rating: Rating; note?: string }) => v.note === undefined ? sendFeedback(messageId, v.rating) : sendFeedback(messageId, v.rating, v.note),
+  })
+
+  const rate = async (r: Rating) => {
+    if (r === rating) return // the server would drop the saved note for a repeat tap
+    const before = rating
+    const prev = { note, noteSent }
+    setRating(r) // shown at once; put back if the save fails
+    setNoting(false)
+    setNote('') // a new rating replaces the saved note on the server
+    setNoteSent(false)
+    try {
+      await send.mutateAsync({ rating: r })
+    } catch {
+      setRating(before)
+      setNote(prev.note)
+      setNoteSent(prev.noteSent)
+    }
+  }
+  const submitNote = async () => {
+    const text = note.trim()
+    if (!text) return
+    try {
+      await send.mutateAsync({ rating: 'down', note: text })
+      setNoteSent(true)
+      setNoting(false)
+    } catch {
+      /* the alert below says it failed; the box stays open */
+    }
+  }
+
+  return (
+    <div className="feedback">
+      <button type="button" aria-label="Good reply" aria-pressed={rating === 'up'} onClick={() => rate('up')}>
+        Up
+      </button>
+      <button type="button" aria-label="Bad reply" aria-pressed={rating === 'down'} onClick={() => rate('down')}>
+        Down
+      </button>
+      {rating === 'down' && !noting && (
+        <button type="button" onClick={() => setNoting(true)}>
+          {noteSent ? 'Edit note' : 'Add a note'}
+        </button>
+      )}
+      {rating === 'down' && noting && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            submitNote()
+          }}
+        >
+          <textarea
+            aria-label="Note"
+            value={note}
+            maxLength={500}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <button type="submit" disabled={send.isPending || !note.trim()}>
+            Send note
+          </button>
+        </form>
+      )}
+      {send.isError && <span role="alert">Could not save that.</span>}
+    </div>
+  )
+}

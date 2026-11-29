@@ -10,15 +10,21 @@ import { GoogleSection } from './GoogleSection'
 const FLAGS: Record<string, [string, string]> = {
   intake: ['Setup and imports', 'Read a resume or what another assistant knows into Pending.'],
   google: ['Google Drive and Sheets', 'Pick up statements from Drive and keep a Sheet copy.'],
-  private_routing: ['Private model for money', 'Questions about money go to a private model.'],
   nightly_extraction: ['Suggest facts and rules', 'Ka proposes what it notices. You still approve each one.'],
   category_suggestions: ['Category suggestions', 'Ka suggests a category for new transactions.'],
   web_search: ['Web search', 'Ka can search the web and read pages.'],
   movies: ['Movies', 'Taste, new releases and where to watch in Canada.'],
   loops: ['Loops', 'Scheduled tasks Ka runs on its own.'],
   tracing: ['Tracing', 'Every chat recorded in your local Langfuse.'],
+  feedback: ['Feedback', 'Thumbs up and down on replies, sent to Langfuse.'],
 }
-const ROLES: Record<string, string> = { default: 'Answers', small: 'Background sorting', grader: 'Eval grader' }
+const ROLES: Record<string, string> = {
+  chat: 'Answers',
+  classification: 'Sorting',
+  extraction: 'Memory and summaries',
+  reasoning: 'Loops',
+  grading: 'Eval grader',
+}
 
 function Switch({ on, label, onClick }: { on: boolean; label: string; onClick?: () => void }) {
   // without onClick the switch only shows the state: flags are set in config.yaml
@@ -91,9 +97,6 @@ export function SettingsPage() {
         {Object.entries(data?.models ?? {}).map(([role, m]) => (
           <Model key={role} label={ROLES[role] ?? role} value={m.model} />
         ))}
-        {data?.flags.private_routing && data.private_models.length > 0 && (
-          <Model label="Questions about money" value={data.private_models[0].model} />
-        )}
       </section>
       {data?.flags.google && <GoogleSection />}
       <section>

@@ -15,7 +15,7 @@ from server.loops import triggers
 from server.loops.runner import PAUSED
 from server.loops.tasks import ScheduledTask, TaskStore
 from server.store.db import Db
-from server.toolkits.core.schedule import ScheduleTaskArgs
+from server.toolkits.loops.tools import ScheduleTaskArgs
 
 from .deps import get_cfg, get_db, get_user
 
@@ -143,7 +143,7 @@ def run_now(
 
     def run() -> None:  # a run takes up to 5 minutes: it must not hold a request thread
         try:
-            execute(state.cfg, user, task_id, state.adapter_factory, state.private_factory)
+            execute(state.cfg, user, task_id, state.loop_factory)
         except LoopBusy:
             pass  # another run of this account started first; that one counts
 

@@ -7,7 +7,7 @@ from decimal import Decimal
 
 import openai
 
-from server.config import ModelConfig
+from server.config import REASONING_EFFORT, ModelConfig
 
 from .base import AdapterError, Reply, ToolCall, Usage
 
@@ -63,7 +63,7 @@ class OpenAICompatAdapter:
         if provider:
             extra["provider"] = provider
         if self.reasoning:
-            extra["reasoning"] = {"effort": self.reasoning}
+            extra["reasoning"] = {"effort": REASONING_EFFORT.get(self.reasoning, self.reasoning)}
         if extra:
             kwargs["extra_body"] = extra
         for attempt in range(self.max_tries):

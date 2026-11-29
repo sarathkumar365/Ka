@@ -1,4 +1,4 @@
-"""schedule_task: Ka saves a job the loop runs later (remember saves a fact instead)."""
+"""loops_schedule_task: Ka saves a job the loop runs later (remember saves a fact instead)."""
 
 from datetime import datetime
 
@@ -29,12 +29,13 @@ class ScheduleTaskArgs(KaModel):
 
 
 @tool(
-    "schedule_task",
+    "loops_schedule_task",
     "Save a task that runs on a schedule (e.g. check spending every Monday at 8). The owner "
     "approves it first; it starts in shadow mode, so its changes wait in Pending.",
     ScheduleTaskArgs,
     risk="risky",
     approval=True,
+    toolkit="loops",
     flag="loops",
     activity="Proposed a scheduled task",
 )

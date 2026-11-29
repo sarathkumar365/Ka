@@ -2,7 +2,7 @@
 
 | File | Covers |
 |---|---|
-| `decisions.md` | Why each choice was made: redacted design spec plus dated addenda (steps 1-3, UI, intake, first-run, Google, categories, private routing, send-once) |
+| `decisions.md` | Why each choice was made: redacted design spec plus dated addenda (steps 1-3, UI, intake, first-run, Google, categories, private routing, send-once, 22 Nov fixes) |
 | `conventions.md` | Code style, testing, naming |
 | `flows/` | One doc per core flow (see below) |
 | `issues/tracker.md` | Every known issue: bucket, severity, evidence, status (`open`, `in-progress`, `fixed`, `verified`, `wontfix`). Every agent adds what it finds and updates status when it fixes one |
@@ -12,16 +12,16 @@
 | Flow | Doc | Source files |
 |---|---|---|
 | import-statement | `flows/import-statement.md` | `server/finance/{parser,reconcile,tagging,store,importer,suggest,models}.py`, `server/cli.py` |
-| web | `flows/web.md` | `server/web/*`, `server/toolkits/core/web.py`, `server/agent/context.py` |
-| loops | `flows/loops/index.md` (limits: `flows/loops/limits.md`) | `ui/src/features/loops/*`, `ui/src/features/pending/LoopCards.tsx`, `server/loops/*`, `server/api/loops.py`, `server/toolkits/core/schedule.py`, `server/memory/pending.py`, `server/api/app.py`, `server/cli.py` |
+| web | `flows/web.md` | `server/web/*`, `server/toolkits/core/web.py`, `server/toolkits/jobs/*`, `server/agent/context.py` |
+| loops | `flows/loops/index.md` (limits: `flows/loops/limits.md`) | `ui/src/features/loops/*`, `ui/src/features/pending/LoopCards.tsx`, `server/loops/*`, `server/api/loops.py`, `server/toolkits/loops/*`, `server/memory/pending.py`, `server/api/app.py`, `server/cli.py` |
 | movies | `flows/movies.md` | `server/toolkits/movies/*`, `server/integrations/tmdb.py` |
-| toolkits | `flows/toolkits.md` | `server/toolkits/*`, `server/agent/tools/registry.py`, `server/agent/loop.py`, `server/api/describe.py` |
+| toolkits | `flows/toolkits.md` | `server/toolkits/*` (core, profile, jobs, loops, finance, movies), `server/agent/tools/registry.py`, `server/agent/loop.py`, `server/api/describe.py` |
 | tools | `flows/tools.md` | `server/toolkits/*/*.py`, `server/agent/tools/registry.py`, `server/finance/{queries,statements}.py`, `server/integrations/data_repo/writer.py` |
 | ask-question | `flows/ask-question.md` | `server/agent/{loop,prompt}.py`, `server/agent/prompt.md`, `server/agent/adapters/*.py`, `server/store/db.py`, `server/chat.py` |
 | nightly-extraction | `flows/nightly-extraction.md` | `server/memory/extract.py`, `server/scheduler.py`, `server/cli.py`, `server/jobs.py`, `server/api/app.py` |
 | review-pending | `flows/review-pending.md` | `server/memory/pending.py`, `server/toolkits/core/memory.py`, `server/cli.py` |
 | evals | `flows/evals.md` | `tests/evals/*` |
-| chat | `flows/chat/index.md` (entity and composer: `flows/chat/entity.md`) | `server/api/{chat,approvals,describe,conversations}.py`, `server/agent/loop.py`, `server/agent/adapters/chain.py`, `ui/src/features/chat/*`, `ui/src/app/Sidebar.tsx`, `ui/src/lib/stream.ts`, `ui/src/lib/api.ts`, `ui/src/lib/icons.tsx` |
+| chat | `flows/chat/index.md` (entity and composer: `flows/chat/entity.md`; feedback: `flows/chat/feedback.md`) | `server/api/{chat,approvals,describe,conversations,feedback}.py`, `server/agent/loop.py`, `ui/src/features/chat/*`, `ui/src/app/Sidebar.tsx`, `ui/src/lib/stream.ts`, `ui/src/lib/api.ts`, `ui/src/lib/icons.tsx` |
 | pending (UI) | `flows/pending.md` | `server/api/pending.py`, `ui/src/features/pending/*` |
 | google | `flows/google.md` | `server/integrations/google/*`, `server/finance/{drive_inbox,sheet_copy}.py`, `server/api/google.py`, `server/google_settings.py`, `ui/src/features/settings/GoogleSection.tsx`, `ui/src/features/pending/StatementCard.tsx`, `server/jobs.py`, `server/api/app.py` |
 | activity | `flows/activity.md` | `server/api/{activity,describe}.py`, `ui/src/features/activity/*` |

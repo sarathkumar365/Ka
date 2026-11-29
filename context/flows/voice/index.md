@@ -28,7 +28,7 @@ In the car the owner taps the mic. `useDictation.toggle` calls `startRecording` 
 
 - **Batch, not browser speech recognition.** The browser's own recognizer is unreliable in the iPhone home-screen app, stops after short pauses and punctuates poorly. Live streaming would show words sooner but loses them when the mobile signal drops; a recorded clip survives and can be retried.
 - **No review step.** The owner wants hands-free: the transcript is sent as is. The bubble shows what Ka heard, and writes still need the Yes tap.
-- **Chat flow untouched.** Transcription is its own call, so the chat's 409/429 rules, private routing and approvals apply to spoken messages unchanged.
+- **Chat flow untouched.** Transcription is its own call, so the chat's 409/429 rules, the private marker and approvals apply to spoken messages unchanged.
 - **No prompt.** A transcription prompt helps spell names, but on short or quiet clips the model returns the prompt itself as the transcript: a spoken "hi" came back as the hint sentence and went to Ka. So no prompt is sent. The audio goes to OpenAI, in finance chats too (owner's call). `voice.base_url` can later point at a local OpenAI-compatible Whisper server.
 - **Nothing kept.** The clip lives only for the request (Starlette spools a clip over 1 MB, about a minute, to an unnamed temp file deleted when the request ends); logs carry size, type and seconds, never text.
 

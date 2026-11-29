@@ -5,8 +5,9 @@ from datetime import datetime
 from server.agent.tools.registry import REGISTRY, ToolContext, ToolError, tool
 from server.integrations.data_repo.loader import load_memory
 from server.integrations.data_repo.schemas.common import KaModel
+from server.memory.topics import memory_line
 
-from ..base import available, instructions, manifests
+from ..base import available, instructions, private_toolkit
 
 
 class LoadToolkitArgs(KaModel):
@@ -15,10 +16,10 @@ class LoadToolkitArgs(KaModel):
 
 @tool(
     "load_toolkit",
-    "Load a toolkit by name (see the toolkit list in your instructions), only when the "
-    "question is about its subject. Its tools stay available for the rest of this chat; returns "
+    "Load a toolkit by name (see the toolkit list in your instructions). Its tools stay available for the rest of this chat; returns "
     "its instructions and its memory.",
     LoadToolkitArgs,
+    risk="safe",
     activity="Loaded a toolkit",
 )
 def load_toolkit(args: LoadToolkitArgs, ctx: ToolContext):
@@ -34,13 +35,13 @@ def load_toolkit(args: LoadToolkitArgs, ctx: ToolContext):
         return {"loaded": args.name, "message": "already loaded"}
     ctx.db.add_toolkit(ctx.conversation_id, args.name, datetime.now())
     memory = [
-        f"- {m.id} [{m.type}]: {m.text}"
+        memory_line(m)
         for m in load_memory(ctx.config.data_repo, args.name).entries
         if m.status == "active"
     ]
-    if manifests()[args.name].private and memory:
-        # its memory is finance data and goes into the history now; with none, the chat stays on
-        # the default model until a finance tool actually returns data (those tools mark it)
+    if private_toolkit(args.name) and memory:
+        # its memory is finance data and goes into the history now; with none, the chat stays
+        # unmarked until a finance tool actually returns data (those tools mark it)
         ctx.mark_private()
     return {
         "loaded": args.name,

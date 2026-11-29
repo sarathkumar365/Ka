@@ -44,7 +44,7 @@ def tool_specs(tools) -> list[dict]:
             "type": "function",
             "function": {
                 "name": t.name,
-                "description": t.description,
+                "description": f"{t.description} ({t.risk})",
                 "parameters": t.args_model.model_json_schema(),
             },
         }

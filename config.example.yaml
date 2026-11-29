@@ -4,23 +4,43 @@ flags:
   web_ui: false
   intake: false
   category_suggestions: false
-  private_routing: false
   google: false
   tracing: false
   web_search: false
   movies: false
   loops: false
   voice: false
+  feedback: false
 ui_hosts: []  # extra Host names the UI accepts, e.g. a tailscale hostname
 models:
-  # Each task uses the cheapest model that passes its evals. Chat: Haiku on OpenRouter with zero
-  # data retention (check the exact slug at https://openrouter.ai/api/v1/models). cache: true marks
-  # the system prompt for prompt caching; fallbacks are tried in order when a model is down.
-  default: {provider: openrouter, model: "set-me", zdr: true, cache: true, fallbacks: []}
-  small: {provider: openrouter, model: "set-me", zdr: true}  # nightly extraction, sorting
-  grader: {provider: openrouter, model: "set-me"}  # eval judge (Opus)
-private_models:  # finance conversations, tried in order; an Ollama entry can go first later
-  - {provider: openrouter, model: "set-me", zdr: true, only: [amazon-bedrock]}  # key from OPENROUTER_API_KEY
+  # One model per task category (decided 22 Nov 2026, see context/decisions.md). Each job asks for
+  # its category; a category left out uses chat, except grading. `model` is the frontier primary;
+  # `fallbacks` lists the open-source primary, then the fallback, tried in order when one is down.
+  # To try the open-source primary, swap it in as `model`. Slugs are set at setup: check the exact
+  # ids at https://openrouter.ai/api/v1/models. cache: true marks the system prompt for prompt
+  # caching. reasoning: off | low | medium | high; cheap jobs run with thinking off.
+  # zdr: true on classification, extraction and chat: finance data reaches them.
+  classification:  # category suggestions, toolkit picking
+    # Claude Haiku 5.5; fallbacks: DeepSeek V4.1 Flash, GPT-6 Luna
+    {provider: openrouter, model: "set-me", fallbacks: ["set-me", "set-me"], reasoning: off,
+     zdr: true}
+  extraction:  # nightly memory job, page summaries
+    # Claude Haiku 5.5 (5x price above 100K-token prompts: keep jobs short);
+    # fallbacks: DeepSeek V4.1 Flash, GLM-5.3 Flash
+    {provider: openrouter, model: "set-me", fallbacks: ["set-me", "set-me"], reasoning: off,
+     zdr: true}
+  chat:  # the main chat loop and tool use
+    # GPT-6.1 Terra; fallbacks: GLM-5.3, Claude Sonnet 5.5
+    {provider: openrouter, model: "set-me", fallbacks: ["set-me", "set-me"], cache: true,
+     zdr: true}
+  reasoning:  # scheduled loops, multi-step research
+    # Claude Opus 5.5; fallbacks: Kimi K3.1 Pro, Gemini 4 Neon
+    {provider: openrouter, model: "set-me", fallbacks: ["set-me", "set-me"]}
+  grading:  # eval judge; must be from a different family than chat (checked on load)
+    # Claude Opus 5.5 or GPT-6.2 Astra; fallback: Kimi K3.1 Pro, then whichever agrees best
+    # with hand grades
+    {provider: openrouter, model: "set-me", fallbacks: ["set-me"]}
+  # local: {provider: ollama, model: "set-me"}  # ka chat --local, ka extract --local
 # US dollars per million tokens, for providers that report no cost (OpenAI, Ollama). The loop cost
 # cap uses it; a model not listed counts at the dearest price here. Leave empty to skip estimates.
 # prices:
@@ -28,5 +48,6 @@ private_models:  # finance conversations, tried in order; an Ollama entry can go
 # Speech-to-text for the chat mic (flag voice), key from OPENAI_API_KEY. base_url can later point
 # at a local OpenAI-compatible Whisper server.
 # voice: {provider: openai, model: "gpt-4o-mini-transcribe", language: en}
+extraction: {every_hours: 1}  # how often the memory extraction runs (1-24)
 google:  # Drive statement inbox and Sheet copy; each account sets its folder and Sheet in Settings
   client_file: set-me  # path to the OAuth desktop client JSON, kept outside the repo

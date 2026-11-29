@@ -7,6 +7,7 @@ from server.agent.adapters.base import Reply, ToolCall
 from tests.conftest import git
 
 PATCH = json.dumps({"target": "account", "op": "update", "key": "A-01", "fields": {"label": "Zed"}})
+LOAD = Reply(tool_calls=[ToolCall("0", "load_toolkit", '{"name": "profile"}')])
 
 
 def frames(client, body):
@@ -43,18 +44,19 @@ def answer_approvals(client, approve, results):
 
 
 def test_answer_turn_streams_events_in_order(make_client, db):
-    replies = [Reply(tool_calls=[ToolCall("1", "get_profile", "{}")]), Reply(text="Hello there")]
+    replies = [LOAD, Reply(tool_calls=[ToolCall("1", "profile_get", "{}")]), Reply(text="Hello there")]
     names = [e for e, _ in frames(make_client(replies), {"text": "who am I?"})]
-    assert names == ["conversation", "tool_call", "tool_result", "answer", "done"]
+    assert names == ["conversation", *["tool_call", "tool_result"] * 2, "answer", "done"]
     [conv] = db.list_conversations()
-    assert [m["role"] for m in db.messages(conv.id)] == ["user", "assistant", "tool", "assistant"]
-    assert [a.kind for a in db.list_activity()] == ["read"]
+    roles = [m["role"] for m in db.messages(conv.id)]
+    assert roles == ["user", *["assistant", "tool"] * 2, "assistant"]
+    assert [a.kind for a in db.list_activity()] == ["read", "read"]
 
 
 def test_approval_applied_once_and_second_answer_is_404(make_client, cfg):
     before = int(git(cfg.data_repo, "rev-list", "--count", "HEAD"))
     client = make_client(
-        [Reply(tool_calls=[ToolCall("1", "propose_change", PATCH)]), Reply(text="ok")]
+        [LOAD, Reply(tool_calls=[ToolCall("1", "profile_propose_change", PATCH)]), Reply(text="ok")]
     )
     results: list = []
     t = answer_approvals(client, True, results)
@@ -68,20 +70,20 @@ def test_approval_applied_once_and_second_answer_is_404(make_client, cfg):
 def test_declined_approval_changes_nothing(make_client, cfg):
     before = git(cfg.data_repo, "rev-list", "--count", "HEAD")
     client = make_client(
-        [Reply(tool_calls=[ToolCall("1", "propose_change", PATCH)]), Reply(text="ok")]
+        [LOAD, Reply(tool_calls=[ToolCall("1", "profile_propose_change", PATCH)]), Reply(text="ok")]
     )
     t = answer_approvals(client, False, [])
     ev = frames(client, {"text": "relabel"})
     t.join()
     assert git(cfg.data_repo, "rev-list", "--count", "HEAD") == before
-    result = next(d for e, d in ev if e == "tool_result")["result"]
+    result = [d for e, d in ev if e == "tool_result"][-1]["result"]
     assert "declined" in result
 
 
 def test_unanswered_approval_times_out_and_declines(make_client, cfg):
     before = git(cfg.data_repo, "rev-list", "--count", "HEAD")
     client = make_client(
-        [Reply(tool_calls=[ToolCall("1", "propose_change", PATCH)]), Reply(text="ok")],
+        [LOAD, Reply(tool_calls=[ToolCall("1", "profile_propose_change", PATCH)]), Reply(text="ok")],
         approval_timeout=0.2,
     )
     ev = frames(client, {"text": "relabel"})
@@ -118,7 +120,7 @@ def test_closing_the_stream_mid_approval_frees_the_conversation_quickly(make_cli
     import asyncio
 
     client = make_client(
-        [Reply(tool_calls=[ToolCall("1", "propose_change", PATCH)]), Reply(text="ok")],
+        [LOAD, Reply(tool_calls=[ToolCall("1", "profile_propose_change", PATCH)]), Reply(text="ok")],
         approval_timeout=30,
     )
     app, state = client.app, client.app_state
@@ -169,20 +171,3 @@ def test_closing_the_stream_mid_approval_frees_the_conversation_quickly(make_cli
         return not state.running
 
     assert asyncio.run(scenario())
-
-
-
-def test_private_model_down_says_so_plainly(make_client, db):
-    from server.agent.adapters.chain import ChainAdapter
-
-    class Expired:
-        def complete(self, messages, tools):
-            raise AdapterError("model call failed: AuthenticationError")
-
-    client = make_client([Reply(text="unused")], private_factory=lambda: ChainAdapter([Expired()]))
-    ev = frames(client, {"text": "hi"})
-    convs = db.list_conversations()
-    db.mark_private(convs[0].id)
-    ev = frames(client, {"conversation_id": convs[0].id, "text": "hi again"})
-    msg = ev[1][1]["message"]
-    assert "private model" in msg and "Start a new chat" in msg and "AuthenticationError" in msg

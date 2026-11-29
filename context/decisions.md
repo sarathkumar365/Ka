@@ -397,3 +397,10 @@ Calls made in the build (see the plan's ledger rulings): opaque account ids `u_`
 - It works in every chat, finance ones included, so finance audio goes to OpenAI; no transcription prompt is sent (the model echoed it back for short clips), and nothing is stored.
 - The code sits in its own `voice` family (`server/voice/`, `ui/src/features/voice/`, `context/flows/voice/`) so a later live mode joins it. Plan: `Docs/superpowers/plans/2026-11-21-ka-voice-dictation.md`.
 
+
+## 22 Nov fixes (2026-11-27 build)
+
+- Models are chosen per task category in `config.yaml` (`models.classification`, `extraction`, `chat`, `reasoning`, `grading`), each with a frontier primary, the open-source primary and a fallback; `JOB_CATEGORY` maps each job to one. The grader must be from a different family than chat. Classification and extraction run with thinking off. Old keys (`default`, `small`, `grader`) fail with the new name (KA-014).
+- The private model route is removed: no `private_models`, no `ChainAdapter`, no flag `private_routing`. This supersedes the private routing addendum of 2026-11-17. The private marker on a conversation stays: finance tools set it, traces then carry no content, extraction drops items with numbers, and web queries refuse personal terms.
+- Memory is kept by topic: core topics are always in the prompt, other topics are read with a tool, one entry per topic.
+- Core toolkit is small (web, memory, load_toolkit); records, search and edits live in `profile`, postings in `jobs`, scheduling in `loops`.

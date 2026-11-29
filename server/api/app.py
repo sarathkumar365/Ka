@@ -50,8 +50,9 @@ def create_app(
     adapter_factory: Callable[[], Adapter],
     approval_timeout: float = 600.0,
     start_scheduler: bool = False,
-    private_factory: Callable[[], Adapter] | None = None,
-    small_factory: Callable[[], Adapter] | None = None,
+    extraction_factory: Callable[[], Adapter] | None = None,
+    loop_factory: Callable[[], Adapter] | None = None,
+    classification_factory: Callable[[], Adapter] | None = None,
     transcriber_factory: Callable[[Config], Transcriber] | None = None,
 ) -> FastAPI:
     from server.auth.middleware import require_session
@@ -62,6 +63,7 @@ def create_app(
         auth,
         chat,
         conversations,
+        feedback,
         google,
         intake,
         loops,
@@ -72,18 +74,21 @@ def create_app(
     from . import settings as settings_api
     from .approvals import ApprovalBroker
 
+    # One factory per task category (config.JOB_CATEGORY); a missing one uses the chat model.
     adapter_factory = traced_factory(cfg, adapter_factory, "chat")
-    private_factory = traced_factory(cfg, private_factory, "private")
-    # The small tier does background sorting (nightly extraction); chats stay on the main model.
-    small_factory = traced_factory(cfg, small_factory, "small") or adapter_factory
-    jobs = _jobs(cfg, small_factory, private_factory) if start_scheduler else []
+    extraction_factory = traced_factory(cfg, extraction_factory, "extraction") or adapter_factory
+    loop_factory = traced_factory(cfg, loop_factory, "reasoning") or adapter_factory
+    classification_factory = (
+        traced_factory(cfg, classification_factory, "classification") or adapter_factory
+    )
+    jobs = _jobs(cfg, extraction_factory) if start_scheduler else []
     run_loops = start_scheduler and is_on(cfg, "loops")
     if run_loops:
         from server.scheduler import ScheduledJob
 
         jobs.append(ScheduledJob("loop_watchdog", {"trigger": "interval", "minutes": 15},
                                  for_each_account(cfg, _watch, "loop_watchdog")))  # fmt: skip
-    lifespan = _lifespan(cfg, jobs, (adapter_factory, private_factory) if run_loops else None)
+    lifespan = _lifespan(cfg, jobs, loop_factory if run_loops else None)
     app = FastAPI(title="Ka", docs_url=None, redoc_url=None, lifespan=lifespan)
     allowed = {"127.0.0.1", "localhost", *cfg.ui_hosts}
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=sorted(allowed))
@@ -130,7 +135,8 @@ def create_app(
     boot.conn.close()
     app.state.cfg = cfg
     app.state.adapter_factory = adapter_factory
-    app.state.private_factory = private_factory
+    app.state.loop_factory = loop_factory
+    app.state.classification_factory = classification_factory
     app.state.transcriber_factory = transcriber_factory or (lambda c: build_transcriber(c.voice))
     app.state.broker = ApprovalBroker()
     app.state.approval_timeout = approval_timeout
@@ -152,6 +158,7 @@ def create_app(
         loops,
         google,
         voice,
+        feedback,
     ):
         app.include_router(module.router, prefix="/api")
     if UI_DIST.is_dir():
@@ -159,22 +166,26 @@ def create_app(
     return app
 
 
-def _jobs(cfg: Config, adapter_factory, private_factory) -> list:
+def _jobs(cfg: Config, adapter_factory) -> list:
     from server.finance.drive_inbox import drive_job
     from server.scheduler import ScheduledJob, nightly_job
 
     jobs = [ScheduledJob("session_purge", {"trigger": "interval", "hours": 1},
                          lambda: _purge_sessions(cfg))]  # fmt: skip
     if is_on(cfg, "nightly_extraction"):
-        # Hourly for every account: each one catches up to its own local yesterday, so the day
-        # ends in the person's time zone, not the server's. The first run is the start-up catch-up.
+        # Every extraction.every_hours, for every account: each one catches up to its own local
+        # yesterday, so the day ends in the person's time zone. The first run is the start-up catch-up.
         nightly = for_each_account(
             cfg,
-            lambda u: nightly_job(u, adapter_factory, private_factory=private_factory).run(),
+            lambda u: nightly_job(u, adapter_factory).run(),
             "nightly_extraction",
         )
         jobs += [
-            ScheduledJob("nightly_extraction", {"trigger": "interval", "hours": 1}, nightly),
+            ScheduledJob(
+                "nightly_extraction",
+                {"trigger": "interval", "hours": cfg.extraction.every_hours},
+                nightly,
+            ),
             ScheduledJob("catch_up", {"trigger": "date"}, nightly),
         ]
     # With loops on, the statement import loop owns the Drive folder; the old job stays for "off".
@@ -207,7 +218,7 @@ def _watch(ucfg: Config) -> None:
     watchdog(ucfg, ucfg.user_id)
 
 
-def _start_loops(app, scheduler, cfg: Config, factories) -> None:
+def _start_loops(app, scheduler, cfg: Config, loop_factory) -> None:
     """Schedule every user's tasks and keep them in sync while the server runs."""
     from datetime import datetime
 
@@ -216,9 +227,8 @@ def _start_loops(app, scheduler, cfg: Config, factories) -> None:
     from server.loops.service import scheduled
     from server.loops.tasks import TaskStore
 
-    adapter_factory, private_factory = factories
     loops = triggers.LoopScheduler(
-        scheduler, cfg, lambda user, task_id: scheduled(cfg, user, task_id, adapter_factory, private_factory)
+        scheduler, cfg, lambda user, task_id: scheduled(cfg, user, task_id, loop_factory)
     )
     triggers.ACTIVE = loops
 

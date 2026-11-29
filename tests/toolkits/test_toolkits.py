@@ -38,9 +38,9 @@ def names(adapter, i=0):
 
 def test_prefix_and_approval_label_are_enforced():
     with pytest.raises(ValueError, match="prefix"):
-        tool("search_x", "d", NoArgs, toolkit="finance")
+        tool("search_x", "d", NoArgs, risk="safe", toolkit="finance")
     with pytest.raises(ValueError, match="risky"):
-        tool("finance_y", "d", NoArgs, toolkit="finance", approval=True)
+        tool("finance_y", "d", NoArgs, risk="safe", toolkit="finance", approval=True)
 
 
 def test_chat_starts_with_core_tools_only(ctx):
@@ -77,7 +77,7 @@ def test_flag_off_hides_loaded_toolkit(ctx, monkeypatch):
     monkeypatch.setattr(base, "manifests", lambda: kits)
     monkeypatch.setattr(registry, "REGISTRY", dict(REGISTRY))
     monkeypatch.setattr("server.agent.tools.REGISTRY", registry.REGISTRY)
-    tool("kit_ping", "ping", NoArgs, toolkit="kit")(lambda a, c: "pong")
+    tool("kit_ping", "ping", NoArgs, risk="safe", toolkit="kit")(lambda a, c: "pong")
     cid, _, _ = ask_in(ctx, [Reply(tool_calls=[call("load_toolkit", '{"name": "kit"}')]), Reply(text="ok")],
                        flags={"movies": True})
     _, msgs, adapter = ask_in(ctx, [Reply(tool_calls=[call("kit_ping")]), Reply(text="x")], conv=cid,
@@ -90,5 +90,54 @@ def test_every_registered_tool_has_toolkit_and_risk():
     assert all(t.toolkit in manifests() and t.risk in ("safe", "risky") for t in REGISTRY.values())
     assert all(t.activity for t in REGISTRY.values())
     assert {t.name for t in REGISTRY.values() if t.risk == "risky"} >= {
-        "propose_change", "remember", "finance_import_statement"
+        "profile_propose_change", "remember", "finance_import_statement"
     }
+
+
+def test_core_is_small(ctx):
+    from server.flags import FLAGS
+    from server.toolkits.base import visible_tools
+
+    cfg_all_on = ctx.config.model_copy(update={"flags": dict.fromkeys(FLAGS, True)})
+    assert {t.name for t in visible_tools(cfg_all_on, [])} == {
+        "web_search", "fetch_page", "remember", "propose_memory", "read_memory", "load_toolkit"
+    }  # fmt: skip
+
+
+def test_jobs_search_never_sends_profile(ctx, monkeypatch):
+    from server.agent.tools import run_tool
+    from server.web import providers
+    from server.web.providers import SearchResult
+
+    sent = []
+
+    class Fake:
+        name = "fake"
+
+        def search(self, query, limit):
+            sent.append(query)
+            return [SearchResult(title="Dev", url="https://jobs.test/1", snippet="s", published=None, source="")]
+
+    monkeypatch.setattr(providers, "providers_from_env", lambda env: ([Fake()], []))
+    out = run_tool("jobs_find_postings", {"role": "Java developer", "location": "Toronto"}, ctx)
+    assert sent == ["Java developer jobs in Toronto"]  # role and place only, nothing from the profile
+    assert out["results"][0]["url"] == "https://jobs.test/1"
+
+
+def test_jobs_search_in_a_private_chat_refuses_personal_terms(ctx, monkeypatch):
+    from server.agent.tools import ToolError, run_tool
+    from server.web import providers
+
+    monkeypatch.setattr(providers, "providers_from_env", lambda env: (_ for _ in ()).throw(AssertionError("sent")))
+    ctx.db = Db(":memory:", "avery")
+    ctx.conversation_id = ctx.db.new_conversation(NOW())
+    ctx.db.mark_private(ctx.conversation_id)
+    for role in ("Everyday Chequing analyst", "developer 2233"):
+        with pytest.raises(ToolError, match="looks personal"):
+            run_tool("jobs_find_postings", {"role": role}, ctx)
+
+
+def test_limit_10_is_capped():
+    from server.toolkits.core.web import WebSearchArgs
+
+    assert WebSearchArgs(query="ab", limit=10).limit == 5

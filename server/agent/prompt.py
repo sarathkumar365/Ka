@@ -8,22 +8,20 @@ from pathlib import Path
 from typing import Protocol
 
 from server.integrations.data_repo.loader import KaData
+from server.memory.topics import CORE_TOPICS, memory_line
 
 RULES = (Path(__file__).parent / "prompt.md").read_text()
-WEB_OFF = (
-    "Web search is off in this setup: you cannot search or read the web. For news, prices or "
-    "anything current, say web search is turned off (flag web_search in config.yaml); never offer to "
-    "look it up."
-)
+WEB_RULES = (Path(__file__).parent.parent / "toolkits" / "core" / "web.md").read_text()
 
 
 class Listed(Protocol):
     name: str
     description: str
+    not_for: str
 
 
 def build_system_prompt(
-    data: KaData, today: date, toolkits: Sequence[Listed] = (), web: bool = True
+    data: KaData, today: date, toolkits: Sequence[Listed] = (), core_tools: Sequence[str] = ()
 ) -> str:
     p = data.profile
     active = [m for m in data.memory.entries if m.status == "active"]
@@ -41,19 +39,23 @@ def build_system_prompt(
         f"- {g.id} [{g.kind}, scope {g.scope}]: {g.text}" + (f" ({g.reason})" if g.reason else "")
         for g in data.guardrails.rules
     ] or ["- none"]
-    memory = [f"- {m.id} [{m.type}]: {m.text}" for m in active if m.type != "preference"] or [
-        "- none"
-    ]
-    index = [f"- {t.name}: {t.description}" for t in toolkits] or ["- none"]
+    shown = [m for m in active if m.type != "preference" and (m.topic is None or m.topic in CORE_TOPICS)]
+    memory = [memory_line(m) for m in shown] or ["- none"]
+    others = sorted({m.topic for m in active if m.topic and m.topic not in CORE_TOPICS})
+    if others:
+        memory.append("Other memory topics (read_memory): " + ", ".join(others))
+    index = [
+        f"- {t.name}: {t.description}" + (f" Not for: {t.not_for}" if t.not_for else "")
+        for t in toolkits
+    ] or ["- none"]
     return "\n\n".join(
         [
             RULES.strip(),
+            *([WEB_RULES.strip()] if "web_search" in core_tools else []),
             f"Today is {today:%A} {today.isoformat()}.",
             "About the owner:\n" + "\n".join(profile),
-            "Toolkits you can load with load_toolkit (load one only when the question is about its "
-            "subject; never load finance for news, people or general questions):\n"
-            + "\n".join(index),
-            *([] if web else [WEB_OFF]),
+            "Always-on tools: " + (", ".join(core_tools) or "none") + "; toolkits below add more.",
+            "Toolkits you can load with load_toolkit:\n" + "\n".join(index),
             "Guardrails (always obey):\n" + "\n".join(guardrails),
             "What you remember about the owner:\n" + "\n".join(memory),
         ]

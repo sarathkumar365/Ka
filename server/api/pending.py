@@ -187,7 +187,7 @@ def after_import(state, cfg: Config) -> None:
         uncategorised,
     )
 
-    factory = state.private_factory or state.adapter_factory  # merchant texts are finance data
+    factory = state.classification_factory
 
     def work() -> None:
         db = Db(cfg.db_path, cfg.user_id)

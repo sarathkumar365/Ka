@@ -127,7 +127,25 @@ def _m3_fts_user(conn: sqlite3.Connection) -> None:
     )
 
 
-STEPS: list[Callable[[sqlite3.Connection], None]] = [_m1_users, _m2_loops, _m3_fts_user]
+def _m4_feedback(conn: sqlite3.Connection) -> None:
+    """Thumbs on Ka replies: the trace id lets a rating become a Langfuse score later."""
+    if "trace_id" not in _columns(conn, "messages"):
+        conn.execute("alter table messages add column trace_id text")
+    conn.execute(
+        """
+        create table if not exists feedback (
+            user_id text not null, message_id integer not null, conversation_id text not null,
+            rating text not null check (rating in ('up', 'down')), note text,
+            created text not null, updated text not null,
+            primary key (user_id, message_id)
+        )
+        """
+    )
+
+
+STEPS: list[Callable[[sqlite3.Connection], None]] = [
+    _m1_users, _m2_loops, _m3_fts_user, _m4_feedback,
+]  # fmt: skip
 
 
 def migrate(conn: sqlite3.Connection) -> int:

@@ -24,7 +24,7 @@ The app fills the dynamic viewport (`100dvh`), so Safari's toolbar never hides t
 
 ## Not verified here
 
-The service worker could not register in the desktop app's embedded browser, and the iPhone steps were not run. On first try check: the home-screen icon, standalone launch, the status bar, and that an offline reload shows the shell with an error on data calls.
+The service worker could not register in the desktop app's embedded browser, and the iPhone steps were not run. On first try check: the home-screen icon, standalone launch, the status bar, and that an offline reload shows the shell with an error on data calls. The chat's iPhone checklist (pinned composer, no scroll bar, follow, reply placeholder) is in [chat](chat/index.md).
 
 ## Failure cases
 

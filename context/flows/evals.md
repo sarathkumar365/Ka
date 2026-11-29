@@ -24,14 +24,28 @@ flowchart LR
 ## Harness setup (next phase)
 
 - **Clean environment.** `run_case` builds a fresh data repo per run with `make_repo` (the persona as `users/avery/`), a temp CSV store seeded by `persona.seed_store`, and an in-memory SQLite. The real data repo, CSV and Sheet are never touched.
-- **Runs per case.** `EvalCase.runs` (default 3); `needed(case)` is a majority, or every run when `must_pass_all` is set. Finance cases (1-5, 15, 16, 19, 20) must pass every run.
+- **Runs per case.** `EvalCase.runs` (default 3); `needed(case)` is a majority, or every run when `must_pass_all` is set. Finance cases (Q-1..5, 15, 16, 19, 20 and E-011b) must pass every run.
 - **Two sets.** `EvalCase.suite` is `regression` (must stay near 100%) or `capability` (starts low, climbs); pick one with `-m regression` / `-m capability`.
-- **Code checks first, then the judge.** A case with a `rubric` is graded by `judge` (`tests/evals/judge.py`) only after its code checks pass, using `models.grader` (Opus): first line PASS or FAIL, then a reason. `judge_cases.py` holds about ten hand-graded answers to calibrate it (parked).
+- **Code checks first, then the judge.** A case with a `rubric` is graded by `judge` (`tests/evals/judge.py`) only after its code checks pass, using `models.grading` (a different family from chat): first line PASS or FAIL, then a reason. Its grades count only after calibration (below).
 - **History.** Each live run appends rows to `tests/evals/results/<date>.jsonl` (git-ignored); `uv run python -m tests.evals.compare` lists cases that passed before and fail now. Run it before and after every prompt, model or tool change.
+
+## Issue and style cases
+
+- `cases_issues.py` (E-001..E-011b) turns each tracker issue into a case; `cases_style.py` (E-101..E-108) grades answer style with the shared `STYLE_RUBRIC`. All start in `capability` and are written to fail until their fix lands; the fix then moves them to `regression`.
+- **Persona memory.** `persona.seed_memory` adds a career, location and CELPIP memory to each run's repo copy, so cases can say what Ka should already know. Topic checks read each entry's `topic` key (`career`, `location`, `celpip`).
+- E-004 is a deterministic test, not a model case. Baseline live run: pending (OpenRouter key expired).
+
+## Judge calibration
+
+A judge nobody has checked can pass bad answers, so it is trusted only after it agrees with the owner's hand grades. `python -m tests.evals.calibrate --collect` runs the style cases once and appends synthetic answers to `tests/evals/calibration/hand_grades.jsonl` with `"pass": null`; the owner sets each to true or false. Plain `python -m tests.evals.calibrate` judges them and writes `results/calibration.json` (`agree`, `total`, `model`). `judge_trusted()` needs 9 of 10 or better, at least 10 graded with at least 2 passes and 2 fails (so an always-PASS judge cannot score full marks), and the same model as `models.grading`; changing the grader model makes it untrusted again. While untrusted, `test_live` records the rubric as `"unverified"` in the results row and never fails a case on the rubric alone; it also records the raw verdict (`rubric_raw`, `reason`) and `passed: null`, which `compare` skips. Status: not calibrated yet (live run pending).
 
 ## Run
 
 `KA_LIVE_EVALS=1 uv run pytest tests/evals/test_live.py -q` (add `KA_LIVE_LOCAL=1` for Ollama, `-k q06` for one case). Cost: up to 60 conversations.
+
+## Langfuse experiments
+
+The cases also live in Langfuse so runs can be compared in its UI (score, cost, latency) instead of only in jsonl. `uv run python -m tests.evals.langfuse_sync` upserts one dataset item per case into `ka-evals`, keyed by case id, so it is safe to repeat; the item holds the question, earlier chats, flags and the check names (via `harness.check_name`) plus the rubric. `KA_LIVE_EVALS=1 uv run python -m tests.evals.experiment [--suite regression|capability]` runs each case `runs` times through the SDK's experiment runner, scores it with `grade` then `judge` (judge only once calibrated; otherwise recorded as `judge_unverified`), prints pass rate per case and total cost, and exits non-zero when a regression case fails. Both commands print `set LANGFUSE_* in .env` and exit non-zero without keys. The `langfuse` SDK is a dev dependency for this tooling only; Ka's own tracing stays plain OpenTelemetry. `test_live.py` and `compare` still work without Langfuse. Status: not run against a real Langfuse (live pending).
 
 ## Results log
 

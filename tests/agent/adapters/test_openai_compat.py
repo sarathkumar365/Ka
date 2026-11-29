@@ -122,45 +122,6 @@ def test_zdr_sends_provider_options():
     assert client.last["extra_body"] == {"provider": {"zdr": True, "data_collection": "deny"}}
 
 
-def test_chain_falls_through_then_fails():
-    from server.agent.adapters.chain import ChainAdapter
-
-    class Down:
-        def complete(self, messages, tools):
-            raise AdapterError("down")
-
-    ok = OpenAICompatAdapter("m", None, "k", client=FakeClient([good()]))
-    assert ChainAdapter([Down(), ok]).complete([], []).text == "hi"
-    with pytest.raises(AdapterError, match="only uses the private model"):
-        ChainAdapter([Down(), Down()]).complete([], [])
-
-
-def test_private_models_config_and_builder():
-    from server.agent.adapters.chain import build_private_adapter
-    from server.config import Config
-
-    cfg = Config(
-        data_repo=".",
-        private_models=[{"provider": "openrouter", "model": "m", "zdr": True}],
-    )
-    chain = build_private_adapter(cfg, env={"OPENROUTER_API_KEY": "k"})
-    assert chain.adapters[0].zdr is True
-
-
-@pytest.mark.parametrize(
-    "entry",
-    [{"provider": "openai", "model": "m"}, {"provider": "openrouter", "model": "m"}],
-)
-def test_private_models_must_keep_no_data(entry):
-    from pydantic import ValidationError
-
-    from server.config import Config
-
-    with pytest.raises(ValidationError):
-        Config(data_repo=".", private_models=[entry])
-    Config(data_repo=".", private_models=[{"provider": "ollama", "model": "m"}])
-
-
 def test_only_pins_providers():
     client = FakeClient([good()])
     a = OpenAICompatAdapter("m", None, "k", client=client, zdr=True, only=["amazon-bedrock"])
@@ -177,6 +138,9 @@ def test_fallbacks_cache_and_reasoning_reach_the_body():
     body = fake.last
     assert body["extra_body"]["models"] == ["m1", "m2"]
     assert body["extra_body"]["reasoning"] == {"effort": "high"}
+    off = FakeClient([good()])
+    OpenAICompatAdapter("m", None, "k", client=off, reasoning="off").complete([], [])
+    assert off.last["extra_body"]["reasoning"] == {"effort": "none"}  # OpenRouter's "thinking off"
     assert body["messages"][0]["content"][0] == {
         "type": "text", "text": "S", "cache_control": {"type": "ephemeral"}
     }
@@ -196,17 +160,6 @@ def test_usage_cost_and_cache_hits_are_read():
 def test_plain_usage_has_no_cost():
     r = OpenAICompatAdapter("m", None, "k", client=FakeClient([good()])).complete([], [])
     assert r.usage.cost_usd is None and r.usage.cached_tokens == 0
-
-
-def test_small_and_grader_fall_back_to_default():
-    from pathlib import Path
-
-    from server.config import Config
-
-    cfg = Config(data_repo=Path("/x"), models={"default": ModelConfig(provider="ollama", model="d")})
-    assert cfg.model_for("small").model == "d" and cfg.model_for("chat").model == "d"
-    cfg2 = cfg.model_copy(update={"models": {**cfg.models, "grader": ModelConfig(provider="ollama", model="g")}})
-    assert cfg2.model_for("grader").model == "g"
 
 
 def test_fallbacks_need_openrouter():

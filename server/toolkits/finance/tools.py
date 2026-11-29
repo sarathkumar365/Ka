@@ -48,6 +48,7 @@ class NoArgs(KaModel):
     "Spending, income and debt payments for an inclusive date range. "
     "Own-account transfers are never counted as spending.",
     PeriodArgs,
+    risk="safe",
     toolkit="finance",
     private=True,
     activity="Summarised your spending",
@@ -62,6 +63,7 @@ def finance_summary(args: PeriodArgs, ctx: ToolContext):
     "statement's period. Call it when the period is unclear or a summary comes back empty. "
     "A statement can straddle two months, so a month may be only partly covered.",
     NoArgs,
+    risk="safe",
     toolkit="finance",
     private=True,
     activity="Checked which months have data",
@@ -75,6 +77,7 @@ def finance_coverage(args: NoArgs, ctx: ToolContext):
     "Find transactions by text (case and spaces ignored), date range, tag, category or amount.",
     SearchArgs,
     untrusted=True,  # descriptions come from bank statements
+    risk="safe",
     toolkit="finance",
     private=True,
     activity="Searched transactions",
@@ -101,6 +104,7 @@ def search_transactions(args: SearchArgs, ctx: ToolContext):
     "finance_sum_transactions",
     "Exact signed total of transactions by row id.",
     SumArgs,
+    risk="safe",
     toolkit="finance",
     private=True,
     activity="Added up transactions",
@@ -114,6 +118,7 @@ def sum_transactions(args: SumArgs, ctx: ToolContext):
     "finance_list_statements",
     "List statement PDFs and whether each is already imported.",
     NoArgs,
+    risk="safe",
     toolkit="finance",
     private=True,
     activity="Listed statements",

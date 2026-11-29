@@ -42,8 +42,10 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export type ConversationRow = { id: string; title: string; started_at: string; last_at: string }
+export type Rating = { rating: 'up' | 'down'; note?: string | null }
 type HistoryItem =
-  | { kind: 'user' | 'assistant'; text: string }
+  | { kind: 'user'; text: string }
+  | { kind: 'assistant'; text: string; id?: number; feedback?: Rating | null }
   | { kind: 'tool'; name: string; args: Record<string, unknown>; result: string | null }
 export type MemoryRow = {
   kind: 'memory'
@@ -174,7 +176,6 @@ type GoogleStatus = {
 }
 export type Settings = {
   models: Record<string, { provider: string; model: string }>
-  private_models: { provider: string; model: string }[]
   flags: Record<string, boolean>
   flag_info: { name: string; description: string; on: boolean }[]
   loops_paused: boolean
@@ -198,6 +199,11 @@ export const keys = {
 
 const post = (path: string, body?: unknown) =>
   call<Record<string, unknown>>(path, { method: 'POST', body: body ? JSON.stringify(body) : undefined })
+
+/** Rate one Ka reply; sending again overwrites the earlier rating or adds a note. */
+export async function sendFeedback(messageId: number, rating: 'up' | 'down', note?: string): Promise<void> {
+  await post('/feedback', { message_id: messageId, rating, ...(note ? { note } : {}) })
+}
 
 export const api = {
   conversations: () => call<ConversationRow[]>('/conversations'),

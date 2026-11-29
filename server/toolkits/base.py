@@ -16,8 +16,8 @@ ROOT = Path(__file__).parent
 class Manifest(KaModel):
     name: str = Field(pattern=r"^[a-z]+$")
     description: str = Field(max_length=120)
+    not_for: str = Field(default="", max_length=120)
     flag: str | None = None
-    private: bool = False  # loading it moves the chat to the private model chain
 
 
 @cache
@@ -39,6 +39,13 @@ def enabled(cfg: Config, name: str) -> bool:
 def available(cfg: Config) -> list[Manifest]:
     """Toolkits the agent may load now (core is always on, so it is not listed)."""
     return [m for m in manifests().values() if m.name != "core" and enabled(cfg, m.name)]
+
+
+def private_toolkit(name: str) -> bool:
+    """Its tools return finance data (Tool.private), so its memory is finance data too."""
+    from server.agent.tools.registry import REGISTRY
+
+    return any(t.private for t in REGISTRY.values() if t.toolkit == name)
 
 
 def instructions(name: str) -> str:

@@ -1,74 +1,70 @@
-"""Write tools. Approval-gated ones return a PendingWrite; nothing is written until apply()."""
+"""remember: save a stated fact into a memory file at once."""
 
 from typing import Literal
 
 from pydantic import Field
 
-from server.agent.tools.registry import PendingWrite, ToolContext, ToolError, tool
+from server.agent.tools.registry import ToolContext, ToolError, tool
+from server.integrations.data_repo.loader import load_data
 from server.integrations.data_repo.schemas.common import KaModel
-from server.integrations.data_repo.writer import ChangeError, Patch, apply_change, plan_change
+from server.integrations.data_repo.writer import (
+    ChangeError,
+    Patch,
+    apply_change,
+    plan_change,
+    plan_memory_replace,
+)
 
 
 class RememberArgs(KaModel):
+    topic: str = Field(pattern=r"^[a-z][a-z_]{1,30}$")  # e.g. career, location, celpip
     text: str = Field(min_length=1)
+    replaces: str | None = None  # id of the active entry on this topic
     type: Literal["fact", "preference", "rule"] = "fact"
     toolkit: str = Field(default="core", pattern=r"^[a-z]+$")  # which memory file
 
 
-FINANCE_TARGETS = {"account", "merchant_rule", "transaction_type"}
-
-
-@tool(
-    "propose_change",
-    "Propose an edit to personal data (profile, jobs, highlights, guardrails, accounts, ...). "
-    "Shows a diff; nothing is saved until the owner approves. A job is addressed by the `key` get_jobs returns.",
-    Patch,
-    approval=True,
-    risk="risky",
-    activity="Proposed a change to your data",
-)
-def propose_change(args: Patch, ctx: ToolContext):
-    root = ctx.config.data_repo
-    if args.target in FINANCE_TARGETS:
-        ctx.mark_private()  # the diff shows account or merchant data
-    try:
-        plan = plan_change(root, args)
-    except ChangeError as e:
-        raise ToolError(str(e)) from e
-
-    def apply() -> str:
-        try:
-            return f"committed {apply_change(root, plan)}"
-        except ChangeError as e:
-            raise ToolError(str(e)) from e
-
-    return PendingWrite(summary=plan.message, diff=plan.diff, apply=apply)
-
-
 @tool(
     "remember",
-    "Save something the owner explicitly asked you to remember. Saves immediately.",
+    "Save a fact, preference or correction the owner states, at once, under one topic. "
+    "The text is the whole topic rewritten; pass replaces=<id> when the topic already exists.",
     RememberArgs,
     risk="risky",
     activity="Saved a memory",
 )
 def remember(args: RememberArgs, ctx: ToolContext):
+    root = ctx.config.data_repo
     today = ctx.today().isoformat()
-    patch = Patch(
-        target="memory",
-        op="add",
-        scope=args.toolkit,
-        fields={
-            "type": args.type,
-            "text": args.text,
-            "created": today,
-            "updated": today,
-            "status": "active",
-        },
-    )
+    data = load_data(root)
+    mem = data.memory if args.toolkit == "core" else data.toolkit_memory.get(args.toolkit)
+    if mem is None:
+        raise ToolError(f"no memory file for {args.toolkit}")
+    current = mem.active_by_topic().get(args.topic)
+    if current is not None and args.replaces != current.id:
+        raise ToolError(
+            f"topic {args.topic!r} already has {current.id}: {current.text!r}. "
+            f"Call remember again with replaces={current.id} and the whole topic rewritten."
+        )
+    if current is None and args.replaces is not None:
+        old = next((e for e in mem.active() if e.id == args.replaces), None)
+        if old is None or old.topic is not None:  # an entry with no topic yet may be adopted
+            raise ToolError(f"{args.replaces} is not the active entry on topic {args.topic!r}")
+        current = old
+    fields = {
+        "type": args.type,
+        "topic": args.topic,
+        "text": args.text,
+        "created": today,
+        "updated": today,
+        "status": "active",
+    }
     try:
-        plan = plan_change(ctx.config.data_repo, patch)
-        commit = apply_change(ctx.config.data_repo, plan)
+        if current is None:
+            add = Patch(target="memory", op="add", scope=args.toolkit, fields=fields)
+            plan = plan_change(root, add)
+        else:
+            plan = plan_memory_replace(root, args.toolkit, fields, current.id, today)
+        commit = apply_change(root, plan)
     except ChangeError as e:
         raise ToolError(str(e)) from e
     return {"id": plan.key, "commit": commit}

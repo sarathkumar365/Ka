@@ -102,15 +102,13 @@ data_repo: $DATA
 flags:
   web_ui: true
   intake: true
-  private_routing: true
   nightly_extraction: false
   category_suggestions: false
   google: false
 ui_hosts: []  # filled in by this script when Tailscale is running
 models:
-  default: {provider: openai, model: "gpt-5.4-mini"}  # key: OPENAI_API_KEY in .env
-private_models:  # money conversations; key: OPENROUTER_API_KEY in .env
-  - {provider: openrouter, model: "anthropic/claude-haiku-5.5", zdr: true, only: [amazon-bedrock]}
+  # one per task category; a category left out uses chat (see config.example.yaml)
+  chat: {provider: openai, model: "gpt-5.4-mini"}  # key: OPENAI_API_KEY in .env
 EOF
   ok "created"
 fi

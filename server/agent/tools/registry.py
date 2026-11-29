@@ -44,7 +44,7 @@ class ToolContext:
             self.today = lambda: local_today(config)
 
     def mark_private(self) -> None:
-        """The result holds finance data: move this conversation to the private model."""
+        """The result holds finance data: traces drop this chat's content, extraction its numbers."""
         if self.db is not None and self.conversation_id is not None:
             self.db.mark_private(self.conversation_id)
 
@@ -66,7 +66,7 @@ class Tool:
     risk: Literal["safe", "risky"] = "safe"  # risky: writes, deletes, moves money, sends data out
     approval: bool = False  # True: fn returns a PendingWrite for the loop to show and apply
     untrusted: bool = False  # result carries outside text (web, statements, email)
-    private: bool = False  # result holds finance data: the conversation moves to the private model
+    private: bool = False  # result holds finance data: the conversation is marked private
     flag: str | None = None  # feature flag that must be on for the model to see it
     activity: str = ""  # activity-log sentence; never echoes argument values
 
@@ -79,8 +79,8 @@ def tool(
     description: str,
     args_model: type[KaModel],
     *,
+    risk: Literal["safe", "risky"],
     toolkit: str = "core",
-    risk: Literal["safe", "risky"] = "safe",
     approval: bool = False,
     untrusted: bool = False,
     private: bool = False,

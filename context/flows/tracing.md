@@ -15,19 +15,21 @@ flowchart LR
 
 ## Worked example
 
-`ka serve` with `tracing: true` and `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY` in `.env`. The app lifespan calls `setup_tracing` (`server/tracing.py`), which builds a private `TracerProvider` (not the global one: OpenTelemetry lets the global be set once, which tests would trip over) with an `OTLPSpanExporter` pointed at `LANGFUSE_BASE_URL` (default `http://localhost:3000`) plus `/api/public/otel/v1/traces`, a Basic header from the two keys and `x-langfuse-ingestion-version: 4` (without it Langfuse can take minutes to show new data). `create_app` wraps both adapter factories with `traced_factory`, so every model call anywhere — chat, private chain, extraction, suggestions, intake, loops — passes through `TracedAdapter`. A question runs `run_turn`, which opens `turn_span` and puts the user id and conversation id in a context variable; each child span copies them as `langfuse.user.id` and `langfuse.session.id`, so Langfuse can filter by either. The model span is a `generation` with `gen_ai.request.model`, `gen_ai.usage.input_tokens`/`output_tokens`, cached tokens and `gen_ai.usage.cost` when the provider reports it. Inputs and outputs are capped at 20,000 characters.
+`ka serve` with `tracing: true` and `LANGFUSE_PUBLIC_KEY`/`LANGFUSE_SECRET_KEY` in `.env`. The app lifespan calls `setup_tracing` (`server/tracing.py`), which builds a private `TracerProvider` (not the global one: OpenTelemetry lets the global be set once, which tests would trip over) with an `OTLPSpanExporter` pointed at `LANGFUSE_BASE_URL` (default `http://localhost:3000`) plus `/api/public/otel/v1/traces`, a Basic header from the two keys and `x-langfuse-ingestion-version: 4` (without it Langfuse can take minutes to show new data). `create_app` wraps each category's adapter factory with `traced_factory` (task `chat`, `extraction`, `classification`, `reasoning`), so every model call anywhere — chat, extraction, suggestions, intake, loops — passes through `TracedAdapter`. A question runs `run_turn`, which opens `turn_span` and puts the user id and conversation id in a context variable; each child span copies them as `langfuse.user.id` and `langfuse.session.id`, so Langfuse can filter by either. The model span is a `generation` with `gen_ai.request.model`, `gen_ai.usage.input_tokens`/`output_tokens`, cached tokens and `gen_ai.usage.cost` when the provider reports it. Inputs and outputs are capped at 20,000 characters.
 
 ## Post-build setup (owner)
 
-1. `git clone https://github.com/langfuse/langfuse.git`, edit every `# CHANGEME` secret in `docker-compose.yml`, `docker compose up -d` (Langfuse v4: web, worker, Postgres, ClickHouse, Redis, MinIO; UI on port 3000).
-2. Create a project, copy its public and secret keys into `.env` as `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`; set `LANGFUSE_BASE_URL` if not on port 3000.
-3. Set `tracing: true` in `config.yaml` and restart `ka serve`.
+Full steps, with Langfuse's minimum VM (4 cores, 16 GiB, checked 27 Nov 2026) and the hand checks, are in `Docs/post-build-setup.md` step 5. In short: Docker Compose on the home server over Tailscale, keys in `.env`, flags `tracing` and `feedback` on.
+
+## Feedback scores
+
+A thumbs rating on a reply is posted to Langfuse as score `user-feedback` (BOOLEAN, 1 up, 0 down) on that turn's trace, with a fixed id so a changed rating overwrites. The note is the score comment, withheld for private chats. Filtering `user-feedback = false` in Langfuse is the review list. Detail in `chat/feedback.md`.
 
 ## Why this way
 
 - **Plain OpenTelemetry, not the Langfuse SDK.** Vendor-neutral spans; Langfuse reads `gen_ai.*` and `langfuse.*` attributes. Switching backends is an endpoint change.
 - **Wrap the adapter, not each call site.** One class covers every model call, now and later.
-- **No content from private chats.** A finance conversation's model calls (`task="private"`) and its tool and turn spans export timings and token counts only. Tool and turn spans decide at their end, because a chat turns private in the turn that first reads finance data.
+- **No content from private chats.** A finance conversation's model, tool and turn spans export timings and token counts only. Since the private model route went (22 Nov), finance chats use the chat model, so the model span cannot tell by its task: `turn_span` puts the chat's private check in a context variable and `TracedAdapter` asks it on every call, so the first call after a finance tool already carries no content. Work outside a turn that reads finance data (extraction of a private chat, category suggestions) runs inside `private_content()`. Tool and turn spans decide at their end, because a chat turns private in the turn that first reads finance data.
 - **Self-hosted.** LangSmith self-hosting needs an enterprise plan; Langfuse runs free in Docker.
 
 ## Failure cases

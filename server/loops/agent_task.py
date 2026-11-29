@@ -1,23 +1,22 @@
 """Agent tasks: a saved brief run through the normal agent loop, headless and inside limits."""
 
+import json
 from datetime import datetime
 
-from server.agent.loop import Event, run_turn
-from server.agent.tools import PendingWrite, ToolContext
+from server.agent.loop import BLOCKED, Event, run_turn
+from server.agent.tools import PendingWrite, ToolContext, ToolError, run_tool
 from server.memory.pending import queue_tool_write
 
 from .runner import BudgetAdapter, RunContext
 from .tasks import ScheduledTask
 
 # A loop must not make more loops, or write into every future prompt, with no one watching.
-HEADLESS_HIDDEN = frozenset({"schedule_task", "remember"})
+HEADLESS_HIDDEN = frozenset({"loops_schedule_task", "remember"})
 
 
 def agent_task_body(
-    task: ScheduledTask, rc: RunContext, ctx: ToolContext, adapter, now: datetime,
-    private_adapter=None,
+    task: ScheduledTask, rc: RunContext, ctx: ToolContext, adapter, now: datetime
 ) -> dict:
-    """private_adapter: the finance chain; once finance data is read, the rest goes there."""
     db = ctx.db
     conv = db.new_conversation(now)
     for name in task.toolkits:
@@ -26,6 +25,13 @@ def agent_task_body(
     direct = task.mode == "direct"
 
     def queue(tool: str, args: dict, proposal: PendingWrite | None, after_untrusted: bool) -> str:
+        if tool == "propose_memory":  # it queues its own memory card; a second card would repeat it
+            if after_untrusted:
+                return BLOCKED
+            try:
+                return json.dumps(run_tool(tool, args, ctx), default=str)
+            except ToolError as e:
+                return f"error: {e}"
         summary = proposal.summary if proposal else f"{tool}: {args.get('text') or args}"
         diff = proposal.diff if proposal else ""
         queued.append(
@@ -47,7 +53,6 @@ def agent_task_body(
         # untrusted content, like a chat); a link to open after outside text is never approved
         approve=lambda p: direct and not p.outbound, on_event=on_event, now=lambda: now,
         queue_risky=None if direct else queue,
-        private_adapter=BudgetAdapter(private_adapter, rc.budget) if private_adapter else None,
     )  # fmt: skip
     if queued:
         db.add_activity(

@@ -4,7 +4,7 @@
 
 ## Worked example
 
-`search_transactions` returns 12 rows: `describe_call` produces "Searched transactions, 12 rows." with kind `read`. A declined `propose_change` produces "Proposed a change to your data. You declined it." with kind `change`.
+`search_transactions` returns 12 rows: `describe_call` produces "Searched transactions, 12 rows." with kind `read`. A declined `profile_propose_change` produces "Proposed a change to your data. You declined it." with kind `change`.
 
 ## Why this way
 

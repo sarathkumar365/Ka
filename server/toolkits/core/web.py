@@ -1,59 +1,38 @@
 """Core web tools: search returns a few short highlights with links; fetch_page reads one page."""
 
 import json
-import re
 
-from pydantic import Field
+from pydantic import Field, field_validator
 
 from server.agent.context import conversation_read_untrusted, known_urls, norm_url
-from server.agent.tools.registry import PendingWrite, ToolContext, ToolError, to_json, tool
+from server.agent.tools.registry import PendingWrite, ToolContext, to_json, tool
 from server.integrations.data_repo.schemas.common import KaModel
+from server.web.guard import refuse_personal
 from server.web.providers import MAX_RESULTS, fetch_page, web_search
 
 
 class WebSearchArgs(KaModel):
     query: str = Field(min_length=2, max_length=300)
-    limit: int = Field(default=MAX_RESULTS, ge=1, le=MAX_RESULTS)
+    limit: int = Field(default=MAX_RESULTS, ge=1)
+
+    @field_validator("limit")
+    @classmethod
+    def _cap(cls, v: int) -> int:
+        return min(v, MAX_RESULTS)  # a model asking for 10 gets 5, not an error and a retry
 
 
 class FetchPageArgs(KaModel):
     url: str = Field(min_length=8, max_length=2000)
 
 
-def _personal_terms(ctx: ToolContext) -> list[str]:
-    accounts = ctx.data.accounts.accounts
-    return [t.lower() for a in accounts for t in (a.label, a.bank) if t and len(t) >= 3]
-
-
-def _refuse_personal(query: str, ctx: ToolContext) -> None:
-    """In a finance chat nothing personal may leave in a query: it goes to an outside company."""
-    if ctx.db is None or ctx.conversation_id is None or not ctx.db.is_private(ctx.conversation_id):
-        return
-    low = query.lower()
-    if re.search(r"\d{4,}", query) or any(t in low for t in _personal_terms(ctx)):
-        raise ToolError("query looks personal; rephrase it without amounts or account names")
-
-
 def _summariser(ctx: ToolContext):
-    """Small model for long pages; in a private chat the private chain, or plain cutting."""
+    """Extraction model for long pages, or plain cutting when none can be built."""
     from server.agent.adapters import AdapterError, build_adapter
+    from server.config import JOB_CATEGORY, ConfigError
 
     try:
-        private = (
-            ctx.db is not None and ctx.conversation_id and ctx.db.is_private(ctx.conversation_id)
-        )
-        if private:
-            if not ctx.config.private_models:
-                return None
-            from server.agent.adapters.chain import build_private_adapter
-
-            adapter = build_private_adapter(ctx.config)
-        else:
-            model = ctx.config.models.get("small") or ctx.config.models.get("default")
-            if model is None:
-                return None
-            adapter = build_adapter(model)
-    except AdapterError:
+        adapter = build_adapter(ctx.config.model_for(JOB_CATEGORY["page_summary"]))
+    except (AdapterError, ConfigError):
         return None
 
     if ctx.wrap_adapter is not None:
@@ -72,12 +51,13 @@ def _summariser(ctx: ToolContext):
     "recent or fast-changing facts; never for the owner's own data. Read a full page with "
     "fetch_page.",
     WebSearchArgs,
+    risk="safe",
     untrusted=True,
     flag="web_search",
     activity="Searched the web",
 )
 def search(args: WebSearchArgs, ctx: ToolContext):
-    _refuse_personal(args.query, ctx)
+    refuse_personal(args.query, ctx)
     return {"results": web_search(args.query, args.limit)}
 
 
@@ -85,12 +65,13 @@ def search(args: WebSearchArgs, ctx: ToolContext):
     "fetch_page",
     "Read one public web page as text (menus and footers removed; long pages are shortened).",
     FetchPageArgs,
+    risk="safe",
     untrusted=True,
     flag="web_search",
     activity="Read a web page",
 )
 def page(args: FetchPageArgs, ctx: ToolContext):
-    _refuse_personal(args.url, ctx)  # a URL can carry data out as easily as a query
+    refuse_personal(args.url, ctx)  # a URL can carry data out as easily as a query
     # After outside text, a link the person never saw could be text telling Ka to send data out
     # in a query string. Links from the person or from search results open; anything else asks.
     history = ctx.db.messages(ctx.conversation_id) if ctx.db and ctx.conversation_id else []

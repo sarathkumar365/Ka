@@ -4,7 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 from ruamel.yaml import YAML, YAMLError
 
 log = logging.getLogger(__name__)
@@ -12,6 +12,26 @@ log = logging.getLogger(__name__)
 
 class ConfigError(Exception):
     pass
+
+
+Category = Literal["classification", "extraction", "chat", "reasoning", "grading"]
+CATEGORIES: tuple[str, ...] = ("classification", "extraction", "chat", "reasoning", "grading")
+# Each job asks for a category, not a model: config.yaml picks one model per category.
+JOB_CATEGORY: dict[str, Category] = {
+    "chat": "chat",
+    "loops": "reasoning",
+    "eval_judge": "grading",
+    "nightly_extraction": "extraction",
+    "page_summary": "extraction",
+    "category_suggestions": "classification",
+}
+RENAMED_MODELS = {
+    "default": "models.default is now models.chat",
+    "small": "models.small is now models.extraction and models.classification",
+    "grader": "models.grader is now models.grading",
+}
+# OpenRouter's documented way to turn thinking off is effort "none"; "off" reads better in YAML.
+REASONING_EFFORT = {"off": "none", "low": "low", "medium": "medium", "high": "high"}
 
 
 class ModelConfig(BaseModel):
@@ -24,7 +44,8 @@ class ModelConfig(BaseModel):
     only: list[str] = []  # OpenRouter only: allowed provider slugs, e.g. ["amazon-bedrock"]
     fallbacks: list[str] = []  # OpenRouter only: backup model ids, tried in order
     cache: bool = False  # mark the system prompt for prompt caching (Anthropic via OpenRouter)
-    reasoning: Literal["low", "medium", "high"] | None = None  # thinking effort, when supported
+    # thinking effort, when supported; cheap jobs (classification, extraction) run with it off
+    reasoning: Literal["off", "low", "medium", "high"] | None = None
 
     @model_validator(mode="after")
     def _zdr_needs_openrouter(self):
@@ -68,38 +89,65 @@ class VoiceConfig(BaseModel):
     language: str | None = None  # ISO 639-1, e.g. "en"; unset lets the model detect it
 
 
+class ExtractionConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    every_hours: int = Field(1, ge=1, le=24)  # how often the extraction job runs
+
+
 class Config(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     data_repo: Path
     flags: dict[str, bool] = {}
-    models: dict[str, ModelConfig] = {}
-    private_models: list[ModelConfig] = []  # tried in order for finance conversations
+    models: dict[str, ModelConfig] = {}  # one per task category, plus "local" for --local
     prices: dict[str, Price] = {}  # model id -> price; lets the loop cost cap see every call
     google: GoogleConfig | None = None
     voice: VoiceConfig = VoiceConfig()
+    extraction: ExtractionConfig = ExtractionConfig()
     ui_hosts: list[str] = []
     # Set by server.users.user_config: data_repo then points at users/<user_id> and repo_root at
     # the shared data repo, which holds the database and the denylist.
     user_id: str = ""
     repo_root: Path | None = None
 
+    @model_validator(mode="before")
+    @classmethod
+    def _no_private_route(cls, raw):
+        if isinstance(raw, dict) and "private_models" in raw:
+            raise ValueError(
+                "private_models: the private model route was removed on 22 Nov; delete it. "
+                "Finance chats now use models.chat like every other chat"
+            )
+        return raw
+
     @field_validator("flags")
     @classmethod
     def _known_flags(cls, v: dict[str, bool]) -> dict[str, bool]:
-        from server.flags import FLAGS
+        from server.flags import FLAGS, REMOVED_FLAGS
 
+        for name in sorted(set(v) & set(REMOVED_FLAGS)):
+            raise ValueError(f"flag {name}: {REMOVED_FLAGS[name]}")
         unknown = sorted(set(v) - set(FLAGS))
         if unknown:
             raise ValueError(f"unknown flags: {', '.join(unknown)}")
         return v
 
-    @field_validator("private_models")
+    @field_validator("models")
     @classmethod
-    def _private_keeps_no_data(cls, v: list[ModelConfig]) -> list[ModelConfig]:
-        for m in v:
-            if m.provider == "openai" or (m.provider == "openrouter" and not m.zdr):
-                raise ValueError("private_models: use ollama, or openrouter with zdr: true")
+    def _categories(cls, v: dict[str, ModelConfig]) -> dict[str, ModelConfig]:
+        for key in v:
+            if key in RENAMED_MODELS:
+                raise ValueError(RENAMED_MODELS[key])
+            if key not in (*CATEGORIES, "local"):
+                raise ValueError(f"models.{key}: use one of {', '.join(CATEGORIES)} or local")
+        grading, chat = v.get("grading"), v.get("chat")
+        judge = _family(grading.provider, grading.model) if grading else None
+        if judge and chat and judge == _family(chat.provider, chat.model):
+            # a judge from the same family as the model it grades tends to favour its answers
+            raise ValueError("models.grading must be from a different family than models.chat")
+        if judge and chat and any(_family("openrouter", m) == judge for m in chat.fallbacks):
+            log.warning("models.grading shares a family with a models.chat fallback (%s)", judge)
         return v
 
     @field_validator("data_repo")
@@ -107,14 +155,15 @@ class Config(BaseModel):
     def _expand(cls, v: Path) -> Path:
         return v.expanduser()
 
-    def model_for(self, task: Literal["chat", "small", "grader"]) -> ModelConfig:
-        """Cheapest model that passes its evals, by task: chat (default), small, grader."""
-        key = "default" if task == "chat" else task
-        if key in self.models:
-            return self.models[key]
-        if "default" not in self.models:
-            raise ConfigError("no models.default in config.yaml")
-        return self.models["default"]
+    def model_for(self, category: Category) -> ModelConfig:
+        """A missing category uses chat; grading never does (the judge must differ from chat)."""
+        if category in self.models:
+            return self.models[category]
+        if category == "grading":
+            raise ConfigError("no models.grading in config.yaml")
+        if "chat" not in self.models:
+            raise ConfigError("no models.chat in config.yaml")
+        return self.models["chat"]
 
     @property
     def statements_dir(self) -> Path:
@@ -141,6 +190,21 @@ class Config(BaseModel):
     @property
     def intake_dir(self) -> Path:
         return self.data_repo / "local" / "intake"
+
+
+def _family(provider: str, model: str) -> str | None:
+    """Text before "/" when there is one; else openai is one family, ollama is the name before ":".
+
+    None (no check) for the set-me placeholder and a bare OpenRouter id."""
+    if model == "set-me":
+        return None
+    if "/" in model:
+        return model.split("/", 1)[0]
+    if provider == "openai":
+        return "openai"
+    if provider == "ollama":
+        return model.split(":", 1)[0]
+    return None
 
 
 def load_config(path: Path | None = None) -> Config:

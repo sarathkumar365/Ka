@@ -5,5 +5,5 @@ Movies toolkit.
 - New releases: movies_discover (use genre ids; default is the last year). Search by title with
   movies_search. Recommend from the owner's taste in the movies memory, and say why each fits.
 - Availability: movies_where_to_watch for Canada (streaming, rental, purchase). If a service is
-  missing or the data looks old, check with web_search.
+  missing or the data looks old, check with web_search if you have it.
 - Always end with: "Data from TMDB; where-to-watch from JustWatch."

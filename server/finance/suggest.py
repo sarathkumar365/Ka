@@ -15,6 +15,7 @@ from server.integrations.data_repo.loader import KaData
 from server.integrations.data_repo.schemas.rules import Tag
 from server.integrations.data_repo.writer import Patch
 from server.store.db import Db
+from server.tracing import private_content
 
 from .store import FinanceStore
 from .tagging import SPENDING_TAGS, norm
@@ -54,7 +55,8 @@ def _items(adapter: Adapter, instruction: str, texts: list[str]) -> list[dict]:
         {"role": "user", "content": "\n".join(f"{n}. {t}" for n, t in enumerate(texts, 1))},
     ]
     for _ in range(2):
-        text = adapter.complete(messages, []).text or ""
+        with private_content():  # merchant and type texts are finance data: no trace content
+            text = adapter.complete(messages, []).text or ""
         start, end = text.find("{"), text.rfind("}")
         try:
             items = json.loads(text[start : end + 1]).get("items")

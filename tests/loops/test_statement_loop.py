@@ -154,7 +154,7 @@ def test_bad_cron_is_refused_and_never_breaks_the_scheduler(env):
 
     from server.loops.tasks import ScheduledTask
     from server.loops.triggers import LoopScheduler
-    from server.toolkits.core.schedule import ScheduleTaskArgs
+    from server.toolkits.loops.tools import ScheduleTaskArgs
 
     for bad in ({"type": "cron", "hour": 25, "minute": 0}, {"type": "cron", "hour": 8, "day_of_week": "funday"}):
         with pytest.raises(ValidationError):

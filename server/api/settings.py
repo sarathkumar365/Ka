@@ -13,7 +13,6 @@ router = APIRouter()
 def get_settings(cfg: Config = Depends(get_cfg), db: Db = Depends(get_db)):
     return {
         "models": {k: {"provider": m.provider, "model": m.model} for k, m in cfg.models.items()},
-        "private_models": [{"provider": m.provider, "model": m.model} for m in cfg.private_models],
         "flags": {name: is_on(cfg, name) for name in FLAGS},
         "loops_paused": db.get_state("loops_paused") == "1",
         "google": {

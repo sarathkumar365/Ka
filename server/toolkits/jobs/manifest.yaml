@@ -1,0 +1,4 @@
+name: jobs
+description: Find current job postings on the web for a role and place.
+not_for: "the owner's own work history (profile)"
+flag: web_search

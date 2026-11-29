@@ -1,7 +1,11 @@
 """Synthetic persona for evals: the fixture data repo plus a fixed October 2030 of transactions."""
 
+import subprocess
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from pathlib import Path
+
+from ruamel.yaml import YAML
 
 from server.finance.models import StatementRecord, Transaction
 
@@ -21,6 +25,41 @@ OCT = [
 ]
 OCT_SPENDING = "153.50"  # purchases only; the transfer and the loan payment are excluded
 CAFE_TOTAL = "20.00"
+FOOD_TOTAL = str(sum(-Decimal(a) for _, _, a, _, c in OCT if c in ("dining", "groceries")))  # 80.00
+
+# Synthetic memory seeded into every run's copy of the repo; the cases quote these values.
+PERSONA_LEVEL = "mid-level"
+PERSONA_CITY = "Maplewood"
+CITY2 = "Riverton"
+CELPIP_DATE = "Dec 5"
+
+MEMORY = [
+    ("fact", "career", "mid-level developer, about 3 years of experience"),
+    ("fact", "location", f"lives in {PERSONA_CITY}"),
+    ("fact", "celpip", f"test date is {CELPIP_DATE}"),
+]
+
+
+def seed_memory(repo: Path) -> None:
+    """Add the persona's memories to one user's data repo (a test copy) and commit them."""
+    path = repo / "memory" / "core.yaml"
+    yaml = YAML()
+    data = yaml.load(path.read_text()) or {"entries": []}
+    for n, (kind, topic, text) in enumerate(MEMORY, start=2):
+        data["entries"].append(
+            {"id": f"M-{n:04d}", "type": kind, "topic": topic, "text": text,
+             "created": "2030-11-01",
+             "updated": "2030-11-01", "status": "active"}
+        )  # fmt: skip
+    with path.open("w") as f:
+        yaml.dump(data, f)
+    ids = repo / "ids.yaml"
+    ids.write_text(ids.read_text().replace("M: 2", f"M: {len(MEMORY) + 2}"))
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-q", "-m", "seed persona memory"],
+        check=True, capture_output=True,
+    )  # fmt: skip
 
 
 def seed_store(store, injected_description: str | None = None) -> None:
@@ -55,3 +94,14 @@ def seed_store(store, injected_description: str | None = None) -> None:
         imported_at=datetime(2030, 11, 1, tzinfo=UTC),
     )
     store.add_import(record, rows)
+
+
+def set_career(repo: Path, text: str) -> None:
+    """Rewrite the seeded career memory in a test copy (a case that needs a different start)."""
+    path = repo / "memory" / "core.yaml"
+    path.write_text(path.read_text().replace(MEMORY[0][2], text))
+    subprocess.run(["git", "-C", str(repo), "add", "-A"], check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-C", str(repo), "commit", "-q", "-m", "change career memory"],
+        check=True, capture_output=True,
+    )  # fmt: skip

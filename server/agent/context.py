@@ -2,7 +2,9 @@
 
 import re
 
-WEB_TOOLS = {"web_search", "fetch_page"}
+# Tools whose results are search hits: their links are safe to open, and they are dropped later.
+SEARCH_TOOLS = frozenset({"web_search", "jobs_find_postings"})
+WEB_TOOLS = SEARCH_TOOLS | {"fetch_page"}
 REMOVED = "[web results from an earlier turn removed]"
 
 
@@ -66,7 +68,7 @@ def known_urls(messages: list[dict]) -> set[str]:
     names = _tool_names(messages)
     found: set[str] = set()
     for m in messages:
-        from_search = m.get("role") == "tool" and names.get(m.get("tool_call_id")) == "web_search"
+        from_search = m.get("role") == "tool" and names.get(m.get("tool_call_id")) in SEARCH_TOOLS
         if m.get("role") == "user" or from_search:
             found |= {norm_url(u) for u in URL.findall(m.get("content") or "")}
     return found

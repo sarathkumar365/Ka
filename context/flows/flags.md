@@ -38,6 +38,7 @@ flowchart LR
 | Case | Result |
 |---|---|
 | Unknown name in `config.yaml` | `ConfigError: ... unknown flags: <name>` at startup |
+| Removed flag (`private_routing`, removed 22 Nov) | `ConfigError` saying it was removed and to delete it (`REMOVED_FLAGS`) |
 | `is_on(cfg, "typo")` in code | `KeyError`, caught by tests |
 | Flag missing from config | off |
 

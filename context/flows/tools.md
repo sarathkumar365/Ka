@@ -15,7 +15,7 @@ flowchart LR
 
 ## Worked example: add a highlight
 
-Request `propose_change {target: highlight, op: add, parent: "Acme Widgets|2022-03", fields: {text, domains}}`.
+Request `profile_propose_change {target: highlight, op: add, parent: "Acme Widgets|2022-03", fields: {text, domains}}`.
 
 1. `registry.run_tool` builds `Patch` (`writer.py`); a wrong field name fails here and the message goes back to the model.
 2. `writer.plan_change` loads `jobs.yaml` and `ids.yaml` with ruamel.yaml in round-trip mode (keeps comments, quotes and flow style, so the diff shows only the real change), appends the record, and takes the next id from `ids.yaml` (`H-005`; the counter is bumped in the same plan, which is how ids are never reused).
@@ -42,13 +42,13 @@ Request `propose_change {target: highlight, op: add, parent: "Acme Widgets|2022-
 | `import_statement` with `../x.pdf`, non-PDF, imported, or failing checks | `ToolError`, nothing written |
 | Summary asked for a month the data only partly covers | `finance_coverage` returns the overall range, rows per month and each statement period; the prompt tells the model to state which dates a figure covers |
 | `search_transactions` matches more than the limit | `truncated: true` plus `total_matches` |
-| `remember` when the owner's message lacks "remember" | refused: "use propose_memory instead"; nothing saved |
+| `remember` while outside text from an earlier turn is still in the model input (statement text, movie data; earlier web results are compacted away) | blocked: "use propose_memory so the owner approves it"; nothing saved |
 
 
-A `search` hit on a highlight carries `job` (`Company|start`), so the model can name the employer without a second call (eval q10 failed for lack of it).
+A `profile_search` hit on a highlight carries `job` (`Company|start`), so the model can name the employer without a second call (eval q10 failed for lack of it).
 
 Writer targets include `transaction_type` (in `rules/transaction_types.yaml`, no id; key `bank|type_text`, like a job's `company|start`), so a type rule can be proposed in chat or approved from a suggestion card.
 
 Interview questions: [tools.interview.md](interview/tools.interview.md)
 
-Tools now live in toolkit folders (`server/toolkits/core`, `server/toolkits/finance`); finance tools carry the `finance_` prefix and need `load_toolkit` first. See `toolkits.md`.
+Tools live in toolkit folders (`server/toolkits/<name>/tools.py`, core's in `server/toolkits/core`); outside core they carry the toolkit prefix (`profile_`, `jobs_`, `loops_`, `finance_`, `movies_`) and need `load_toolkit` first. See `toolkits.md`.

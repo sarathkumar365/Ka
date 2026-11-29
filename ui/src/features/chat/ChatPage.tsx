@@ -7,10 +7,12 @@ import { ApprovalCard } from './ApprovalCard'
 import { Composer } from './Composer'
 import { followGrowth, nearBottom } from './follow'
 import { emptyState } from './emptyState'
+import { Feedback } from './Feedback'
 import { Entity } from './Entity'
 import { entityMode } from './entityStyle'
 import { Markdown } from './Markdown'
-import { initialState, reduce, type ChatItem, type Phase } from './state'
+import { initialState, pendingReply, reduce, type ChatItem, type Phase } from './state'
+import { ThinkingRing } from './ThinkingRing'
 import { ToolLine } from './ToolLine'
 import { useTypewriter } from './useTypewriter'
 import type { Dictation } from '../voice/dictation'
@@ -22,11 +24,12 @@ const RUNNING: Record<string, string> = {
   finance_sum_transactions: 'Adding up transactions',
   finance_summary: 'Looking at your spending',
   finance_list_statements: 'Listing statements',
-  search_conversations: 'Searching past chats',
-  get_jobs: 'Reading your jobs',
-  get_profile: 'Reading your profile',
+  profile_search_conversations: 'Searching past chats',
+  profile_work_history: 'Reading your jobs',
+  profile_get: 'Reading your profile',
+  jobs_find_postings: 'Searching job postings',
   finance_coverage: 'Checking which dates the data covers',
-  propose_change: 'Preparing a change',
+  profile_propose_change: 'Preparing a change',
   propose_memory: 'Preparing a memory',
   remember: 'Preparing a memory',
   finance_import_statement: 'Preparing a statement import',
@@ -62,6 +65,7 @@ export function ChatPage() {
   const { data: onboarding } = useQuery({ queryKey: keys.onboarding, queryFn: api.onboardingStatus, retry: false })
   const { data: settings } = useQuery({ queryKey: keys.settings, queryFn: api.settings })
   const voiceOn = settings?.flags.voice === true
+  const feedbackOn = settings?.flags.feedback === true
   const [state, dispatch] = useReducer(reduce, initialState)
   const [loading, setLoading] = useState(false) // history of the opened chat is on its way
   const abort = useRef<AbortController | null>(null)
@@ -95,7 +99,11 @@ export function ChatPage() {
       (c) => {
         if (cancelled) return
         setLoading(false)
-        const items: ChatItem[] = c.items.map((i) => (i.kind === 'tool' ? { ...i, result: i.result ?? undefined } : i))
+        const items: ChatItem[] = c.items.map((i) => {
+          if (i.kind === 'tool') return { ...i, result: i.result ?? undefined }
+          if (i.kind === 'assistant') return { kind: 'assistant', text: i.text, messageId: i.id, feedback: i.feedback }
+          return i
+        })
         setBase(items.length)
         following.current = jump.current = true
       lastTop.current = 0
@@ -165,6 +173,15 @@ export function ChatPage() {
   const empty = state.items.length === 0
   const lastTool = state.items.findLast((i): i is Extract<ChatItem, { kind: 'tool' }> => i.kind === 'tool')?.name
   const lastAssistant = state.items.findLastIndex((i) => i.kind === 'assistant')
+  // only a turn's last assistant text is its answer; text before a tool call is not rated
+  const isAnswer = (i: number) => {
+    for (let j = i + 1; j < state.items.length; j++) {
+      const k = state.items[j].kind
+      if (k === 'user') return true
+      if (k === 'assistant') return false
+    }
+    return state.phase === 'idle'
+  }
   const row = (it: ChatItem, i: number) => {
     switch (it.kind) {
       case 'user':
@@ -191,7 +208,14 @@ export function ChatPage() {
           </div>
         )
       case 'assistant':
-        return <Answer text={it.text} animate={live.current && i === lastAssistant} />
+        return (
+          <>
+            <Answer text={it.text} animate={live.current && i === lastAssistant} />
+            {feedbackOn && it.messageId !== undefined && isAnswer(i) && (
+              <Feedback key={it.messageId} messageId={it.messageId} initial={it.feedback ?? {}} />
+            )}
+          </>
+        )
     }
   }
   return (
@@ -219,6 +243,11 @@ export function ChatPage() {
               <div>{row(it, i)}</div>
             </div>
           ))}
+          {pendingReply(state.items, state.phase) && (
+            <div className="reply-pending" role="status" aria-label="Ka is replying">
+              <ThinkingRing />
+            </div>
+          )}
         </div>
       </div>
       {empty && !busy && !dictating && (

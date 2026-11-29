@@ -1,3 +1,3 @@
 name: finance
 description: Bank statements and spending - totals, transaction search, statement import.
-private: true
+not_for: "news, markets, prices, people or general questions"
