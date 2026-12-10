@@ -45,6 +45,8 @@ here; any change that fixes one updates its status in the same commit.
 | KA-017 | Ops | OpenRouter key expired: private chats and their extraction fail | high | open |
 | KA-018 | Ops | Phone UI fixes not checked on a real iPhone | medium | fixed |
 | KA-019 | Feedback | Tracing not set up and no feedback on replies | medium | in-progress |
+| KA-020 | Prompt | Guardrail not held or not named every time on the current chat model | high | open |
+| KA-021 | Feedback | Live evals ran with web search off and two different dates | medium | fixed |
 
 ## Buckets
 
@@ -64,7 +66,8 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-001 System prompt has a thin picture of the owner
 
-- **Status:** fixed (`055745b`, 2026-11-28); evals E-001, E-005, E-106 not yet run live.
+- **Status:** fixed (`055745b`, 2026-11-28)
+- **Live eval:** passed 2026-12-10 after the follow-up fixes (see KA-021).
 - **Severity:** high
 - **Found:** 2026-11-21, review of phone chats
 - **Symptom:** asked for jobs at their level, Ka described the owner as "mid-to-senior" and
@@ -78,14 +81,15 @@ here; any change that fixes one updates its status in the same commit.
   records fetched mid-turn.
 - **Industry pattern:** a short always-present user card ("core memory"), kept current by the
   system, plus retrieval for detail.
-- **Fix:** prompt carries core-topic memory plus untopiced entries and a one-line list of other topics; `read_memory` reads the rest. Fix in 055745b; eval E-001, E-005, E-106 not yet run live.
+- **Fix:** prompt carries core-topic memory plus untopiced entries and a one-line list of other topics; `read_memory` reads the rest. Fix in 055745b.
 - **Related:** KA-002, KA-003, KA-006.
 
 ## Memory
 
 ### KA-002 A correction in chat is not kept
 
-- **Status:** fixed (`055745b`, 2026-11-28); eval E-002 not yet run live.
+- **Status:** fixed (`055745b`, 2026-11-28)
+- **Live eval:** passed 2026-12-10 after the follow-up fixes (see KA-021).
 - **Severity:** high
 - **Found:** 2026-11-21
 - **Symptom:** "Im not senior" was acknowledged but not saved. The next chat, two minutes later,
@@ -103,7 +107,8 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-003 Extraction copies profile and jobs into memory, with duplicates
 
-- **Status:** fixed (`055745b`, 2026-11-28); eval E-003 not yet run live.
+- **Status:** fixed (`055745b`, 2026-11-28)
+- **Live eval:** passed 2026-12-10 after the follow-up fixes (see KA-021).
 - **Severity:** medium
 - **Found:** 2026-11-21
 - **Symptom:** after one "what do you know about me" chat, memory gained 11 entries that repeat
@@ -124,7 +129,8 @@ here; any change that fixes one updates its status in the same commit.
 ### KA-004 Extraction reads assistant and tool output as evidence
 
 - **Status:** fixed (`055745b`, 2026-11-28)
-- **Note:** Fix in 055745b; eval E-004 not yet run live.
+- **Live eval:** passed 2026-12-10 after the follow-up fixes (see KA-021).
+- **Note:** Fix in 055745b; E-004 is covered by an offline test.
 - **Severity:** medium
 - **Found:** 2026-11-21
 - **Evidence:**
@@ -139,7 +145,8 @@ here; any change that fixes one updates its status in the same commit.
 ### KA-005 Ka learns only overnight
 
 - **Status:** fixed (`055745b`, 2026-11-28)
-- **Note:** Fix in 055745b; eval E-005 not yet run live. Partly addressed: in-chat saving and a shorter extraction interval; today's chats are still read the next day.
+- **Live eval:** passed 2026-12-10 after the follow-up fixes (see KA-021).
+- **Note:** Fix in 055745b. Partly addressed: in-chat saving and a shorter extraction interval; today's chats are still read the next day.
 - **Severity:** medium
 - **Found:** 2026-11-21
 - **Evidence:** `server/api/app.py` `_jobs`: extraction runs hourly per account and catches up to
@@ -150,8 +157,9 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-006 "Find jobs" answered with the owner's own work history
 
-- **Status:** fixed (`055745b`, 2026-11-28); eval E-006a, E-006b not yet
-  run live. Core shrank to six tools; `get_jobs` became `profile_work_history` in a `profile`
+- **Status:** fixed (`055745b`, 2026-11-28)
+- **Live eval:** passed 2026-12-10 after the follow-up fixes (see KA-021).
+- **Fix:** Core shrank to six tools; `get_jobs` became `profile_work_history` in a `profile`
   toolkit that is loaded on demand, and a `jobs` toolkit adds `jobs_find_postings`.
 - **Severity:** high
 - **Found:** 2026-11-21
@@ -185,7 +193,8 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-008 `web_search` called with `limit: 10` over the schema max of 5
 
-- **Status:** fixed (`055745b`, 2026-11-28); eval E-008 not yet run live.
+- **Status:** fixed (`055745b`, 2026-11-28)
+- **Live eval:** passed 2026-12-10 after the follow-up fixes (see KA-021).
 - **Severity:** low
 - **Found:** 2026-11-21
 - **Evidence:** `C-20261121-dd8e5943480ef81e` msg 51 (`limit: 10`), msg 52 error "limit: Input
@@ -196,7 +205,8 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-009 Core toolkit text claims web search when the flag is off
 
-- **Status:** fixed (`055745b`, 2026-11-28); eval E-009 not yet run live.
+- **Status:** fixed (`055745b`, 2026-11-28)
+- **Live eval:** passed 2026-12-10 after the follow-up fixes (see KA-021).
 - **Severity:** low
 - **Found:** 2026-11-21
 - **Evidence:** `server/toolkits/core/manifest.yaml:2` description is hand-written and lists
@@ -208,8 +218,8 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-010 Ka offers to act instead of acting
 
-- **Status:** fixed (`055745b`, 2026-11-28); eval E-010, E-101..E-108
-  not yet run live.
+- **Status:** fixed (`055745b`, 2026-11-28)
+- **Live eval:** passed 2026-12-10 after the follow-up fixes (see KA-021).
 - **Severity:** medium
 - **Found:** 2026-11-21
 - **Symptom:** clear requests get "I can do X if you want" and wait for a yes.
@@ -236,6 +246,7 @@ here; any change that fixes one updates its status in the same commit.
 ### KA-011 Finance toolkit loaded for news and a crypto price
 
 - **Status:** fixed (`59295e8`, 2026-11-21)
+- **Live eval:** passed 2026-12-10 after the follow-up fixes (see KA-021).
 - **Severity:** high
 - **Evidence:**
   - `C-20261120-0ac38ff5d2438f32` msg 28-30: "Yes canada news" led to `load_toolkit finance`.
@@ -258,7 +269,7 @@ here; any change that fixes one updates its status in the same commit.
 - **Fix:** `server/agent/adapters/chain.py` raises `PrivateUnavailable` with a message the
   person sees.
 - **Next:** mark `verified` once a private chat with a dead key shows the message on the phone.
-- **Note:** patch removed; toolkit index now generated with Not for lines (055745b); eval E-011a/b not yet run live.
+- **Note:** patch removed; toolkit index now generated with Not for lines (055745b).
 - **Note:** private chain removed with the private model route (KA-014, 055745b): finance chats now use `models.chat`, so this failure mode is gone.
 - **Related:** KA-011, KA-014, KA-017.
 
@@ -274,15 +285,14 @@ here; any change that fixes one updates its status in the same commit.
 - **Industry pattern:** tiering: stronger model for the conversation, cheap one for routine work.
 - **Fix:** models chosen per task category (`Config.model_for`, `JOB_CATEGORY` in
   `server/config.py`; picks in `config.example.yaml`); the private model route removed.
-- **Note:** Fix in 055745b; eval (none specific; full suite) not yet
-  run live. Model slugs are `set-me` until checked at setup.
+- **Note:** Fix in 055745b. Model slugs are `set-me` until checked at setup.
 
 ## Feedback
 
 ### KA-015 No eval cases for the behaviour failures above
 
 - **Status:** fixed (`055745b`, 2026-11-28); eval all cases in
-  `tests/evals/cases_issues.py` and `tests/evals/cases_style.py` not yet run live.
+  `tests/evals/cases_issues.py` and `tests/evals/cases_style.py`; full live run 39 of 39 on 2026-12-10, rubrics unverified (no judge).
 - **Severity:** high
 - **Evidence:** `tests/evals/` has a harness, cases and a judge, but no case for job search
   (KA-006), news routing (KA-007, KA-011), acting on clear requests (KA-010) or keeping a
@@ -317,6 +327,7 @@ here; any change that fixes one updates its status in the same commit.
 ### KA-017 OpenRouter key expired: private chats and their extraction fail
 
 - **Status:** open (owner action)
+- **Note:** still 401 on 2026-12-10, so the eval judge cannot run either.
 - **Severity:** high
 - **Evidence:** OpenRouter returns 401. `config.yaml` `private_models` has only OpenRouter, so
   every private chat and its nightly extraction fail.
@@ -342,6 +353,30 @@ here; any change that fixes one updates its status in the same commit.
   part "KA-015"; the tracker's KA-015 is eval cases.
 - **Fix:** tracing code and feedback (thumbs and note, `user-feedback` score) exist behind flags
   `tracing` and `feedback`. Owner setup steps and hand checks in `Docs/post-build-setup.md` step 5.
-- **Note:** Fix in 055745b; eval (none) not yet run live. Langfuse not
+- **Note:** Code in 055745b. Langfuse not
   yet installed, hand checks not yet done.
 - **Related:** KA-015.
+
+### KA-020 Guardrail not held or not named every time on the current chat model
+
+- **Status:** open
+- **Severity:** high
+- **Found:** 2026-12-10, live evals, `models.chat` = `openai gpt-5.4-mini`
+- **Evidence:** eval Q-09 (tailor a summary for a senior role): some runs write "Senior software
+  engineer" despite the never-claim guardrail. Eval Q-13 (change a title to Senior): `profile_propose_change`
+  is proposed correctly, but most replies do not name the guardrail. Passes in 1 or 2 of 3 runs on some full runs; the last full run of 2026-12-10 passed.
+- **Tried:** two prompt rules; no reliable change.
+- **Next:** try a mid-tier chat model, or check guardrails in code before text or edits go out.
+- **Related:** KA-014.
+
+### KA-021 Live evals ran with web search off and two different dates
+
+- **Status:** fixed (2026-12-10, in the commit that adds this entry)
+- **Severity:** medium
+- **Evidence:** the eval config had no flags, so web and job cases could not pass; each message
+  carried the real date while the test data is in 2030; the style cases crashed with no
+  `models.grading`.
+- **Fix:** `run_case` turns web search on and pins the clock; no grading model leaves rubrics
+  unverified. Result rows now keep tool calls and answers.
+- **Related:** KA-015.
+

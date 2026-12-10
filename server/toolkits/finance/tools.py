@@ -137,7 +137,8 @@ class ImportArgs(KaModel):
 @tool(
     "finance_import_statement",
     "Import a Scotiabank statement PDF from the statements folder. Shows row count and totals; "
-    "rows are written only after the owner approves.",
+    "rows are written only after the owner approves. Call it as soon as the owner asks to import: "
+    "this call is how they are asked.",
     ImportArgs,
     approval=True,
     risk="risky",

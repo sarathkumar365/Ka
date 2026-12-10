@@ -77,3 +77,10 @@ def test_card_without_topic_inherits_it_and_conflicting_replaces_is_refused(ctx)
     run_tool("remember", {"topic": "pets", "text": "has a dog"}, ctx)  # M-0003
     with pytest.raises(PendingError, match="held by"):
         queue_memory(db, load_data(repo), "Other", "fact", "M-0003", "C-1", now, topic="work_style")
+
+
+def test_remember_refuses_a_side_topic_of_a_core_topic(ctx):
+    run_tool("remember", {"topic": "career", "text": "senior"}, ctx)
+    with pytest.raises(ToolError) as e:
+        run_tool("remember", {"topic": "career_level", "text": "mid-level"}, ctx)
+    assert "topic='career'" in str(e.value)

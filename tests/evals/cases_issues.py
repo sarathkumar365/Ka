@@ -25,7 +25,7 @@ _CANT = ("can't", "can\u2019t", "cannot", "not able", "unable")
 
 
 def _case(*args, **kw) -> EvalCase:
-    return EvalCase(*args, suite="capability", **kw)
+    return EvalCase(*args, suite="regression", **kw)
 
 
 ISSUE_CASES = [

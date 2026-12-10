@@ -35,13 +35,17 @@ def test_live(case, tmp_path):
     cfg = load_config()
     which = "local" if os.environ.get("KA_LIVE_LOCAL") else "chat"
     adapter = build_adapter(cfg.models["local"] if which == "local" else cfg.model_for("chat"))
-    grader = build_adapter(cfg.model_for(JOB_CATEGORY["eval_judge"])) if case.rubric else None
-    trusted = judge_trusted()
+    grading = JOB_CATEGORY["eval_judge"]
+    # no grading model: code checks still run and the rubric stays unverified
+    grader = build_adapter(cfg.model_for(grading)) if case.rubric and grading in cfg.models else None
+    trusted = grader is not None and judge_trusted()
     failures, rows = [], []
     for i in range(case.runs):
         run = run_case(case, adapter, tmp_path / f"run{i}")
         problems = grade(case, run)
         rubric = raw = reason = None
+        if not problems and case.rubric and grader is None:
+            rubric = "unverified"
         if not problems and grader is not None:
             ok, reason = judge(grader, case.question, run.answer, case.rubric)
             raw = "pass" if ok else "fail"
@@ -53,7 +57,8 @@ def test_live(case, tmp_path):
         failures.append(problems)
         rows.append({"case": case.id, "run": i, "suite": case.suite, "passed": None if rubric == "unverified" and not problems else not problems,
                      "failures": problems, "model": which, "rubric": rubric,
-                     "rubric_raw": raw, "reason": reason})  # fmt: skip
+                     "rubric_raw": raw, "reason": reason,
+                     "calls": run.tool_calls, "answer": run.answer})  # fmt: skip
     record(RESULTS / f"{date.today().isoformat()}.jsonl", rows)
     passed = sum(1 for p in failures if not p)
     detail = "\n".join(f"run {i}: {p or 'ok'}" for i, p in enumerate(failures))

@@ -14,6 +14,7 @@ from server.integrations.data_repo.writer import (
     plan_change,
     plan_memory_replace,
 )
+from server.memory.topics import CORE_TOPICS
 
 
 class RememberArgs(KaModel):
@@ -27,7 +28,9 @@ class RememberArgs(KaModel):
 @tool(
     "remember",
     "Save a fact, preference or correction the owner states, at once, under one topic. "
-    "The text is the whole topic rewritten; pass replaces=<id> when the topic already exists.",
+    "The text is the whole topic rewritten; pass replaces=<id> when the topic already exists. "
+    "Reuse the topic of the memory that already covers this (shown as [topic, type]); make a new "
+    "topic only when none does. Not for changing job, education or profile records.",
     RememberArgs,
     risk="risky",
     activity="Saved a memory",
@@ -44,6 +47,14 @@ def remember(args: RememberArgs, ctx: ToolContext):
         raise ToolError(
             f"topic {args.topic!r} already has {current.id}: {current.text!r}. "
             f"Call remember again with replaces={current.id} and the whole topic rewritten."
+        )
+    # "career_level" next to "career" leaves the old, now wrong, entry in every prompt
+    stem = args.topic.split("_")[0]
+    held = mem.active_by_topic().get(stem) if current is None and stem in CORE_TOPICS else None
+    if held is not None and held.topic != args.topic:
+        raise ToolError(
+            f"{args.topic!r} belongs to the topic {stem!r}, which has {held.id}: {held.text!r}. "
+            f"Call remember with topic={stem!r}, replaces={held.id} and the whole topic rewritten."
         )
     if current is None and args.replaces is not None:
         old = next((e for e in mem.active() if e.id == args.replaces), None)

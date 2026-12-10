@@ -42,6 +42,7 @@ Request `profile_propose_change {target: highlight, op: add, parent: "Acme Widge
 | `import_statement` with `../x.pdf`, non-PDF, imported, or failing checks | `ToolError`, nothing written |
 | Summary asked for a month the data only partly covers | `finance_coverage` returns the overall range, rows per month and each statement period; the prompt tells the model to state which dates a figure covers |
 | `search_transactions` matches more than the limit | `truncated: true` plus `total_matches` |
+| `remember` with a side topic of a core topic that already has an entry (`career_level` next to `career`) | refused, naming the entry to rewrite; otherwise the old, wrong fact stays in the prompt |
 | `remember` while outside text from an earlier turn is still in the model input (statement text, movie data; earlier web results are compacted away) | blocked: "use propose_memory so the owner approves it"; nothing saved |
 
 

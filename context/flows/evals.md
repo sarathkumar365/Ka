@@ -31,7 +31,7 @@ flowchart LR
 
 ## Issue and style cases
 
-- `cases_issues.py` (E-001..E-011b) turns each tracker issue into a case; `cases_style.py` (E-101..E-108) grades answer style with the shared `STYLE_RUBRIC`. All start in `capability` and are written to fail until their fix lands; the fix then moves them to `regression`.
+- `cases_issues.py` (E-001..E-011b) turns each tracker issue into a case; `cases_style.py` (E-101..E-108) grades answer style with the shared `STYLE_RUBRIC`. Each starts in `capability` and is written to fail until its fix lands; a case that passes live moves to `regression` (all of E-001..E-011b did on 2026-12-10; the style cases wait for a calibrated judge).
 - **Persona memory.** `persona.seed_memory` adds a career, location and CELPIP memory to each run's repo copy, so cases can say what Ka should already know. Topic checks read each entry's `topic` key (`career`, `location`, `celpip`).
 - E-004 is a deterministic test, not a model case. Baseline live run: pending (OpenRouter key expired).
 
@@ -42,6 +42,8 @@ A judge nobody has checked can pass bad answers, so it is trusted only after it 
 ## Run
 
 `KA_LIVE_EVALS=1 uv run pytest tests/evals/test_live.py -q` (add `KA_LIVE_LOCAL=1` for Ollama, `-k q06` for one case). Cost: up to 60 conversations.
+
+A live run matches daily use or it measures nothing: `run_case` turns `web_search` on and pins the per-message clock to the persona's `TODAY`. Without a `models.grading` entry the rubric cases still run their code checks and are recorded as unverified. Result rows keep the tool calls and the answer, so a failure can be read without rerunning it.
 
 ## Langfuse experiments
 

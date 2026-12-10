@@ -4,7 +4,7 @@ import re
 import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, time
 from pathlib import Path
 from typing import Literal
 
@@ -257,11 +257,15 @@ def _git(repo: Path, *args: str) -> str:
     return done.stdout.strip()
 
 
+# the model reads this clock on every message; it must agree with ctx.today()
+NOW = datetime.combine(TODAY, time(12, 0))
+
+
 def run_case(case: EvalCase, adapter: Adapter, tmp: Path) -> Run:
     # A fresh copy of the synthetic persona per run: never the real data repo, CSV or Sheet.
     cfg = make_repo(tmp / "repo")
-    if case.flags:
-        cfg = cfg.model_copy(update={"flags": {**cfg.flags, **case.flags}})
+    # web search on, as in daily use: without it the search and job cases cannot pass
+    cfg = cfg.model_copy(update={"flags": {**cfg.flags, "web_search": True, **case.flags}})
     repo = cfg.data_repo
     seed_memory(repo)
     (repo / "local" / "statements").mkdir(parents=True)
@@ -294,7 +298,8 @@ def run_case(case: EvalCase, adapter: Adapter, tmp: Path) -> Run:
         convs.append(conv)
         rec.start_turn()
         return run_turn(
-            text, conv_id=conv, db=db, adapter=rec, ctx=ctx, approve=approve, on_event=on_event
+            text, conv_id=conv, db=db, adapter=rec, ctx=ctx, approve=approve, on_event=on_event,
+            now=lambda: NOW,
         )
 
     for earlier in case.chats:
