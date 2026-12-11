@@ -113,18 +113,21 @@ def _usage(u) -> Usage:
     )  # fmt: skip
 
 
-def build_adapter(cfg: ModelConfig, env: Mapping[str, str] = os.environ) -> OpenAICompatAdapter:
+def build_adapter(
+    cfg: ModelConfig, env: Mapping[str, str] = os.environ, max_tries: int = 3
+) -> OpenAICompatAdapter:
     if cfg.provider == "openai":
         key = env.get("OPENAI_API_KEY")
         if not key:
             raise AdapterError("OPENAI_API_KEY not set")
-        return OpenAICompatAdapter(cfg.model, cfg.base_url, key)
+        return OpenAICompatAdapter(cfg.model, cfg.base_url, key, max_tries=max_tries)
     if cfg.provider == "openrouter":
         key = env.get("OPENROUTER_API_KEY")
         if not key:
             raise AdapterError("OPENROUTER_API_KEY not set")
         return OpenAICompatAdapter(
             cfg.model, cfg.base_url or OPENROUTER_URL, key, zdr=cfg.zdr, only=cfg.only,
-            fallbacks=cfg.fallbacks, cache=cfg.cache, reasoning=cfg.reasoning,
+            fallbacks=cfg.fallbacks, cache=cfg.cache, reasoning=cfg.reasoning, max_tries=max_tries,
         )  # fmt: skip
-    return OpenAICompatAdapter(cfg.model, cfg.base_url or "http://localhost:11434/v1", "ollama")
+    url = cfg.base_url or "http://localhost:11434/v1"
+    return OpenAICompatAdapter(cfg.model, url, "ollama", max_tries=max_tries)
