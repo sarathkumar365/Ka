@@ -2,6 +2,10 @@
 
 **Summary.** `GET /api/settings` returns the model for each task category (provider and model name only) and feature flags from `config.yaml`. The screen follows the design's rows: Models (each task category in a select), Connected accounts, Features (each flag with a plain label and a switch), Appearance, Loops (a Pause all loops switch, `PUT /api/loops/paused`, when `loops` is on), and More (Activity log; Go through setup again when `intake` is on; Sign out, showing the username, `POST /api/auth/logout`). Only the theme (stored in the browser), the loops switch, sign-out and, with flag `google`, the Google actions and the account's own Drive folder and Sheet ids (`PUT /api/google/settings`) change anything here; model selects and flag switches show the state and say "Set in config.yaml". With flag `google` on, Connected accounts has a Google row (Connect, Disconnect, or Reconnect only when the error says `reconnect Google`), a Drive statements row with Sync now and skipped files, and a Sheet copy row with Copy now (see [google.md](google.md)).
 
+## Model routing
+
+The response also has `routing` (null unless `ka serve` set it): the `model_mode` it booted with, the local model and address in use, the local servers found at boot, and per job how many calls fell back to the vendor model since boot, with the last reason (`AdapterError` text only, never keys or provider replies). See [config](config.md#local-model-mode).
+
 ## Why this way
 
 - **Read-only.** A UI write to `config.yaml` can break startup. Editing stays in the file.

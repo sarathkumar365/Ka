@@ -11,6 +11,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse
 
 from server.agent.adapters import Adapter
+from server.agent.routing import RoutingStatus
 from server.config import Config
 from server.flags import is_on
 from server.jobs import account_ids, for_each_account
@@ -54,6 +55,7 @@ def create_app(
     loop_factory: Callable[[], Adapter] | None = None,
     classification_factory: Callable[[], Adapter] | None = None,
     transcriber_factory: Callable[[Config], Transcriber] | None = None,
+    routing: RoutingStatus | None = None,
 ) -> FastAPI:
     from server.auth.middleware import require_session
     from server.tracing import traced_factory
@@ -134,6 +136,7 @@ def create_app(
     boot.fail_interrupted_intake_jobs()  # a restart killed any running job's thread
     boot.conn.close()
     app.state.cfg = cfg
+    app.state.routing = routing
     app.state.adapter_factory = adapter_factory
     app.state.loop_factory = loop_factory
     app.state.classification_factory = classification_factory

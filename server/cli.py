@@ -230,6 +230,7 @@ def _chat(args: argparse.Namespace) -> int:
 def _serve(args: argparse.Namespace) -> int:
     import uvicorn
 
+    from server.agent.routing import build_job_factories
     from server.api.app import create_app
 
     load_env()
@@ -237,19 +238,24 @@ def _serve(args: argparse.Namespace) -> int:
     if not is_on(cfg, "web_ui"):
         print("error: flag web_ui is off in config.yaml")
         return 2
-    if "chat" not in cfg.models:
+    mode = args.mode or cfg.model_mode
+    if mode != "vendor" and not is_on(cfg, "local_models"):
+        print("error: --mode needs flag local_models in config.yaml")
+        return 2
+    if mode != "local_only" and "chat" not in cfg.models:
         print("error: no models.chat in config.yaml")
         return 2
-    by_job = {job: cfg.model_for(cat) for job, cat in JOB_CATEGORY.items() if job != "eval_judge"}
-    for model in by_job.values():
-        build_adapter(model)  # fail now, not on the first message, if a key is missing
+    factories, routing, cfg = build_job_factories(cfg, mode, args.port)
+    local = routing.as_dict()["local"]
+    print(f"models: {mode}" + (f"; local: {local['model']} at {local['base_url']}" if local else ""))
     app = create_app(
         cfg,
-        lambda: build_adapter(by_job["chat"]),
+        factories["chat"],
         start_scheduler=True,
-        extraction_factory=lambda: build_adapter(by_job["nightly_extraction"]),
-        loop_factory=lambda: build_adapter(by_job["loops"]),
-        classification_factory=lambda: build_adapter(by_job["category_suggestions"]),
+        extraction_factory=factories["nightly_extraction"],
+        loop_factory=factories["loops"],
+        classification_factory=factories["category_suggestions"],
+        routing=routing,
     )
     # One place reads X-Forwarded-For: uvicorn, trusting only the local tailnet proxy. It takes the
     # proxy's own (last) entry, so a client cannot pick its address; client_ip then sees that address.
@@ -495,6 +501,9 @@ def main(argv: list[str] | None = None) -> int:
     chat.set_defaults(func=_chat)
     serve = sub.add_parser("serve", help="run the web UI on localhost")
     serve.add_argument("--port", type=int, default=8000)
+    serve.add_argument(
+        "--mode", choices=["vendor", "local_first", "local_only"], help="override model_mode"
+    )
     serve.set_defaults(func=_serve)
     intake = sub.add_parser("intake", help="read a resume or pasted memory into pending cards")
     intake.add_argument("files", nargs="*", help="resume and other documents")

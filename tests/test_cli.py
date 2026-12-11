@@ -44,3 +44,28 @@ def test_check_validates_every_account(ctx, monkeypatch, capsys):
     assert cli._check(argparse.Namespace()) == 1
     out = capsys.readouterr().out
     assert "ok: avery" in out and "blake" in out
+
+
+def test_serve_mode_flag(tmp_path, monkeypatch, capsys):
+    import uvicorn
+
+    from server.agent import local_detect
+
+    cfg = tmp_path / "config.yaml"
+    off = f"data_repo: {tmp_path}\nflags: {{web_ui: true}}\n"
+    cfg.write_text(off)
+    monkeypatch.setenv("KA_CONFIG", str(cfg))
+    monkeypatch.setattr("server.cli.load_env", lambda: None)
+    served = {}
+    monkeypatch.setattr(uvicorn, "run", lambda app, **kw: served.update(app=app))
+    monkeypatch.setattr(local_detect, "PROBES", ())  # no real probing
+    assert cli.main(["serve", "--mode", "local_only"]) == 2
+    assert "local_models" in capsys.readouterr().out
+    on = off.replace("web_ui: true", "web_ui: true, local_models: true")
+    cfg.write_text(on)
+    assert cli.main(["serve", "--mode", "local_only"]) == 1
+    assert "no local model server found" in capsys.readouterr().out
+    cfg.write_text(on + 'models:\n  local: {provider: ollama, model: "mine"}\n')
+    assert cli.main(["serve", "--mode", "local_only"]) == 0  # no models.chat, no vendor key
+    assert served["app"].state.routing.mode == "local_only"
+    assert "models: local_only" in capsys.readouterr().out

@@ -97,3 +97,15 @@ def test_concurrent_double_approve_writes_memory_once(make_client, cfg, db):
     assert sorted(codes) == [200, 409]
     texts = [e.text for e in load_data(cfg.data_repo).memory.entries]
     assert texts.count("Only once please") == 1
+
+
+def test_settings_shows_routing(make_client):
+    from server.agent.routing import RoutingStatus
+
+    client = make_client()
+    assert client.get("/api/settings").json()["routing"] is None
+    status = RoutingStatus("local_first", None, [])
+    status.record_fallback("chat", "model unavailable after retries")
+    client.app_state.routing = status
+    got = client.get("/api/settings").json()["routing"]
+    assert got["mode"] == "local_first" and got["fallbacks"]["chat"]["count"] == 1
