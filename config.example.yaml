@@ -47,9 +47,12 @@ models:
 # model on any failure) | local_only (never a vendor model; voice, web search and tracing still use
 # their own services when their flags are on). ka serve --mode overrides it for one run.
 # Without models.local, Ka uses the first model of a local server it finds.
+# Ollama cuts a prompt longer than its context window without an error, and Ka's prompt plus tools
+# is long: raise it on the Ollama server (OLLAMA_CONTEXT_LENGTH=16384).
 model_mode: vendor
 # US dollars per million tokens, for providers that report no cost (OpenAI, Ollama). The loop cost
 # cap uses it; a model not listed counts at the dearest price here. Leave empty to skip estimates.
+# In local mode, list the local model at 0 so loops do not stop on free calls.
 # prices:
 #   set-me: {input_per_m: 0.15, output_per_m: 0.60}
 # Speech-to-text for the chat mic (flag voice), key from OPENAI_API_KEY. base_url can later point

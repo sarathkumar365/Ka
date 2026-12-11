@@ -138,12 +138,15 @@ export function SettingsPage() {
   return (
     <div className="col page settings">
       <h1>Settings</h1>
-      <section>
-        <h2>Models</h2>
-        {Object.entries(data?.models ?? {}).map(([role, m]) => (
-          <Model key={role} label={ROLES[role] ?? role} value={m.model} />
-        ))}
-      </section>
+      {/* vendor models are never called in local only */}
+      {data?.routing?.mode !== 'local_only' && (
+        <section>
+          <h2>Models</h2>
+          {Object.entries(data?.models ?? {}).map(([role, m]) => (
+            <Model key={role} label={ROLES[role] ?? role} value={m.model} />
+          ))}
+        </section>
+      )}
       {data?.routing && data.routing.mode !== 'vendor' && <LocalRouting routing={data.routing} />}
       {data?.flags.google && <GoogleSection />}
       <section>

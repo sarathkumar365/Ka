@@ -102,3 +102,12 @@ def test_tools_follow_the_boot_mode(tmp_path):
     assert adapter_for(account, "page_summary", env={}).model == "qwen3:8b"
     # a CLI command never boots routing: it keeps the vendor model
     assert adapter_for(plain, "page_summary", env=KEYS).model == "acme/big"
+
+
+def test_auto_pick_skips_embedding_models(tmp_path):
+    mixed = LocalServer("ollama", OLLAMA.base_url, ("nomic-embed-text:latest", "qwen3:8b"))
+    factories, _, _ = build(cfg(tmp_path), "local_only", found=(mixed,))
+    assert factories["chat"]().model == "qwen3:8b"
+    only = LocalServer("ollama", OLLAMA.base_url, ("mxbai-embed-large",))
+    with pytest.raises(ConfigError, match="no local model server found"):
+        build(cfg(tmp_path), "local_only", found=(only,))

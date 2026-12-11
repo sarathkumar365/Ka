@@ -18,7 +18,10 @@ class FallbackAdapter:
     def complete(self, messages: list[dict], tools: list[dict]) -> Reply:
         self.model = _name(self.primary)
         try:
-            return self.primary.complete(messages, tools)
+            reply = self.primary.complete(messages, tools)
+            if reply.tool_calls or (reply.text or "").strip():
+                return reply
+            reason = "local model gave no answer"
         except AdapterError as e:  # AdapterError text is safe to keep: no keys, no raw replies
             reason = str(e)
         except Exception as e:  # noqa: BLE001  a local server can answer in any shape

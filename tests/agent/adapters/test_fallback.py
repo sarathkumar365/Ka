@@ -65,3 +65,21 @@ def test_unreadable_local_reply_falls_back():
     adapter = FallbackAdapter(Garbled(), FakeAdapter([Reply(text="vendor")]), seen.append)
     assert adapter.complete([], []).text == "vendor"
     assert seen == ["local model reply unreadable"]
+
+
+def test_empty_local_reply_falls_back():
+    seen = []
+    local = FakeAdapter([Reply(text="  ")])
+    adapter = FallbackAdapter(local, FakeAdapter([Reply(text="vendor")]), seen.append)
+    assert adapter.complete([], []).text == "vendor"
+    assert seen == ["local model gave no answer"]
+
+
+def test_loopback_model_ignores_proxy_variables():
+    def trusts_env(url):
+        cfg = ModelConfig(provider="ollama", model="m", base_url=url)
+        return build_adapter(cfg, {}).client._client.trust_env
+
+    assert not trusts_env("http://localhost:11434/v1")
+    assert not trusts_env("http://127.0.0.1:1234/v1")
+    assert trusts_env("http://gpu-box.example:11434/v1")  # another machine may need the proxy

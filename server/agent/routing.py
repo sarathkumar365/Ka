@@ -51,6 +51,14 @@ def _url(local: ModelConfig) -> str:
     return local.base_url or "http://localhost:11434/v1"
 
 
+def _first_chat_model(detected: list[LocalServer]) -> ModelConfig | None:
+    for server in detected:
+        for model in server.models:
+            if "embed" not in model.lower():  # servers list embedding models too; they cannot chat
+                return ModelConfig(provider="ollama", model=model, base_url=server.base_url)
+    return None
+
+
 def adapter_for(cfg: Config, job: str, env: Mapping[str, str] = os.environ) -> Adapter:
     """The model for one job. Without a booted status (every CLI command) it is the vendor one."""
     status: RoutingStatus | None = cfg._routing
@@ -80,9 +88,7 @@ def build_job_factories(
                 "set base_url)"
             )
         detected = detect(skip_port=port)
-        if local is None and detected:
-            server = detected[0]
-            local = ModelConfig(provider="ollama", model=server.models[0], base_url=server.base_url)
+        local = local or _first_chat_model(detected)
         if local is None:
             if mode == "local_only":
                 raise ConfigError(NO_SERVER)

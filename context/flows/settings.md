@@ -6,7 +6,7 @@
 
 The response also has `routing` (null unless `ka serve` set it): the `model_mode` it booted with, the local model and address in use, the local servers found at boot, and per job how many calls fell back to the vendor model since boot, with the last reason (`AdapterError` text only, never keys or provider replies). See [config](config.md#local-model-mode).
 
-When the mode is not `vendor`, the screen adds a read-only Local models section under Models with these rows. The Models rows above it still show the vendor models, which are what `local_first` falls back to.
+When the mode is not `vendor`, the screen adds a read-only Local models section under Models with these rows. In `local_first` the Models rows above it show the vendor models it falls back to; in `local_only` they are hidden.
 
 ## Why this way
 

@@ -4,6 +4,7 @@ import os
 import time
 from collections.abc import Callable, Mapping
 from decimal import Decimal
+from urllib.parse import urlsplit
 
 import openai
 
@@ -12,6 +13,7 @@ from server.config import REASONING_EFFORT, ModelConfig
 from .base import AdapterError, Reply, ToolCall, Usage
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
+LOOPBACK = {"localhost", "127.0.0.1", "::1"}
 NO_CREDITS = {"insufficient_quota", "credit_balance_exhausted"}
 RETRYABLE = (openai.RateLimitError, openai.APITimeoutError, openai.APIConnectionError)
 
@@ -36,12 +38,15 @@ class OpenAICompatAdapter:
         fallbacks: list[str] | None = None,
         cache: bool = False,
         reasoning: str | None = None,
+        trust_env: bool = True,
     ) -> None:
         self.model, self.sleep, self.max_tries, self.zdr = model, sleep, max_tries, zdr
         self.only = only or []
         self.fallbacks, self.cache, self.reasoning = fallbacks or [], cache, reasoning
+        # trust_env off: a proxy variable must not carry a call to this machine somewhere else
+        http = None if trust_env else openai.DefaultHttpxClient(trust_env=False)
         self.client = client or openai.OpenAI(
-            base_url=base_url, api_key=api_key, timeout=60, max_retries=0
+            base_url=base_url, api_key=api_key, timeout=60, max_retries=0, http_client=http
         )
 
     def complete(self, messages: list[dict], tools: list[dict]) -> Reply:
@@ -130,4 +135,5 @@ def build_adapter(
             fallbacks=cfg.fallbacks, cache=cfg.cache, reasoning=cfg.reasoning, max_tries=max_tries,
         )  # fmt: skip
     url = cfg.base_url or "http://localhost:11434/v1"
-    return OpenAICompatAdapter(cfg.model, url, "ollama", max_tries=max_tries)
+    remote = urlsplit(url).hostname not in LOOPBACK
+    return OpenAICompatAdapter(cfg.model, url, "ollama", max_tries=max_tries, trust_env=remote)
