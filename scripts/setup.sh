@@ -13,10 +13,66 @@ DATA="${KA_DATA:-$HOME/ka-data}"
 PORT="${KA_PORT:-8000}"
 NODE_MAJOR=22
 
-say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
-ok() { printf '  ok: %s\n' "$*"; }
+# Colour and live progress only on a terminal; NO_COLOR turns colour off.
+TTY=''
+[ -t 1 ] && TTY=1
+if [ -n "$TTY" ] && [ -z "${NO_COLOR:-}" ]; then
+  BOLD=$'\033[1m' DIM=$'\033[2m' RED=$'\033[31m' GREEN=$'\033[32m' YELLOW=$'\033[33m'
+  CYAN=$'\033[36m' RESET=$'\033[0m'
+else
+  BOLD='' DIM='' RED='' GREEN='' YELLOW='' CYAN='' RESET=''
+fi
+STEPS=9
+
+say() { printf '\n%s[%s/%s]%s %s%s%s\n' "$CYAN" "${1%%.*}" "$STEPS" "$RESET" "$BOLD" "${1#*. }" "$RESET"; }
+ok() { printf '  %sok:%s %s\n' "$GREEN" "$RESET" "$*"; }
+skip() { printf '  %sskipped%s%s\n' "$YELLOW" "$RESET" "$*"; }
 have() { command -v "$1" >/dev/null 2>&1; }
-die() { printf '\nerror: %s\n' "$*" >&2; exit 1; }
+die() { printf '\n%serror:%s %s\n' "$RED" "$RESET" "$*" >&2; exit 1; }
+
+# run "label" command...: spinner, elapsed time and the command's latest output line.
+# The full output is shown only if the command fails. Not for commands that may ask for input.
+CHILD=''
+LOG=''
+cleanup() {
+  [ -z "$CHILD" ] || kill "$CHILD" 2>/dev/null || true
+  [ -z "$LOG" ] || rm -f "$LOG"
+}
+trap cleanup EXIT
+trap 'printf "\n"; exit 130' INT TERM
+
+run() {
+  local label="$1" start=$SECONDS status=0 i=0 frames='|/-\' last cols
+  shift
+  if [ -z "$TTY" ]; then
+    printf '  running: %s\n' "$label"
+    ("$@") || die "$label failed"
+    ok "$label ($((SECONDS - start))s)"
+    return
+  fi
+  LOG="$(mktemp)"
+  "$@" >"$LOG" 2>&1 </dev/null &
+  CHILD=$!
+  while kill -0 "$CHILD" 2>/dev/null; do
+    cols=$(($(tput cols 2>/dev/null || echo 80) - ${#label} - 16))
+    [ "$cols" -gt 0 ] || cols=0
+    last="$(tail -n 1 "$LOG" | tr -d '[:cntrl:]')"
+    printf '\r\033[K  %s%s%s %s %s%3ss %s%s' "$CYAN" "${frames:i++%4:1}" "$RESET" "$label" \
+      "$DIM" "$((SECONDS - start))" "${last:0:cols}" "$RESET"
+    sleep 0.2
+  done
+  wait "$CHILD" || status=$?
+  CHILD=''
+  printf '\r\033[K'
+  if [ "$status" -ne 0 ]; then
+    tail -n 30 "$LOG" >&2
+    die "$label failed (exit $status)"
+  fi
+  rm -f "$LOG"
+  LOG=''
+  ok "$label ($((SECONDS - start))s)"
+}
+in_ui() { cd "$ROOT/ui" && exec "$@"; }
 
 case "$(uname -s)" in
   Darwin) OS=mac ;;
@@ -45,8 +101,7 @@ if ! have uv; then
   export PATH="$HOME/.local/bin:$PATH"
 fi
 ok "uv $(uv --version | cut -d' ' -f2)"
-uv python install 3.13 >/dev/null
-ok "Python 3.13"
+run "Python 3.13" uv python install 3.13
 
 say "3. Node $NODE_MAJOR or newer"
 node_ok() { have node && [ "$(node -p 'process.versions.node.split(".")[0]')" -ge "$NODE_MAJOR" ]; }
@@ -66,10 +121,9 @@ ok "node $(node -v)"
 
 say "4. Python packages and the web UI"
 cd "$ROOT"
-uv sync --quiet
-ok "uv sync"
-(cd ui && npm ci --silent --no-audit --no-fund && npm run build --silent >/dev/null)
-ok "ui built into ui/dist"
+run "Python packages" uv sync
+run "UI packages (can take minutes)" in_ui npm ci --loglevel=http --no-audit --no-fund
+run "UI build into ui/dist" in_ui npm run build
 
 say "5. Data repo at $DATA"
 if [ -d "$DATA" ]; then
@@ -124,7 +178,7 @@ fi
 
 say "8. Tailscale (optional)"
 if [ -n "${KA_SKIP_TAILSCALE:-}" ]; then
-  printf '  skipped: KA_SKIP_TAILSCALE is set\n'
+  skip ": KA_SKIP_TAILSCALE is set"
 elif have tailscale && tailscale status >/dev/null 2>&1; then
   TS="$(tailscale status --json)"
   HOST="$(printf '%s' "$TS" | uv run python -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))')"
@@ -145,22 +199,22 @@ EOF
   ok "ui_hosts has $HOST"
   # Without HTTPS on the tailnet, `tailscale serve` stops and waits for a browser prompt.
   if [ -z "$HTTPS" ]; then
-    printf '  skipped serve: turn on HTTPS in the Tailscale admin page (DNS tab), then run again\n'
+    skip " serve: turn on HTTPS in the Tailscale admin page (DNS tab), then run again"
   elif tailscale serve --bg "$PORT" </dev/null >/dev/null 2>&1; then
     ok "phone URL: https://$HOST"
   else
-    printf '  skipped: tailscale serve failed; run "tailscale serve --bg %s" to see why\n' "$PORT"
+    skip ": tailscale serve failed; run \"tailscale serve --bg $PORT\" to see why"
   fi
 else
-  printf '  skipped: Tailscale not installed or not logged in; the phone step can wait\n'
+  skip ": Tailscale not installed or not logged in; the phone step can wait"
 fi
 
 say "9. Check"
 uv run ka check
 missing=$(grep -E '^[A-Z_]+=$' .env | cut -d= -f1 | tr '\n' ' ' || true)
 if [ -n "$missing" ]; then
-  printf '\nNext: paste your keys into %s/.env (%s), then start Ka:\n' "$ROOT" "$missing"
+  printf '\n%sNext:%s paste your keys into %s/.env (%s), then start Ka:\n' "$YELLOW" "$RESET" "$ROOT" "$missing"
 else
-  printf '\nReady. Start Ka:\n'
+  printf '\n%sReady.%s Start Ka:\n' "$GREEN" "$RESET"
 fi
-printf '  cd %s && uv run ka serve --port %s\n' "$ROOT" "$PORT"
+printf '  %scd %s && uv run ka serve --port %s%s\n' "$BOLD" "$ROOT" "$PORT" "$RESET"
