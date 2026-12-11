@@ -38,7 +38,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-010 | Prompt | Ka offers to act instead of acting | medium | fixed |
 | KA-011 | Routing | Finance toolkit loaded for news and a crypto price | high | fixed |
 | KA-012 | Routing | Chat stuck on the private model, no reply | high | fixed |
-| KA-013 | Prompt | Ka offered web search while web was off | medium | fixed |
+| KA-013 | Prompt | Ka offered web search while web was off | medium | verified |
 | KA-014 | Model | One small model does every job | medium | fixed |
 | KA-015 | Feedback | No eval cases for the behaviour failures above | high | fixed |
 | KA-016 | Voice | Short clip came back as the transcription prompt and was sent | medium | fixed |
@@ -47,6 +47,13 @@ here; any change that fixes one updates its status in the same commit.
 | KA-019 | Feedback | Tracing not set up and no feedback on replies | medium | in-progress |
 | KA-020 | Prompt | Guardrail not held or not named every time on the current chat model | high | open |
 | KA-021 | Feedback | Live evals ran with web search off and two different dates | medium | fixed |
+| KA-022 | Ops | A fresh setup leaves web search off although the search keys are set | medium | open |
+| KA-023 | Tools | `read_memory` called with an invented topic to look for a capability | low | open |
+| KA-024 | Prompt | A missing capability is reported as a dead end, with no reason or way to turn it on | medium | open |
+| KA-025 | Prompt | A memory rule is named to the owner as a guardrail, with its internal id | medium | open |
+| KA-026 | Prompt | A "why" question gets the same surface answer four times, never the cause | high | open |
+| KA-027 | Prompt | Ka offers to check instead of checking (KA-010 back on the current chat model) | medium | open |
+| KA-028 | Memory | Imported memory rules and preferences apply to every reply, unscoped and unchecked | high | open |
 
 ## Buckets
 
@@ -153,6 +160,31 @@ here; any change that fixes one updates its status in the same commit.
   the person's local yesterday, so today's chats are never read until tomorrow.
 - **Related:** KA-002.
 
+### KA-028 Imported memory rules and preferences apply to every reply, unscoped and unchecked
+
+- **Status:** open
+- **Severity:** high
+- **Found:** 2026-12-10
+- **Symptom:** memories imported from another assistant steer every chat, even where they do not
+  fit, and win over the system prompt.
+- **Evidence:**
+  - `C-20261210-cd9da31471b6ad4c` msg 34: M-0013 ("ask a clarifying question instead") turns a
+    clear, misspelt name into a question back with no search.
+  - `C-20261210-3ba617d69c855582` msg 24: the same M-0013 is cited to the owner as a guardrail.
+  - Same chat, msg 16 to 32: every reply is one or two sentences. M-0011 ("short, precise replies
+    in voice calls") is listed under main preferences with no channel, so it applies to text chat.
+  - The imported entries (M-0010 to M-0014 in `memory/core.yaml`) were approved through pending
+    cards on 2026-12-10 and are all marked "(imported, unverified)".
+- **Root cause:** the memory schema has no scope (channel or situation) for a rule or preference,
+  so `server/agent/prompt.py` puts every active preference into the profile and every core rule
+  into memory, on every turn. Nothing checks an imported rule against the prompt's own rules, so
+  M-0013 contradicts "work out what the owner most likely meant" and the small chat model follows
+  the memory.
+- **Fix idea:** add an optional scope to memory entries (for example `voice`) and leave out
+  entries whose scope does not match the channel. Flag an imported rule that contradicts a prompt
+  rule at intake. Short term: the owner edits or retires M-0013 and scopes M-0011.
+- **Related:** KA-025, KA-026, KA-027.
+
 ## Tools
 
 ### KA-006 "Find jobs" answered with the owner's own work history
@@ -214,6 +246,17 @@ here; any change that fixes one updates its status in the same commit.
 - **Root cause:** capability text is written by hand instead of generated from what is on.
 - **Related:** KA-013.
 
+### KA-023 `read_memory` called with an invented topic to look for a capability
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-10
+- **Evidence:** `C-20261210-564f2bce9ac3875d` msg 4-5: a weather question led to `read_memory`
+  with topic `weather_access`; the result had no topics at all.
+- **Root cause (inferred):** with no web tool, the model reached for the nearest safe tool. The
+  tool description says to use listed topics, but nothing enforces it.
+- **Cost:** one wasted model round trip.
+
 ## Prompt
 
 ### KA-010 Ka offers to act instead of acting
@@ -235,11 +278,89 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-013 Ka offered web search while web was off
 
-- **Status:** fixed (`59295e8`, 2026-11-21)
+- **Status:** verified (2026-12-10, real chat with the flag off: `C-20261210-564f2bce9ac3875d`
+  msg 6, 8 and 10 offer no web search)
 - **Severity:** medium
 - **Fix:** `server/agent/prompt.py` adds `WEB_OFF` when the `web_search` flag is off.
-- **Next:** mark `verified` after a chat with the flag off shows no offer.
 - **Related:** KA-009.
+
+### KA-024 A missing capability is reported as a dead end, with no reason or way to turn it on
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-10
+- **Evidence:** `C-20261210-564f2bce9ac3875d` msg 6, 8 and 10: three refusals for a live weather
+  question. None says that web search exists and is switched off. msg 10 answers a yes/no question
+  without saying "no".
+- **Root cause:** with the flag off the prompt carries no mention of web search at all
+  (`server/agent/prompt.py`, `context/flows/web.md` "Rules follow the flag"), so the model cannot
+  explain what is missing.
+- **Fix idea:** one prompt line listing capabilities that are switched off, with no offer to use
+  them.
+- **Related:** KA-013, KA-022.
+
+### KA-025 A memory rule is named to the owner as a guardrail, with its internal id
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-10
+- **Evidence:** `C-20261210-3ba617d69c855582` msg 24 opens "Yes, guardrail M-0013 means I should
+  not assume...". M-0013 is an imported, unverified memory of type `rule` in the data repo
+  (`memory/core.yaml`), not a guardrail. The reply then answers anyway, so the "guardrail" held
+  nothing back. The opening "Yes" contradicts the hedge that follows.
+- **Root cause:** `server/agent/prompt.md` tells the model to name the guardrail that held it
+  back. Memory lines carry ids and a `[rule]` label (`server/memory/topics.py` `memory_line`) and
+  sit next to the guardrail list, so a small model treats any rule-like memory as a guardrail. The
+  imported rule ("do not assume missing details; ask a clarifying question") also pulls against
+  the prompt's "work out what the owner most likely meant". `C-20261210-cd9da31471b6ad4c` msg 34
+  shows the cost: a misspelt but clear name ([a business name]) got a clarifying question and no
+  search, so the owner had to spell it out again (msg 35).
+- **Fix idea:** say in the prompt that only `G-` entries are guardrails and that memory ids are
+  never shown to the owner. Ask the owner whether to keep the two imported `rule` memories.
+- **Related:** KA-020.
+
+### KA-026 A "why" question gets the same surface answer four times, never the cause
+
+- **Status:** open
+- **Severity:** high
+- **Found:** 2026-12-10
+- **Evidence:** `C-20261210-3ba617d69c855582` msg 17 to 32. The owner asks why it has not snowed
+  yet, then rephrases three times ("based on historic data", "the reason behind it", "why is the
+  forecast saying it"). Every reply restates the current reading ("too warm", "near freezing"),
+  which is the symptom, not the cause. No reply compares with the usual first-snow timing or names
+  the weather pattern behind the mild spell. msg 29 holds a result saying the first snow may
+  "finally" come next week, which Ka did not use. Replies are one or two sentences. msg 20 says
+  "near the freezing point" while the same results give a high of 6 to 7 degrees. All three
+  searches are near-identical current-weather queries.
+- **Root cause:** answer style rule 5 ("no unrequested background") reads as "no explanation"
+  when the explanation is the answer. The voice-call preference for short replies is listed as a
+  main preference with no channel, so it applies to text chat too. The web rules say not to search
+  "stable knowledge", so the model does not look for normals or for coverage of the late snow.
+  The chat model is `gpt-5.4-mini`. A rephrased question is not taken as a sign the last answer
+  missed.
+- **Fix idea:** one prompt line: for "why" questions, give the cause and enough reasoning to
+  stand alone; when the owner rephrases, change the answer, not just its wording. Allow a search
+  for normals or analysis when the question compares with what is usual. Scope M-0011 to voice.
+  Add an eval case from this chat.
+- **Related:** KA-014, KA-015.
+
+### KA-027 Ka offers to check instead of checking (KA-010 back on the current chat model)
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-10
+- **Evidence:** `C-20261210-3ba617d69c855582` msg 26 ends "If you want, I can check the current
+  snow conditions...". The owner had asked a question that needed a search, and `web_search` was
+  on. The owner had to say "yes check and tell me" (msg 27). msg 26 also narrows the question from the
+  whole country to [owner's region] without saying so, and the search at msg 28 covers
+  [owner's city] only.
+- **More evidence:** `C-20261210-cd9da31471b6ad4c` msg 34 ("share a link, and I can check it")
+  and msg 38 ("send the name or a link and I'll identify it") both end with an offer. Answer
+  style rule 3 forbids closing offers. msg 38 also does not say that no business with the exact
+  name was found, and names only one of the two sites the results give.
+- **Root cause:** the KA-010 prompt rule is there ("never offer to look something up, do it")
+  but is not held every time on the current chat model, as with KA-020.
+- **Related:** KA-010, KA-020.
 
 ## Routing
 
@@ -380,3 +501,16 @@ here; any change that fixes one updates its status in the same commit.
   unverified. Result rows now keep tool calls and answers.
 - **Related:** KA-015.
 
+### KA-022 A fresh setup leaves web search off although the search keys are set
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-10
+- **Evidence:** `C-20261210-564f2bce9ac3875d` msg 3-10. The local `config.yaml` was created by
+  `scripts/setup.sh` the same day and has no `web_search` flag, while `.env` has keys for all
+  three search providers.
+- **Root cause:** the `config.yaml` template in `scripts/setup.sh` lists no `web_search` flag, and
+  nothing warns that a configured key is unused.
+- **Fix:** set `web_search: true` under `flags` and restart `ka serve`. Longer term, list the
+  flag in the setup template or warn at start when a key is set and its flag is off.
+- **Related:** KA-024.
