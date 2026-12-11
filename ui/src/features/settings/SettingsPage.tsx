@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { api, keys } from '../../lib/api'
+import { api, keys, type Routing } from '../../lib/api'
 import { Icon } from '../../lib/icons'
 import { getTheme, setTheme } from '../../lib/theme'
 import { GoogleSection } from './GoogleSection'
@@ -17,6 +17,7 @@ const FLAGS: Record<string, [string, string]> = {
   loops: ['Loops', 'Scheduled tasks Ka runs on its own.'],
   tracing: ['Tracing', 'Every chat recorded in your local Langfuse.'],
   feedback: ['Feedback', 'Thumbs up and down on replies, sent to Langfuse.'],
+  local_models: ['Local models', 'Try models running on this machine.'],
 }
 const ROLES: Record<string, string> = {
   chat: 'Answers',
@@ -24,6 +25,51 @@ const ROLES: Record<string, string> = {
   extraction: 'Memory and summaries',
   reasoning: 'Loops',
   grading: 'Eval grader',
+}
+
+const MODES = { vendor: 'Vendor', local_first: 'Local first', local_only: 'Local only' }
+const JOBS: Record<string, string> = {
+  chat: 'Answers',
+  category_suggestions: 'Sorting',
+  nightly_extraction: 'Memory',
+  page_summary: 'Page summaries',
+  loops: 'Loops',
+}
+
+function Row({ title, detail }: { title: string; detail: string }) {
+  return (
+    <div className="srow">
+      <div className="stext">
+        <span>{title}</span>
+        <span>{detail}</span>
+      </div>
+    </div>
+  )
+}
+
+/** What ka serve decided at boot, and how often the local model could not answer since then. */
+function LocalRouting({ routing }: { routing: Routing }) {
+  const { mode, local, detected, fallbacks } = routing
+  return (
+    <section>
+      <h2>Local models</h2>
+      <Row title={MODES[mode]} detail="Set in config.yaml or with ka serve --mode." />
+      <Row
+        title="Local model"
+        detail={local ? `${local.model} at ${local.base_url}` : 'None found: vendor models answer.'}
+      />
+      {detected.map((s) => (
+        <Row key={s.base_url} title={`Found ${s.name}`} detail={s.models.join(', ')} />
+      ))}
+      {Object.entries(fallbacks).map(([job, f]) => (
+        <Row
+          key={job}
+          title={`${JOBS[job] ?? job}: ${f.count} sent to the vendor`}
+          detail={f.last_reason}
+        />
+      ))}
+    </section>
+  )
 }
 
 function Switch({ on, label, onClick }: { on: boolean; label: string; onClick?: () => void }) {
@@ -98,6 +144,7 @@ export function SettingsPage() {
           <Model key={role} label={ROLES[role] ?? role} value={m.model} />
         ))}
       </section>
+      {data?.routing && data.routing.mode !== 'vendor' && <LocalRouting routing={data.routing} />}
       {data?.flags.google && <GoogleSection />}
       <section>
         <h2>Features</h2>

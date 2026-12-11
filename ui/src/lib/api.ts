@@ -180,6 +180,14 @@ export type Settings = {
   flag_info: { name: string; description: string; on: boolean }[]
   loops_paused: boolean
   google: GoogleIds
+  routing: Routing | null
+}
+
+export type Routing = {
+  mode: 'vendor' | 'local_first' | 'local_only'
+  local: { model: string; base_url: string } | null
+  detected: { name: string; base_url: string; models: string[] }[]
+  fallbacks: Record<string, { count: number; last_reason: string }>
 }
 
 export type GoogleIds = { drive_folder_id: string | null; sheet_id: string | null }
