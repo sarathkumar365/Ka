@@ -14,6 +14,7 @@ class ConfigError(Exception):
     pass
 
 
+ModelMode = Literal["vendor", "local_first", "local_only"]
 Category = Literal["classification", "extraction", "chat", "reasoning", "grading"]
 CATEGORIES: tuple[str, ...] = ("classification", "extraction", "chat", "reasoning", "grading")
 # Each job asks for a category, not a model: config.yaml picks one model per category.
@@ -101,6 +102,7 @@ class Config(BaseModel):
     data_repo: Path
     flags: dict[str, bool] = {}
     models: dict[str, ModelConfig] = {}  # one per task category, plus "local" for --local
+    model_mode: ModelMode = "vendor"  # how ka serve uses models.local (flag local_models)
     prices: dict[str, Price] = {}  # model id -> price; lets the loop cost cap see every call
     google: GoogleConfig | None = None
     voice: VoiceConfig = VoiceConfig()
@@ -120,6 +122,12 @@ class Config(BaseModel):
                 "Finance chats now use models.chat like every other chat"
             )
         return raw
+
+    @model_validator(mode="after")
+    def _local_mode_needs_flag(self):
+        if self.model_mode != "vendor" and not self.flags.get("local_models"):
+            raise ValueError(f"model_mode {self.model_mode} needs flag local_models")
+        return self
 
     @field_validator("flags")
     @classmethod

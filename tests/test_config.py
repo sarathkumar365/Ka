@@ -113,3 +113,17 @@ def test_grader_sharing_a_fallback_family_warns(tmp_path, caplog):
     )
     load_config(f)  # a warning, not an error: the fallback only runs when chat is down
     assert "fallback" in caplog.text
+
+
+def _write(tmp_path, raw: str) -> Path:
+    f = tmp_path / "c.yaml"
+    f.write_text(f"data_repo: {tmp_path}\n{raw}")
+    return f
+
+
+def test_model_mode_needs_flag(tmp_path):
+    assert load_config(_write(tmp_path, "")).model_mode == "vendor"
+    with pytest.raises(ConfigError, match="local_models"):
+        load_config(_write(tmp_path, "model_mode: local_first\n"))
+    on = _write(tmp_path, "model_mode: local_only\nflags: {local_models: true}\n")
+    assert load_config(on).model_mode == "local_only"

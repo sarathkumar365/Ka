@@ -31,6 +31,10 @@ Each category in `config.example.yaml` has the spec's frontier primary as `model
 
 The separate private model route (`private_models`, `ChainAdapter`, flag `private_routing`) was removed the same day: finance chats use `models.chat` like any other. The private marker on a conversation stays; see [chat](chat/index.md#private-chats). The adapter reads `usage.cost` and `prompt_tokens_details.cached_tokens` into `Usage`, and tracing records them.
 
+## Local model mode
+
+Experiment behind flag `local_models`. `model_mode` is `vendor` (default, unchanged behaviour), `local_first` (try the local model, send the same call to the vendor model on any failure) or `local_only` (never call a vendor). A mode other than `vendor` with the flag off is a `ConfigError`. `ka serve --mode` overrides the file for one run; other CLI commands ignore the mode. The mode is read once at boot because adapters are built then.
+
 ## Prices
 
 `prices` (model id to dollars per million input and output tokens) lets the loop cost cap count calls whose provider reports no cost (OpenAI, Ollama). A model not listed counts at the dearest listed price; with no prices the cap sees only reported costs (`estimate_cost`, `server/loops/runner.py`).

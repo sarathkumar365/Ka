@@ -11,6 +11,7 @@ flags:
   loops: false
   voice: false
   feedback: false
+  local_models: false
 ui_hosts: []  # extra Host names the UI accepts, e.g. a tailscale hostname
 models:
   # One model per task category (decided 22 Nov 2026, see context/decisions.md). Each job asks for
@@ -40,7 +41,12 @@ models:
     # Claude Opus 5.5 or GPT-6.2 Astra; fallback: Kimi K3.1 Pro, then whichever agrees best
     # with hand grades
     {provider: openrouter, model: "set-me", fallbacks: ["set-me"]}
-  # local: {provider: ollama, model: "set-me"}  # ka chat --local, ka extract --local
+  # local: {provider: ollama, model: "set-me"}  # ka chat --local, ka extract --local, model_mode
+  #   add base_url: "http://localhost:1234/v1" for LM Studio, :8080/v1 for llama.cpp
+# How ka serve uses models.local (flag local_models): vendor | local_first (local, then the vendor
+# model on any failure) | local_only (never a vendor). ka serve --mode overrides it for one run.
+# Without models.local, Ka uses the first model of a local server it finds.
+model_mode: vendor
 # US dollars per million tokens, for providers that report no cost (OpenAI, Ollama). The loop cost
 # cap uses it; a model not listed counts at the dearest price here. Leave empty to skip estimates.
 # prices:
