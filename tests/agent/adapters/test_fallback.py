@@ -19,9 +19,9 @@ class Boom:
 def test_fallback_on_local_error():
     seen = []
     adapter = FallbackAdapter(Boom(), FakeAdapter([Reply(text="vendor")]), seen.append)
+    assert adapter.model == "qwen3:8b"
     assert adapter.complete([], []).text == "vendor"
     assert seen == ["model unavailable after retries"]
-    assert adapter.model == "qwen3:8b"
 
 
 def test_bad_request_falls_back():  # a local model without tool support answers 400
@@ -35,3 +35,33 @@ def test_build_adapter_passes_max_tries():
     cfg = ModelConfig(provider="ollama", model="m")
     assert build_adapter(cfg, {}, max_tries=1).max_tries == 1
     assert build_adapter(cfg, {}).max_tries == 3
+
+
+def test_model_names_who_answered():  # traces and the loop cost cap read it after the call
+    from server.loops.runner import BudgetAdapter
+    from server.tracing import TracedAdapter
+
+    vendor = FakeAdapter([Reply(text="v"), Reply(text="v")])
+    vendor.model = "acme/big"
+    charged = []
+
+    class Budget:
+        check = staticmethod(lambda: None)
+        charge_model = staticmethod(lambda usage, model: charged.append(model))
+
+    traced = TracedAdapter(FallbackAdapter(Boom(), vendor, lambda r: None), "chat")
+    BudgetAdapter(traced, Budget()).complete([], [])
+    assert charged == ["acme/big"] and traced.model == "acme/big"
+
+
+def test_unreadable_local_reply_falls_back():
+    class Garbled:
+        model = "qwen3:8b"
+
+        def complete(self, messages, tools):
+            raise AttributeError("'NoneType' object has no attribute 'name'")
+
+    seen = []
+    adapter = FallbackAdapter(Garbled(), FakeAdapter([Reply(text="vendor")]), seen.append)
+    assert adapter.complete([], []).text == "vendor"
+    assert seen == ["local model reply unreadable"]

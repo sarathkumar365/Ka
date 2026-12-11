@@ -75,7 +75,7 @@ class BudgetAdapter:
     def complete(self, messages: list[dict], tools: list[dict]):
         self.budget.check()
         reply = self.inner.complete(messages, tools)
-        self.budget.charge_model(reply.usage, self.model)
+        self.budget.charge_model(reply.usage, getattr(self.inner, "model", self.model))
         return reply
 
 

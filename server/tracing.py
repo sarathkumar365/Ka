@@ -185,6 +185,8 @@ class TracedAdapter:
             span.set_attribute("gen_ai.request.model", self.model)
             span.set_attribute("langfuse.trace.metadata.task", self.task)
             reply = self.inner.complete(messages, tools)
+            self.model = getattr(self.inner, "model", self.model)  # a fallback changes who answered
+            span.set_attribute("gen_ai.request.model", self.model)
             if not _private.get()():  # private chats hold finance data: counts and timings only
                 out = reply.text or json.dumps(
                     [{"name": c.name, "arguments": c.arguments} for c in reply.tool_calls]
