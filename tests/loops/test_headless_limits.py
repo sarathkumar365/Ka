@@ -22,7 +22,7 @@ def test_summariser_calls_count_against_the_run(ctx, monkeypatch):
     summarised = []
     monkeypatch.setattr(w, "fetch_page", lambda url, summarise=None: summarised.append(summarise("long")) or
                         Page(url=url, title="p", text="t", published=None, truncated=True))
-    monkeypatch.setattr("server.agent.adapters.build_adapter", lambda model: FakeAdapter([Reply(text="short")] * 3))
+    monkeypatch.setattr("server.agent.routing.build_adapter", lambda model, env: FakeAdapter([Reply(text="short")] * 3))
     db = Db(ctx.config.db_path, ctx.config.user_id)
     s = TaskStore(db)
     task = ScheduledTask(name="t", kind="agent", trigger={"type": "interval", "minutes": 60}, brief="read",
