@@ -54,6 +54,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-026 | Prompt | A "why" question gets the same surface answer four times, never the cause | high | open |
 | KA-027 | Prompt | Ka offers to check instead of checking (KA-010 back on the current chat model) | medium | open |
 | KA-028 | Memory | Imported memory rules and preferences apply to every reply, unscoped and unchecked | high | open |
+| KA-029 | Prompt | Ka gives a test date that can likely no longer be booked, from a snippet, without opening the official page | high | open |
 
 ## Buckets
 
@@ -361,6 +362,26 @@ here; any change that fixes one updates its status in the same commit.
 - **Root cause:** the KA-010 prompt rule is there ("never offer to look something up, do it")
   but is not held every time on the current chat model, as with KA-020.
 - **Related:** KA-010, KA-020.
+
+### KA-029 Ka gives a test date that can likely no longer be booked, from a snippet, without opening the official page
+
+- **Status:** open
+- **Severity:** high
+- **Found:** 2026-12-10
+- **Evidence:** `C-20261210-b13ba5e64b89b078` msg 41 to 44. Asked at 21:43 for the next available
+  exam dates, Ka gave one date: the following morning. The same results (msg 43) say registration
+  closes one business day before the test or when full, so that sitting was very likely closed.
+  The date came from a third-party listing updated the day before. Ka did not call `fetch_page`
+  on the official city page it had found, gave no further dates, no centre or fee, and told the
+  owner to verify it themselves. The search covered one city only, without saying so.
+- **Root cause:** the web rules (`server/toolkits/core/web.md`) say when to search but never to
+  open a page when snippets do not hold the answer (only the `web_search` tool description mentions
+  `fetch_page`), or to check a date or deadline in the results
+  against the current time. The imported rule M-0014 ("suggest verification") lets the model hand
+  the check back to the owner (KA-028). The chat model is `gpt-5.4-mini`.
+- **Fix idea:** add both rules to `web.md`: open the official page when the snippet does not
+  answer, and drop options whose deadline has passed. Add an eval case from this chat.
+- **Related:** KA-027, KA-028.
 
 ## Routing
 
