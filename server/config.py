@@ -2,9 +2,17 @@ import logging
 import os
 from decimal import Decimal
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    PrivateAttr,
+    ValidationError,
+    field_validator,
+    model_validator,
+)
 from ruamel.yaml import YAML, YAMLError
 
 log = logging.getLogger(__name__)
@@ -112,6 +120,8 @@ class Config(BaseModel):
     # the shared data repo, which holds the database and the denylist.
     user_id: str = ""
     repo_root: Path | None = None
+    # server.agent.routing.RoutingStatus, set only by ka serve; copies of this Config keep it.
+    _routing: Any = PrivateAttr(default=None)
 
     @model_validator(mode="before")
     @classmethod

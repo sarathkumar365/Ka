@@ -35,6 +35,10 @@ The separate private model route (`private_models`, `ChainAdapter`, flag `privat
 
 Experiment behind flag `local_models`. `model_mode` is `vendor` (default, unchanged behaviour), `local_first` (try the local model, send the same call to the vendor model on any failure) or `local_only` (never call a vendor). A mode other than `vendor` with the flag off is a `ConfigError`. `ka serve --mode` overrides the file for one run; other CLI commands ignore the mode. The mode is read once at boot because adapters are built then.
 
+At boot `build_job_factories` (`server/agent/routing.py`) probes Ollama (`:11434`), LM Studio (`:1234`) and llama.cpp (`:8080`), skipping Ka's own port, 0.5 s each (`server/agent/local_detect.py`). The local model is `models.local` when set (it must be `provider: ollama`, with `base_url` for other servers, and is tried even if it was not up at boot), else the first model of the first server found. With neither, `local_first` warns and runs vendor only; `local_only` stops with `no local model server found; start one or set models.local`.
+
+Example: Ollama runs with `qwen3:8b`, mode `local_first`. Each job gets a `FallbackAdapter`: one try on the local model, and on any `AdapterError` (down, timeout, a 400 from a model without tool support) the same call goes to the category's vendor model, and the fallback is counted for Settings. In `local_only` there is no vendor adapter and no vendor key is needed. The eval judge and voice are never routed locally. Page summaries, which tools build themselves, go through `adapter_for`, so they follow the same route. In the loop cost cap an unlisted local model counts at the dearest listed price.
+
 ## Prices
 
 `prices` (model id to dollars per million input and output tokens) lets the loop cost cap count calls whose provider reports no cost (OpenAI, Ollama). A model not listed counts at the dearest listed price; with no prices the cap sees only reported costs (`estimate_cost`, `server/loops/runner.py`).

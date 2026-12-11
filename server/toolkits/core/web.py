@@ -27,11 +27,12 @@ class FetchPageArgs(KaModel):
 
 def _summariser(ctx: ToolContext):
     """Extraction model for long pages, or plain cutting when none can be built."""
-    from server.agent.adapters import AdapterError, build_adapter
-    from server.config import JOB_CATEGORY, ConfigError
+    from server.agent.adapters import AdapterError
+    from server.agent.routing import adapter_for
+    from server.config import ConfigError
 
     try:
-        adapter = build_adapter(ctx.config.model_for(JOB_CATEGORY["page_summary"]))
+        adapter = adapter_for(ctx.config, "page_summary")
     except (AdapterError, ConfigError):
         return None
 
