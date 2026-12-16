@@ -26,6 +26,7 @@ FLAGS: dict[str, FlagInfo] = {
     "loops": FlagInfo("Scheduled tasks that run on their own"),
     "voice": FlagInfo("Mic button in chat: speak a message to Ka"),
     "feedback": FlagInfo("Thumbs up and down on Ka replies, sent to Langfuse as scores"),
+    "open_signup": FlagInfo("Anyone can create an account; off: only the first account"),
 }
 # Removed flags get a message that says what happened, not "unknown flag".
 REMOVED_FLAGS: dict[str, str] = {

@@ -26,6 +26,7 @@ flowchart LR
 | Background job scheduled | `server/api/app.py` `_jobs` |
 | Tracing exporter | `server/tracing.py` `setup_tracing` |
 | CLI command allowed | `server/cli.py` |
+| Sign-up after the first account | `open_signup`, checked in `server/api/auth.py` `_signup_open` |
 
 ## Why this way
 

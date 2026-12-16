@@ -30,7 +30,7 @@ export function AuthFrame(props: {
   submit: string
   onSubmit: (e: FormEvent) => void
   /** The way to the other screen: sign-up links to sign-in and back. */
-  switchTo: { prompt: string; label: string; to: string }
+  switchTo?: { prompt: string; label: string; to: string }
   children: ReactNode
 }) {
   return (
@@ -58,9 +58,11 @@ export function AuthFrame(props: {
           <button className="primary" type="submit" disabled={props.busy} aria-busy={props.busy}>
             {props.busy ? 'One moment…' : props.submit}
           </button>
-          <p className="authswitch">
-            {props.switchTo.prompt} <Link to={props.switchTo.to}>{props.switchTo.label}</Link>
-          </p>
+          {props.switchTo && (
+            <p className="authswitch">
+              {props.switchTo.prompt} <Link to={props.switchTo.to}>{props.switchTo.label}</Link>
+            </p>
+          )}
         </form>
       </main>
     </div>

@@ -25,6 +25,7 @@ class AuthError(Exception):
 
 
 TAKEN = "that username is taken"
+SIGNUP_CLOSED = "sign-up is closed; ask the owner for an account"
 
 
 def user_id_for(db: Db, username: str) -> str | None:
@@ -53,9 +54,17 @@ def create_user(db: Db, username: str, password: str, now: datetime) -> str:
 
 
 def delete_user(db: Db, user_id: str) -> None:
-    """Undo a sign-up whose folder could not be made."""
+    """Remove the account, its sessions and every database row it owns. Its folder in the data
+    repo stays; the caller decides about that."""
+    tables = [
+        name for (name,) in db.conn.execute(
+            "select name from sqlite_master where type='table' and name not like 'sqlite_%'"
+        )
+        if any(col[1] == "user_id" for col in db.conn.execute(f"pragma table_info('{name}')"))
+    ]  # fmt: skip
     with db.conn:
-        db.conn.execute("delete from sessions where user_id=?", (user_id,))
+        for name in tables:  # names come from the schema itself, never from input
+            db.conn.execute(f"delete from {name} where user_id=?", (user_id,))
         db.conn.execute("delete from users where id=?", (user_id,))
 
 

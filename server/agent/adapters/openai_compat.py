@@ -36,10 +36,15 @@ class OpenAICompatAdapter:
         fallbacks: list[str] | None = None,
         cache: bool = False,
         reasoning: str | None = None,
+        max_output_tokens: int = 8000,
+        provider: str = "openai",
     ) -> None:
         self.model, self.sleep, self.max_tries, self.zdr = model, sleep, max_tries, zdr
         self.only = only or []
         self.fallbacks, self.cache, self.reasoning = fallbacks or [], cache, reasoning
+        # OpenAI's reasoning models refuse max_tokens; OpenRouter and Ollama read max_tokens.
+        self.limit_key = "max_completion_tokens" if provider == "openai" else "max_tokens"
+        self.max_output_tokens = max_output_tokens
         self.client = client or openai.OpenAI(
             base_url=base_url, api_key=api_key, timeout=60, max_retries=0
         )
@@ -47,7 +52,9 @@ class OpenAICompatAdapter:
     def complete(self, messages: list[dict], tools: list[dict]) -> Reply:
         if self.cache:
             messages = [_cached(m) if m.get("role") == "system" else m for m in messages]
-        kwargs = {"model": self.model, "messages": messages}
+        kwargs = {
+            "model": self.model, "messages": messages, self.limit_key: self.max_output_tokens,
+        }  # fmt: skip
         if tools:
             kwargs["tools"] = tools
         extra: dict = {}
@@ -84,7 +91,11 @@ class OpenAICompatAdapter:
                 self.sleep(0.5 * 2**attempt)
         if not getattr(resp, "choices", None):
             raise AdapterError("model returned no choices")
-        msg = resp.choices[0].message
+        choice = resp.choices[0]
+        msg = choice.message
+        if getattr(choice, "finish_reason", None) == "length":
+            # cut off at max_output_tokens: half a JSON draft or answer is worse than an error
+            raise AdapterError("the model's reply was cut off at the output limit")
         calls = [
             ToolCall(c.id, c.function.name, c.function.arguments) for c in (msg.tool_calls or [])
         ]
@@ -118,7 +129,9 @@ def build_adapter(cfg: ModelConfig, env: Mapping[str, str] = os.environ) -> Open
         key = env.get("OPENAI_API_KEY")
         if not key:
             raise AdapterError("OPENAI_API_KEY not set")
-        return OpenAICompatAdapter(cfg.model, cfg.base_url, key)
+        return OpenAICompatAdapter(
+            cfg.model, cfg.base_url, key, max_output_tokens=cfg.max_output_tokens
+        )
     if cfg.provider == "openrouter":
         key = env.get("OPENROUTER_API_KEY")
         if not key:
@@ -126,5 +139,9 @@ def build_adapter(cfg: ModelConfig, env: Mapping[str, str] = os.environ) -> Open
         return OpenAICompatAdapter(
             cfg.model, cfg.base_url or OPENROUTER_URL, key, zdr=cfg.zdr, only=cfg.only,
             fallbacks=cfg.fallbacks, cache=cfg.cache, reasoning=cfg.reasoning,
+            max_output_tokens=cfg.max_output_tokens, provider="openrouter",
         )  # fmt: skip
-    return OpenAICompatAdapter(cfg.model, cfg.base_url or "http://localhost:11434/v1", "ollama")
+    return OpenAICompatAdapter(
+        cfg.model, cfg.base_url or "http://localhost:11434/v1", "ollama",
+        max_output_tokens=cfg.max_output_tokens, provider="ollama",
+    )  # fmt: skip

@@ -132,6 +132,8 @@ def create_app(
 
     boot = Db.system(cfg.db_path)  # create the schema once; request connections skip it
     boot.fail_interrupted_intake_jobs()  # a restart killed any running job's thread
+    if boot.conn.execute("select 1 from users limit 1").fetchone():
+        boot.set_state("signup_closed", "1")  # installs from before the marker existed
     boot.conn.close()
     app.state.cfg = cfg
     app.state.adapter_factory = adapter_factory

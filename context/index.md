@@ -11,13 +11,13 @@
 
 | Flow | Doc | Source files |
 |---|---|---|
-| import-statement | `flows/import-statement.md` | `server/finance/{parser,reconcile,tagging,store,importer,suggest,models}.py`, `server/cli.py` |
+| import-statement | `flows/import-statement.md` | `server/finance/{parser,reconcile,tagging,store,importer,suggest,models}.py`, `server/sandbox.py`, `server/cli.py` |
 | web | `flows/web.md` | `server/web/*`, `server/toolkits/core/web.py`, `server/toolkits/jobs/*`, `server/agent/context.py` |
 | loops | `flows/loops/index.md` (limits: `flows/loops/limits.md`) | `ui/src/features/loops/*`, `ui/src/features/pending/LoopCards.tsx`, `server/loops/*`, `server/api/loops.py`, `server/toolkits/loops/*`, `server/memory/pending.py`, `server/api/app.py`, `server/cli.py` |
 | movies | `flows/movies.md` | `server/toolkits/movies/*`, `server/integrations/tmdb.py` |
 | toolkits | `flows/toolkits.md` | `server/toolkits/*` (core, profile, jobs, loops, finance, movies), `server/agent/tools/registry.py`, `server/agent/loop.py`, `server/api/describe.py` |
 | tools | `flows/tools.md` | `server/toolkits/*/*.py`, `server/agent/tools/registry.py`, `server/finance/{queries,statements}.py`, `server/integrations/data_repo/writer.py` |
-| ask-question | `flows/ask-question.md` | `server/agent/{loop,prompt}.py`, `server/agent/prompt.md`, `server/agent/adapters/*.py`, `server/store/db.py`, `server/chat.py` |
+| ask-question | `flows/ask-question.md` | `server/agent/{loop,prompt}.py`, `server/usage.py`, `server/agent/prompt.md`, `server/agent/adapters/*.py`, `server/store/db.py`, `server/chat.py` |
 | nightly-extraction | `flows/nightly-extraction.md` | `server/memory/extract.py`, `server/scheduler.py`, `server/cli.py`, `server/jobs.py`, `server/api/app.py` |
 | review-pending | `flows/review-pending.md` | `server/memory/pending.py`, `server/toolkits/core/memory.py`, `server/cli.py` |
 | evals | `flows/evals.md` | `tests/evals/*` |
@@ -27,11 +27,11 @@
 | activity | `flows/activity.md` | `server/api/{activity,describe}.py`, `ui/src/features/activity/*` |
 | settings | `flows/settings.md` | `server/api/settings.py`, `ui/src/features/settings/*`, `ui/src/lib/theme.ts` |
 | pwa | `flows/pwa.md` | `ui/vite.config.ts`, `ui/index.html`, `ui/src/lib/viewport.ts`, `ui/src/styles.css`, `server/api/app.py`, `ui/src/main.tsx`, `ui/scripts/make-icons.mjs`, `scripts/setup.sh` |
-| intake | `flows/intake.md` | `server/intake/*`, `server/api/{intake,onboarding}.py`, `ui/src/features/onboarding/*`, `ui/src/app/Shell.tsx` |
+| intake | `flows/intake.md` | `server/intake/*`, `server/sandbox.py`, `server/api/{intake,onboarding}.py`, `ui/src/features/onboarding/*`, `ui/src/app/Shell.tsx` |
 | data repo | `flows/data-repo.md` | `server/integrations/data_repo/{loader,writer}.py`, `server/integrations/data_repo/schemas/*`, `server/users.py`, `server/users_starter/*` |
 | login | `flows/login.md` | `ui/src/features/auth/*`, `ui/src/app/{Shell,routes}.tsx`, `server/auth/*`, `server/api/{auth,deps}.py`, `server/users.py`, `server/locks.py`, `server/jobs.py`, `server/store/migrations.py` |
 | tracing | `flows/tracing.md` | `server/tracing.py`, `server/agent/loop.py` |
 | voice | `flows/voice/index.md` | `server/voice/*`, `server/api/voice.py`, `ui/src/features/voice/*`, `ui/src/features/chat/{Composer,ChatPage}.tsx`, `ui/src/features/chat/entityStyle.ts` |
 | flags | `flows/flags.md` | `server/flags.py`, `server/api/settings.py` |
-| config | `flows/config.md` | `server/config.py`, `server/env.py`, `config.example.yaml` |
+| config | `flows/config.md` | `server/config.py`, `server/env.py`, `server/usage.py`, `config.example.yaml` |
 | commit guard | `flows/commit-guard.md` | `scripts/commit_guard.py`, `scripts/hooks/pre-commit` |

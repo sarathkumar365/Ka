@@ -14,7 +14,7 @@ from server.store.db import Db
 from .extract import extract_resume
 from .memory_import import import_memory
 from .queue import KIND, queue_basics, queue_draft
-from .readers import IntakeError, is_statement, read_document
+from .readers import IntakeError, IsStatement, read_document
 
 log = logging.getLogger(__name__)
 GENERIC = "Something went wrong."
@@ -45,19 +45,20 @@ def _extract(paths, data, adapter, db, job_id, tolerant: bool, on=lambda i, stat
     drafts, warnings = [], []
     for n, path in enumerate(paths):
         on(n, "reading")
-        if is_statement(path):
-            warnings.append(f"{path.name} is a bank statement; use the statement import")
-            on(n, "failed")
-            continue
         try:
             db.update_intake_job(job_id, status="running", step=f"Reading {path.name}")
-            text = read_document(path)
+            text = read_document(path, skip_statements=True)
             db.update_intake_job(job_id, step="Finding jobs and highlights")
             draft, found = extract_resume(text, adapter, [d.name for d in data.jobs.domains])
+        except IsStatement as e:
+            warnings.append(str(e))
+            on(n, "failed")
+            continue
         except IntakeError as e:
             if not tolerant:
                 raise
-            warnings.append(f"{path.name}: {e}")
+            msg = str(e)  # reader messages mostly name the file already
+            warnings.append(msg if path.name in msg else f"{path.name}: {msg}")
             on(n, "failed")
             continue
         warnings += [f"{path.name}: {w}" for w in found]

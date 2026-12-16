@@ -9,7 +9,7 @@ import pdfplumber
 from docx import Document
 from striprtf.striprtf import rtf_to_text
 
-from server.finance.parser import StatementFormatError, parse_statement
+from server.finance.parser import StatementFormatError
 
 SUPPORTED = {
     ".pdf": "PDF",
@@ -25,6 +25,10 @@ SUPPORTED = {
 
 class IntakeError(Exception):
     """Message is safe to show the owner."""
+
+
+class IsStatement(IntakeError):
+    """The upload is a bank statement the importer understands; intake skips it."""
 
 
 class _Text(HTMLParser):
@@ -48,19 +52,38 @@ class _Text(HTMLParser):
             self.parts.append(data)
 
 
+MAX_PAGES = 60
+MAX_TEXT = 2_000_000  # characters kept from one document; far more than any resume
+
+
 def _pdf(path: Path) -> str:
     with pdfplumber.open(path) as pdf:
-        return "\n".join(page.extract_text() or "" for page in pdf.pages)
+        if len(pdf.pages) > MAX_PAGES:
+            raise IntakeError(f"{path.name}: more than {MAX_PAGES} pages")
+        parts, size = [], 0
+        for page in pdf.pages:
+            text = page.extract_text() or ""
+            parts.append(text)
+            size += len(text)
+            if size > MAX_TEXT:
+                break
+        return "\n".join(parts)
 
 
-MAX_UNZIPPED = 100 * 1024 * 1024
+MAX_UNZIPPED = 50 * 1024 * 1024
 
 
 def _zip_guard(path: Path) -> None:
-    """DOCX and ODT are zips; refuse one that expands far beyond a document's size."""
+    """DOCX and ODT are zips; refuse one that expands far beyond a document's size. The sizes in
+    the zip's own headers can lie, so every member is inflated and counted, up to the limit."""
+    left = MAX_UNZIPPED
     with zipfile.ZipFile(path) as z:
-        if sum(i.file_size for i in z.infolist()) > MAX_UNZIPPED:
-            raise IntakeError(f"{path.name}: too large when unpacked")
+        for info in z.infolist():
+            with z.open(info) as member:
+                while chunk := member.read(1024 * 1024):
+                    left -= len(chunk)
+                    if left < 0:
+                        raise IntakeError(f"{path.name}: too large when unpacked")
 
 
 def _docx(path: Path) -> str:
@@ -94,11 +117,15 @@ def _plain(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")
 
 
+def _rtf(path: Path) -> str:
+    return rtf_to_text(_plain(path))
+
+
 READERS = {
     ".pdf": _pdf,
     ".docx": _docx,
     ".odt": _odt,
-    ".rtf": lambda p: rtf_to_text(_plain(p)),
+    ".rtf": _rtf,
     ".html": _html,
     ".htm": _html,
     ".txt": _plain,
@@ -106,31 +133,38 @@ READERS = {
 }
 
 
-def read_document(path: Path) -> str:
-    reader = READERS.get(path.suffix.lower())
-    if reader is None:
+def _read(path: Path, skip_statements: bool = False) -> str:
+    if skip_statements and path.suffix.lower() == ".pdf":
+        from server.finance.parser import _parse_file
+
+        try:  # in this same child, so one file costs one process and one deadline
+            _parse_file(path)
+        except StatementFormatError:
+            pass
+        else:
+            raise IsStatement(f"{path.name} is a bank statement; use the statement import")
+    try:
+        return READERS[path.suffix.lower()](path)[:MAX_TEXT]
+    except IntakeError:
+        raise
+    except Exception as e:  # noqa: BLE001  parsers raise many types for broken files
+        raise IntakeError(f"{path.name}: could not be read ({type(e).__name__})") from None
+
+
+def read_document(path: Path, skip_statements: bool = False) -> str:
+    """Read in a child process with a time and memory cap: uploads come from anyone.
+    skip_statements: a statement PDF raises IsStatement instead of being read."""
+    from server.sandbox import SandboxError, run_limited
+
+    if path.suffix.lower() not in READERS:
         raise IntakeError(
             f"{path.name}: unsupported file type (use {', '.join(sorted(SUPPORTED))})"
         )
     try:
-        text = reader(path)
-    except IntakeError:
-        raise
-    except Exception as e:
-        raise IntakeError(f"{path.name}: could not be read ({type(e).__name__})") from e
+        text = run_limited(_read, path, skip_statements)
+    except SandboxError as e:
+        raise IntakeError(f"{path.name}: {e}") from None
     if not text.strip():
         raise IntakeError(f"no readable text in {path.name}")
     return text
 
-
-def is_statement(path: Path) -> bool:
-    """True for a bank statement the importer already understands; intake skips those."""
-    if path.suffix.lower() != ".pdf":
-        return False
-    try:
-        parse_statement(path)
-    except StatementFormatError:
-        return False
-    except Exception:  # noqa: BLE001  an unreadable PDF is not a statement
-        return False
-    return True

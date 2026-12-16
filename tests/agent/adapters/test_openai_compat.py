@@ -165,3 +165,16 @@ def test_plain_usage_has_no_cost():
 def test_fallbacks_need_openrouter():
     with pytest.raises(ValueError):
         ModelConfig(provider="openai", model="m", fallbacks=["x"])
+
+
+def test_output_cap_uses_each_providers_name_and_a_cut_reply_fails():
+    for provider, key in (("openai", "max_completion_tokens"), ("openrouter", "max_tokens")):
+        client = FakeClient([good()])
+        OpenAICompatAdapter(
+            "m", None, "k", client=client, max_output_tokens=900, provider=provider
+        ).complete([{"role": "user", "content": "x"}], [])
+        assert client.last[key] == 900
+    cut = good()
+    cut.choices[0].finish_reason = "length"
+    with pytest.raises(AdapterError, match="cut off"):
+        adapter([cut], []).complete([{"role": "user", "content": "x"}], [])

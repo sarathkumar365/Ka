@@ -42,5 +42,7 @@ flowchart TD
 | Approved write fails at apply | `failed: ...` back to model; nothing half-written |
 | 10 tool calls used | later calls get "step limit reached"; answer says where it stopped |
 | Provider down | `AdapterError` after retries; user message stays saved; chat continues |
+| Reply cut off at `max_output_tokens` (`finish_reason` "length") | `AdapterError` "the model's reply was cut off at the output limit", not half an answer |
+| Account used its model calls for today | `AdapterError` "daily limit of N model calls reached; it resets tomorrow" before the call is made (`server/usage.py`) |
 
 Interview questions: [ask-question.interview.md](interview/ask-question.interview.md)

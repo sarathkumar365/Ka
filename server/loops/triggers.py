@@ -29,6 +29,18 @@ def to_apscheduler(trigger: dict) -> dict:
     raise ValueError(f"unknown trigger type: {kind}")
 
 
+MIN_AGENT_MINUTES = 15
+
+
+def check_agent_trigger(trigger: dict) -> None:
+    """What an agent loop may use. Checked when it is made and again when it is scheduled, so a
+    task stored before a rule tightened cannot keep running outside it."""
+    if trigger.get("type") not in ("interval", "cron"):
+        raise ValueError("use an interval or a cron trigger")  # folder is for built-ins
+    if trigger["type"] == "interval" and int(trigger["minutes"]) < MIN_AGENT_MINUTES:
+        raise ValueError(f"run at most every {MIN_AGENT_MINUTES} minutes")
+
+
 def check_trigger(trigger: dict) -> dict:
     """The APScheduler arguments, after APScheduler itself accepted them (hour 25 fails here)."""
     from apscheduler.triggers.cron import CronTrigger
@@ -82,6 +94,8 @@ class LoopScheduler:
         if t.builtin:  # built-ins also run once at start, so a missed folder check catches up
             extra["next_run_time"] = datetime.now()
         try:  # one bad stored task must never stop the others or the server from starting
+            if t.kind == "agent":
+                check_agent_trigger(t.trigger)
             self.scheduler.add_job(
                 self.run, args=(user_id, t.id), id=job_id, replace_existing=True, coalesce=True,
                 max_instances=1, misfire_grace_time=None, executor="loops",

@@ -46,6 +46,7 @@ class ModelConfig(BaseModel):
     cache: bool = False  # mark the system prompt for prompt caching (Anthropic via OpenRouter)
     # thinking effort, when supported; cheap jobs (classification, extraction) run with it off
     reasoning: Literal["off", "low", "medium", "high"] | None = None
+    max_output_tokens: int = Field(8000, ge=256)  # per call; reasoning tokens count too
 
     @model_validator(mode="after")
     def _zdr_needs_openrouter(self):
@@ -106,6 +107,7 @@ class Config(BaseModel):
     voice: VoiceConfig = VoiceConfig()
     extraction: ExtractionConfig = ExtractionConfig()
     ui_hosts: list[str] = []
+    daily_model_calls: int = Field(500, ge=1)  # per account; chat, loops and intake together
     # Set by server.users.user_config: data_repo then points at users/<user_id> and repo_root at
     # the shared data repo, which holds the database and the denylist.
     user_id: str = ""

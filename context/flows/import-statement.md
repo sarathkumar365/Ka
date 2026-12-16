@@ -42,6 +42,7 @@ A synthetic row `Mar 25  Point of sale purchase  4.50  495.50`, description `Apo
 
 | Case | Result |
 |---|---|
+| PDF too slow or too big to parse | `parse_statement` runs in a child process (`server/sandbox.py`): killed after 60 s, 1 GB on Linux, more than 60 pages refused; "cannot read ..." error |
 | Scanned PDF | `no text layer` error, exit 1 |
 | Other bank or layout | `not a Scotiabank chequing statement` |
 | Any of the four checks fails | Each failure printed with row number; nothing written |

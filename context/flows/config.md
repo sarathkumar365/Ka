@@ -35,6 +35,10 @@ The separate private model route (`private_models`, `ChainAdapter`, flag `privat
 
 `prices` (model id to dollars per million input and output tokens) lets the loop cost cap count calls whose provider reports no cost (OpenAI, Ollama). A model not listed counts at the dearest listed price; with no prices the cap sees only reported costs (`estimate_cost`, `server/loops/runner.py`).
 
+## Spend caps
+
+`daily_model_calls` (default 500) caps model calls per account per server day. `DailyLimitAdapter` (`server/usage.py`) wraps every adapter made for an account (chat, the page summariser, loops, intake, category suggestions) and counts in the `model_usage` table with one `insert ... on conflict ... where calls < cap`, so the check and the count are one statement across threads and restarts. Calls, not dollars, because OpenAI reports no cost and `prices` may be empty. `max_output_tokens` per model (default 8000, reasoning tokens included) caps one reply; it goes out as `max_completion_tokens` to OpenAI, whose reasoning models refuse `max_tokens`, and as `max_tokens` to OpenRouter and Ollama.
+
 ## Why this way
 
 - **One file, strict model.** A wrong key or value stops startup with a message instead of running half-configured.

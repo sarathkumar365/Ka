@@ -23,6 +23,7 @@ Resume text (synthetic): "Northwind Test Co, Senior Backend Engineer, Mar 2023 t
 - **Code guards after the model.** A number is kept only if its digits appear in the source text. Year-only dates become `YYYY-01` because the data files need a month. A job without a start date is blocked and cannot be approved.
 - **Domains gate means "decided".** Highlights point at domain ids. A job card waits until the Domains card is approved or rejected. Rejecting it drops those tags instead of blocking the job.
 - **One writer.** `plan_batch` is the same validation, diff and lock as every other change; no new write path.
+- **Untrusted files are read in a child process** (`server/sandbox.py` `run_limited`, used by `read_document` and the statement check). A 6 KB PDF can expand to hundreds of megabytes inside `pdfplumber`, and a zip can claim a small size in its headers and inflate to gigabytes. The child is killed after 60 seconds and, on Linux, may grow 1 GB past the address space it starts with (`RLIMIT_AS` also counts reserved space, so a flat cap could fail normal files), so the server survives. The statement check and the text read run in the same child, so one file costs one process and one deadline. `spawn`, not `fork`, because the server has threads. Inside the child, PDFs stop at 60 pages and 2 million characters, and `_zip_guard` inflates every DOCX or ODT member and counts the bytes (50 MB) instead of trusting the headers. Alternatives: page caps alone (one page can still be the bomb) and a thread timeout (a thread cannot be killed).
 - **Files are deleted** when the job ends. Re-running needs the file again; stored jobs are skipped and only new highlights become a card.
 
 ## Send once
@@ -48,6 +49,7 @@ Opening the app on an empty setup starts on the Onboarding screen. `GET /api/onb
 | Job approved before Domains is decided | 409 "approve or reject the Domains card first" |
 | Same card approved twice | second call refused, written once (a lock plus the status check) |
 | Unsupported, empty or over-10 MB file; more than 5 files | 400 with a reason; request over the size cap 413; no content-length 411; nothing saved |
+| Hostile file (PDF or zip bomb, over 60 pages) | that file fails with "took too long to read", "ran out of memory", "too large when unpacked" or the page count; the server keeps answering |
 | Bank statement PDF uploaded | skipped with a note to use the statement import |
 | Server restart during a job | job `failed: interrupted`; a new upload is allowed |
 | One of several memory sources fails | warning in the job result; the other sources are still queued |

@@ -13,8 +13,7 @@ from tests.conftest import git
 PW = "correct horse 1"
 
 
-@pytest.fixture
-def empty_client(tmp_path):
+def _empty(tmp_path, flags: dict) -> TestClient:
     """An empty data repo and no accounts yet."""
     root = tmp_path / "data"
     root.mkdir()
@@ -22,8 +21,13 @@ def empty_client(tmp_path):
     for args in (("init", "-q", "-b", "main"), ("config", "user.email", "t@example.test"),
                  ("config", "user.name", "T"), ("add", "-A"), ("commit", "-q", "-m", "init")):
         git(root, *args)
-    app = create_app(Config(data_repo=root), lambda: FakeAdapter([]))
+    app = create_app(Config(data_repo=root, flags=flags), lambda: FakeAdapter([]))
     return TestClient(app, base_url="http://localhost")
+
+
+@pytest.fixture
+def empty_client(tmp_path):
+    return _empty(tmp_path, {"open_signup": True})
 
 
 def signup(client, username):
@@ -49,6 +53,28 @@ def test_anyone_can_sign_up_and_accounts_are_separate(empty_client):
     root = empty_client.app.state.cfg.data_repo
     assert (root / "users" / b.json()["user"] / "profile.yaml").is_file()
     assert empty_client.get("/api/onboarding/status").status_code == 200
+
+
+def test_signup_closes_after_the_first_account(tmp_path):
+    c = _empty(tmp_path, {})
+    assert c.get("/api/auth/status").json()["signup"] is True
+    assert signup(c, "owner").status_code == 200
+    c.cookies.clear()
+    assert c.get("/api/auth/status").json()["signup"] is False
+    late = signup(c, "stranger")
+    assert late.status_code == 403 and "closed" in late.json()["detail"]
+    # deleting every account must not reopen the door to the first stranger
+    from server.auth.users import delete_user
+
+    db = Db.system(tmp_path / "data" / "local" / "ka.db")
+    (uid,) = db.conn.execute("select id from users").fetchone()
+    db.conn.execute("insert into model_usage (user_id, day, calls) values (?, '2026-01-01', 3)",
+                    (uid,))
+    db.conn.commit()
+    delete_user(db, uid)
+    assert db.conn.execute("select count(*) from model_usage").fetchone()[0] == 0
+    assert db.conn.execute("select count(*) from users").fetchone()[0] == 0
+    assert signup(c, "stranger").status_code == 403
 
 
 def test_taken_username_and_signup_limit(empty_client):
