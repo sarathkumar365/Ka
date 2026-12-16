@@ -392,7 +392,7 @@ attacked live, and three reviewers read the code. Fixes are on branch `security-
 
 ### KA-022 Anyone could sign up and no account could be removed
 
-- **Status:** fixed (COMMIT)
+- **Status:** fixed (`afa7c0c`)
 - **Severity:** critical
 - **Evidence:** `POST /api/auth/signup` had no switch; a second and third account were created
   from new addresses. `ka users` had only `list` and `reset-password`.
@@ -402,7 +402,7 @@ attacked live, and three reviewers read the code. Fixes are on branch `security-
 
 ### KA-023 One small PDF or zip could exhaust the server's memory
 
-- **Status:** fixed (COMMIT)
+- **Status:** fixed (`afa7c0c`)
 - **Severity:** critical
 - **Evidence:** a 6 KB PDF used 591 MB and 6 s per parse, with no page, size or time cap, and
   intake parsed each PDF twice. A 486 KB `.odt` whose headers claimed 1000 bytes reached 937 MB:
@@ -417,7 +417,7 @@ attacked live, and three reviewers read the code. Fixes are on branch `security-
 
 ### KA-024 Loop interval floor and active-loop cap could be bypassed
 
-- **Status:** fixed (COMMIT)
+- **Status:** fixed (`afa7c0c`)
 - **Severity:** high
 - **Evidence:** trigger `{"type": "folder", "minutes": 1}` was accepted and ran every minute;
   pausing 10 loops, adding 10 and resuming gave 20 active. `loops_schedule_task` had no cap.
@@ -426,7 +426,7 @@ attacked live, and three reviewers read the code. Fixes are on branch `security-
 
 ### KA-025 No spend cap on model calls per account
 
-- **Status:** fixed (COMMIT)
+- **Status:** fixed (`afa7c0c`)
 - **Severity:** high
 - **Evidence:** 40 chat requests in 0.7 s were all accepted; the only limit was 2 turns at once.
   No `max_tokens`. The loop $0.50 cap is inert without `prices`, since OpenAI reports no cost.
