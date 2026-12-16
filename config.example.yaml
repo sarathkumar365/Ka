@@ -12,7 +12,9 @@ flags:
   voice: false
   feedback: false
   local_models: false
+  open_signup: false  # off: only the first account can sign up
 ui_hosts: []  # extra Host names the UI accepts, e.g. a tailscale hostname
+daily_model_calls: 500  # per account per day: chat, loops and intake together
 models:
   # One model per task category (decided 22 Nov 2026, see context/decisions.md). Each job asks for
   # its category; a category left out uses chat, except grading. `model` is the frontier primary;

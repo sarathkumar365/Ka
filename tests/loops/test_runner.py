@@ -127,3 +127,28 @@ def test_two_scheduled_loops_of_one_account_both_run(monkeypatch):
     for t in threads:
         t.join()
     assert sorted(ran) == ["A", "B"]  # the second waits its turn instead of being skipped
+
+
+def test_loop_caps_hold_through_pause_and_resume(db):
+    from server.loops.tasks import MAX_ACTIVE, TaskLimit
+
+    s = TaskStore(db)
+    tasks = [make_task(s) for _ in range(MAX_ACTIVE)]
+    with pytest.raises(TaskLimit):
+        make_task(s)
+    for t in tasks:
+        s.set_status(t.id, "paused")
+    more = [make_task(s) for _ in range(MAX_ACTIVE)]  # the old bypass: pause, add, resume
+    with pytest.raises(TaskLimit):
+        s.set_status(tasks[0].id, "active")
+    assert s.get(tasks[0].id).status == "paused" and s.get(more[0].id).status == "active"
+
+
+def test_agent_loops_cannot_use_the_folder_trigger_to_run_every_minute():
+    from pydantic import ValidationError
+
+    from server.toolkits.loops.tools import ScheduleTaskArgs
+
+    for trigger in ({"type": "folder", "minutes": 1}, {"type": "interval", "minutes": 1}):
+        with pytest.raises(ValidationError):
+            ScheduleTaskArgs(name="x", brief="hello there", trigger=trigger)

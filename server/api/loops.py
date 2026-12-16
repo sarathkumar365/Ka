@@ -13,14 +13,13 @@ from server.config import Config
 from server.flags import require_flag
 from server.loops import triggers
 from server.loops.runner import PAUSED
-from server.loops.tasks import ScheduledTask, TaskStore
+from server.loops.tasks import ScheduledTask, TaskLimit, TaskStore
 from server.store.db import Db
 from server.toolkits.loops.tools import ScheduleTaskArgs
 
 from .deps import get_cfg, get_db, get_user
 
 router = APIRouter(dependencies=[Depends(require_flag("loops"))])
-MAX_ACTIVE = 10  # agent loops per account; built-ins do not count
 
 
 class TaskPatch(BaseModel):
@@ -86,14 +85,14 @@ def create(
     if unknown:
         raise HTTPException(422, f"unknown toolkits: {', '.join(unknown)}")
     store = TaskStore(db)
-    active = [t for t in store.all() if t.kind == "agent" and t.status == "active"]
-    if len(active) >= MAX_ACTIVE:
-        raise HTTPException(409, f"You have {MAX_ACTIVE} active loops. Pause one first.")
     task = ScheduledTask(
         name=args.name, kind="agent", trigger=args.trigger, brief=args.brief,
         toolkits=args.toolkits, created_by="ui",
     )  # fmt: skip
-    tid = store.add(task, datetime.now())
+    try:
+        tid = store.add(task, datetime.now())
+    except TaskLimit as e:
+        raise HTTPException(409, str(e)) from None
     triggers.notify(user)
     return _row(db, store, store.get(tid))
 
@@ -103,7 +102,10 @@ def update(task_id: str, body: TaskPatch, db: Db = Depends(get_db), user: str = 
     store = TaskStore(db)
     _task(store, task_id)
     if body.status:
-        store.set_status(task_id, body.status)
+        try:
+            store.set_status(task_id, body.status)
+        except TaskLimit as e:
+            raise HTTPException(409, str(e)) from None
     if body.mode:
         store.set_mode(task_id, body.mode)
     triggers.notify(user)

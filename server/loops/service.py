@@ -96,13 +96,15 @@ def _run(cfg: Config, user_id: str, task_id: str, adapter_factory: Callable) -> 
             def body(t, rc):
                 from server.agent.tools import ToolContext
                 from server.finance.store import CsvFinanceStore
+                from server.usage import limited
 
                 from .agent_task import agent_task_body
 
                 ctx = ToolContext(
-                    config=ucfg, store=CsvFinanceStore(ucfg.finance_dir, user_id), db=db
-                )
-                return agent_task_body(t, rc, ctx, adapter_factory(), now)
+                    config=ucfg, store=CsvFinanceStore(ucfg.finance_dir, user_id), db=db,
+                    wrap_adapter=lambda a: limited(ucfg, a),
+                )  # fmt: skip
+                return agent_task_body(t, rc, ctx, limited(ucfg, adapter_factory()), now)
 
         run_id = run_task(task, db, body, now, loops_on=is_on(cfg, "loops"), prices=cfg.prices)
         run = next(r for r in TaskStore(db).runs(task_id, 1))

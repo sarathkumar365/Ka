@@ -143,8 +143,20 @@ def _m4_feedback(conn: sqlite3.Connection) -> None:
     )
 
 
+def _m5_model_usage(conn: sqlite3.Connection) -> None:
+    """Model calls per account per day, for the daily cap (server/usage.py)."""
+    conn.execute(
+        """
+        create table if not exists model_usage (
+            user_id text not null, day text not null, calls integer not null,
+            primary key (user_id, day)
+        )
+        """
+    )
+
+
 STEPS: list[Callable[[sqlite3.Connection], None]] = [
-    _m1_users, _m2_loops, _m3_fts_user, _m4_feedback,
+    _m1_users, _m2_loops, _m3_fts_user, _m4_feedback, _m5_model_usage,
 ]  # fmt: skip
 
 

@@ -1,8 +1,8 @@
-"""Sign-up (then onboarding), login and logout. Anyone can create an account."""
-
-
+"""Sign-up (then onboarding), login and logout. Sign-up is open only for the first account,
+unless the open_signup flag is on."""
 
 import logging
+import threading
 from datetime import timedelta
 
 from fastapi import APIRouter, HTTPException, Request, Response
@@ -14,6 +14,7 @@ from server.auth.ratelimit import LoginLimiter
 from server.auth.sessions import expires_at, new_session, resolve, revoke
 from server.auth.users import (
     MIN_PASSWORD,
+    SIGNUP_CLOSED,
     TAKEN,
     USERNAME,
     AuthError,
@@ -21,10 +22,12 @@ from server.auth.users import (
     create_user,
     delete_user,
 )
+from server.flags import is_on
 from server.store.db import Db
 from server.users import start_user_space
 
 router = APIRouter()
+_SIGNUP = threading.Lock()  # the "no account yet" check and the insert happen as one step
 LIMITS = {
     "login": (20, timedelta(minutes=10)),  # attempts per address
     "failures": (5, timedelta(minutes=15)),  # wrong passwords per address and username
@@ -58,6 +61,19 @@ def _sysdb(request: Request) -> Db:
     return Db.system(request.app.state.cfg.db_path, shared_threads=True)
 
 
+CLOSED_KEY = "signup_closed"  # system state: set once an account exists, never cleared
+
+
+def _signup_open(request: Request, db: Db) -> bool:
+    """Open for the very first account only. The marker keeps it shut when the users table is
+    empty again later (last account deleted, database restored), so nobody can claim it then."""
+    if is_on(request.app.state.cfg, "open_signup"):
+        return True
+    if db.get_state(CLOSED_KEY) == "1":
+        return False
+    return db.conn.execute("select 1 from users limit 1").fetchone() is None
+
+
 @router.get("/auth/status")
 def status(request: Request):
     db = _sysdb(request)
@@ -67,6 +83,7 @@ def status(request: Request):
         return {
             "user": user, "username": row[0] if row else None,
             "min_password": MIN_PASSWORD, "username_rule": USERNAME.pattern,
+            "signup": _signup_open(request, db),
         }  # fmt: skip
     finally:
         db.conn.close()
@@ -79,10 +96,14 @@ def signup(body: Credentials, request: Request, response: Response):
         raise HTTPException(429, "too many sign-ups, try again later")
     db = _sysdb(request)
     try:
-        try:
-            user_id = create_user(db, body.username, body.password, now())
-        except AuthError as e:
-            raise HTTPException(409 if str(e) == TAKEN else 422, str(e)) from None
+        with _SIGNUP:
+            if not _signup_open(request, db):
+                raise HTTPException(403, SIGNUP_CLOSED)
+            try:
+                user_id = create_user(db, body.username, body.password, now())
+            except AuthError as e:
+                raise HTTPException(409 if str(e) == TAKEN else 422, str(e)) from None
+            db.set_state(CLOSED_KEY, "1")
         try:
             start_user_space(request.app.state.cfg, user_id)
         except Exception:

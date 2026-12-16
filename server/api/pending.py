@@ -196,7 +196,10 @@ def after_import(state, cfg: Config) -> None:
                 db, uncategorised(CsvFinanceStore(cfg.finance_dir, cfg.user_id))
             )
             if merchants:
-                cats = suggest_categories(merchants, load_data(cfg.data_repo), factory())
+                from server.usage import limited
+
+                adapter = limited(cfg, factory())
+                cats = suggest_categories(merchants, load_data(cfg.data_repo), adapter)
                 queue_suggestions(db, cats, [], "import", datetime.now())
         except Exception:  # suggestions are optional; the import is already saved
             import logging

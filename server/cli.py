@@ -460,6 +460,16 @@ def _users(args: argparse.Namespace) -> int:
                 print(f"{name}  (since {created[:10]})")
             return 0
         user_id = resolve_user(db, args.username)
+        if args.action == "delete":
+            from server.auth.users import delete_user
+            from server.users import user_root
+
+            if input(f"type {args.username} to delete the account: ").strip() != args.username:
+                raise UserError("not deleted")
+            delete_user(db, user_id)
+            print(f"deleted {args.username}: account, sessions and database rows")
+            print(f"their files stay in {user_root(load_config(), user_id)}; restart ka serve")
+            return 0
         password = getpass("new password: ")
         if len(password) < MIN_PASSWORD:
             raise UserError(f"password: at least {MIN_PASSWORD} characters")
@@ -528,13 +538,15 @@ def main(argv: list[str] | None = None) -> int:
     )
     loops.add_argument("id", nargs="?")
     loops.set_defaults(func=_loops)
-    users = sub.add_parser("users", help="list accounts or set a new password")
-    users.add_argument("action", nargs="?", choices=["list", "reset-password"], default="list")
+    users = sub.add_parser("users", help="list accounts, set a new password, delete one")
+    users.add_argument(
+        "action", nargs="?", choices=["list", "reset-password", "delete"], default="list"
+    )
     users.add_argument("username", nargs="?")
     users.set_defaults(func=_users)
     args = parser.parse_args(argv)
-    if args.command == "users" and args.action == "reset-password" and not args.username:
-        parser.error("users reset-password needs a username")
+    if args.command == "users" and args.action != "list" and not args.username:
+        parser.error(f"users {args.action} needs a username")
     if args.command == "pending" and args.action and args.id is None:
         parser.error("pending approve|reject needs an id")
     global _USER

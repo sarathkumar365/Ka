@@ -43,8 +43,10 @@ class BasicsBody(BaseModel):
 
 
 def _adapter(request: Request):
+    from server.usage import limited
+
     try:
-        return request.app.state.adapter_factory()
+        return limited(request.state.cfg, request.app.state.adapter_factory())
     except AdapterError as e:
         raise HTTPException(503, str(e)) from e
 

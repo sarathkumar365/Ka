@@ -12,6 +12,13 @@ from pydantic import Field
 from server.integrations.data_repo.schemas.common import KaModel
 from server.store.db import Db
 
+MAX_ACTIVE = 10  # active agent loops per account; built-ins do not count
+MAX_TASKS = 30  # agent loops per account, paused ones included
+
+
+class TaskLimit(Exception):
+    """Too many loops. Safe to show the owner."""
+
 
 class RunLimits(KaModel):
     seconds: int = Field(default=300, ge=1)
@@ -76,8 +83,24 @@ class TaskStore:
             d[k] = json.loads(d[k])
         return ScheduledTask(**d)
 
+    def _agent_count(self, status: str | None = None) -> int:
+        sql = "select count(*) from scheduled_tasks where user_id=? and kind='agent'"
+        args: tuple = (self.user,)
+        if status:
+            sql, args = sql + " and status=?", (*args, status)
+        return self.conn.execute(sql, args).fetchone()[0]
+
+    def _check_room(self, activating: bool, adding: bool) -> None:
+        """Every way a loop becomes active passes here: the API, Ka's tool, a resume."""
+        if adding and self._agent_count() >= MAX_TASKS:
+            raise TaskLimit(f"You have {MAX_TASKS} loops. Delete one first.")
+        if activating and self._agent_count("active") >= MAX_ACTIVE:
+            raise TaskLimit(f"You have {MAX_ACTIVE} active loops. Pause one first.")
+
     def add(self, task: ScheduledTask, now: datetime, task_id: str | None = None) -> str:
         tid = task_id or f"T-{now:%Y%m%d}-{secrets.token_hex(8)}"
+        if task.kind == "agent":
+            self._check_room(activating=task.status == "active", adding=True)
         with self.conn:
             self.conn.execute(
                 f"insert into scheduled_tasks ({COLS}) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -110,6 +133,9 @@ class TaskStore:
             )
 
     def set_status(self, task_id: str, status: Literal["active", "paused"]) -> None:
+        task = self.get(task_id)
+        if status == "active" and task and task.kind == "agent" and task.status != "active":
+            self._check_room(activating=True, adding=False)
         self._set(task_id, "status", status)
 
     def set_mode(self, task_id: str, mode: Literal["shadow", "direct"]) -> None:

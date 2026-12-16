@@ -6,7 +6,7 @@ import pytest
 from docx import Document
 from reportlab.pdfgen import canvas
 
-from server.intake.readers import IntakeError, is_statement, read_document
+from server.intake.readers import IntakeError, IsStatement, read_document
 from tests.fixtures.statement_pdf import SpecRow, StatementSpec, build_statement
 
 TEXT = "Jane Example\nSoftware Engineer at Acme Widgets"
@@ -83,13 +83,22 @@ def test_statement_pdf_is_recognised(tmp_path):
     rows = [SpecRow(date(2031, 3, 25), "Point of sale purchase", "Apos Cafe", Decimal("-4.50"))]
     build_statement(stmt, StatementSpec(rows=rows))
     make_pdf(resume)
-    assert is_statement(stmt) is True
-    assert is_statement(resume) is False
+    with pytest.raises(IsStatement):
+        read_document(stmt, skip_statements=True)
+    assert "Acme" in read_document(resume, skip_statements=True)
 
 
-def test_zip_bomb_is_refused(tmp_path):
+def test_zip_bomb_is_refused_even_when_its_headers_lie(tmp_path):
     p = tmp_path / "bomb.docx"
     with zipfile.ZipFile(p, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("word/document.xml", b"0" * (120 * 1024 * 1024))
+        z.writestr("word/document.xml", b"0" * (60 * 1024 * 1024))
     with pytest.raises(IntakeError, match="too large"):
         read_document(p)
+    liar = tmp_path / "liar.odt"
+    data = bytearray(p.read_bytes())
+    for sig, at in ((b"PK\x03\x04", 22), (b"PK\x01\x02", 24)):  # claim 1000 bytes unpacked
+        i = data.index(sig)
+        data[i + at : i + at + 4] = (1000).to_bytes(4, "little")
+    liar.write_bytes(data)
+    with pytest.raises(IntakeError):
+        read_document(liar)

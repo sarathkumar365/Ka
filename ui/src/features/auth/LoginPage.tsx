@@ -1,7 +1,7 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api } from '../../lib/api'
+import { api, keys } from '../../lib/api'
 import { AuthFrame } from './AuthFrame'
 import { takeReturn } from './session'
 
@@ -13,6 +13,7 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false)
   const nav = useNavigate()
   const qc = useQueryClient()
+  const { data: auth } = useQuery({ queryKey: keys.auth, queryFn: api.authStatus, retry: false })
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!username.trim() || !password) {
@@ -41,7 +42,7 @@ export function LoginPage() {
       busy={busy}
       submit="Sign in"
       onSubmit={submit}
-      switchTo={{ prompt: 'New here?', label: 'Create an account', to: '/signup' }}
+      switchTo={auth?.signup ? { prompt: 'New here?', label: 'Create an account', to: '/signup' } : undefined}
     >
       <label className="field">
         <span>Username</span>

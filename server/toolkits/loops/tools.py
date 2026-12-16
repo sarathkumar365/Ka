@@ -17,14 +17,13 @@ class ScheduleTaskArgs(KaModel):
     @field_validator("trigger")
     @classmethod
     def _valid(cls, v: dict) -> dict:
-        from server.loops.triggers import check_trigger
+        from server.loops.triggers import check_agent_trigger, check_trigger
 
         try:
             check_trigger(v)
         except (ValueError, KeyError, TypeError) as e:
             raise ValueError(f"bad trigger: {e}") from e
-        if v.get("type") == "interval" and int(v["minutes"]) < 15:
-            raise ValueError("run at most every 15 minutes")
+        check_agent_trigger(v)
         return v
 
 
@@ -57,8 +56,12 @@ def schedule_task(args: ScheduleTaskArgs, ctx: ToolContext):
 
     def apply() -> str:
         from server.loops import triggers
+        from server.loops.tasks import TaskLimit
 
-        tid = TaskStore(db).add(task, datetime.now())
+        try:
+            tid = TaskStore(db).add(task, datetime.now())
+        except TaskLimit as e:
+            return f"failed: {e}"
         triggers.notify(db.user_id)
         return f"scheduled {tid} (shadow mode: its changes wait in Pending)"
 

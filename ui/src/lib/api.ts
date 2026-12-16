@@ -107,7 +107,14 @@ export type AlertRow = {
   created_at: string
 }
 export type PendingRow = MemoryRow | BundleRow | StatementRow | ToolWriteRow | AlertRow
-export type AuthStatus = { user: string | null; username: string | null; min_password: number; username_rule: string }
+export type AuthStatus = {
+  user: string | null
+  username: string | null
+  min_password: number
+  username_rule: string
+  /** false once the first account exists, unless the owner opened sign-up */
+  signup: boolean
+}
 export type TaskRun = {
   id: number
   task_id: string

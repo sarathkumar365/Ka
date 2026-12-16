@@ -84,9 +84,22 @@ def _parse_summary(first_page_text: str) -> StatementSummary:
     )
 
 
+MAX_PAGES = 60  # a real statement has a handful; more is a broken or hostile file
+
+
 def parse_statement(path: Path) -> ParsedStatement:
+    """Parsed in a child process with a time and memory cap: the PDF may come from anyone."""
+    from server.sandbox import SandboxError, run_limited
+
     if not path.is_file():
         raise StatementFormatError(f"file not found: {path}")
+    try:
+        return run_limited(_parse_file, path)
+    except SandboxError as e:
+        raise StatementFormatError(f"cannot read {path.name}: {e}") from None
+
+
+def _parse_file(path: Path) -> ParsedStatement:
     try:
         with pdfplumber.open(path) as pdf:
             return _parse_open_pdf(path, pdf)
@@ -97,6 +110,8 @@ def parse_statement(path: Path) -> ParsedStatement:
 
 
 def _parse_open_pdf(path: Path, pdf) -> ParsedStatement:
+    if len(pdf.pages) > MAX_PAGES:
+        raise StatementFormatError(f"more than {MAX_PAGES} pages: not a statement")
     if not any(p.chars for p in pdf.pages):
         raise StatementFormatError("no text layer: scanned statements are not supported")
     first_text = pdf.pages[0].extract_text(x_tolerance=1.5) or ""

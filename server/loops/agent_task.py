@@ -45,7 +45,8 @@ def agent_task_body(
         if e.kind == "tool_call":
             rc.budget.charge_tool()
 
-    ctx.wrap_adapter = lambda a: BudgetAdapter(a, rc.budget)
+    outer = ctx.wrap_adapter  # the account's daily cap, when the caller set one
+    ctx.wrap_adapter = lambda a: BudgetAdapter(outer(a) if outer else a, rc.budget)
     answer = run_turn(
         task.brief, conv_id=conv, db=db, adapter=BudgetAdapter(adapter, rc.budget), ctx=ctx,
         hidden=HEADLESS_HIDDEN,

@@ -55,6 +55,10 @@ here; any change that fixes one updates its status in the same commit.
 | KA-027 | Prompt | Ka offers to check instead of checking (KA-010 back on the current chat model) | medium | open |
 | KA-028 | Memory | Imported memory rules and preferences apply to every reply, unscoped and unchecked | high | open |
 | KA-029 | Prompt | Ka gives a test date that can likely no longer be booked, from a snippet, without opening the official page | high | open |
+| KA-030 | Security | Anyone could sign up and no account could be removed | critical | fixed |
+| KA-031 | Security | One small PDF or zip could exhaust the server's memory | critical | fixed |
+| KA-032 | Security | Loop interval floor and active-loop cap could be bypassed | high | fixed |
+| KA-033 | Security | No spend cap on model calls per account | high | fixed |
 
 ## Buckets
 
@@ -67,6 +71,7 @@ here; any change that fixes one updates its status in the same commit.
 - **Feedback:** traces, evals and regression checks.
 - **Voice:** dictation.
 - **Ops:** keys, config, running server, devices.
+- **Security:** who can get in, and what one account can read, cost or break.
 
 ---
 
@@ -535,3 +540,55 @@ here; any change that fixes one updates its status in the same commit.
 - **Fix:** set `web_search: true` under `flags` and restart `ka serve`. Longer term, list the
   flag in the setup template or warn at start when a key is set and its flag is off.
 - **Related:** KA-024.
+
+## Security
+
+Found by the 2026-12-15 audit before a public deploy: a throwaway server with empty data was
+attacked live, and three reviewers read the code. Fixes are on branch `security-fixes`.
+
+### KA-030 Anyone could sign up and no account could be removed
+
+- **Status:** fixed (`afa7c0c`)
+- **Severity:** critical
+- **Evidence:** `POST /api/auth/signup` had no switch; a second and third account were created
+  from new addresses. `ka users` had only `list` and `reset-password`.
+- **Fix:** sign-up is open only while no account exists, or with flag `open_signup`;
+  `/api/auth/status` returns `signup` and the UI hides Create account. `ka users delete USERNAME`
+  removes the account, its sessions and its database rows.
+
+### KA-031 One small PDF or zip could exhaust the server's memory
+
+- **Status:** fixed (`afa7c0c`)
+- **Severity:** critical
+- **Evidence:** a 6 KB PDF used 591 MB and 6 s per parse, with no page, size or time cap, and
+  intake parsed each PDF twice. A 486 KB `.odt` whose headers claimed 1000 bytes reached 937 MB:
+  `_zip_guard` trusted the declared sizes.
+- **Fix:** `server/sandbox.py` runs `read_document` and `parse_statement` in a spawned child,
+  killed after 60 s and capped at 1 GB on Linux; PDFs stop at 60 pages; `_zip_guard` inflates
+  and counts every member. Rechecked live: a 218 KB PDF bomb failed after the deadline with the
+  server at 171 MB and answering every request.
+- **Note:** macOS does not enforce the memory cap, so there only the deadline holds. On Linux
+  (Docker, Python 3.13) a normal 40-page PDF read in 0.2 s and the bomb was stopped by the cap
+  in 23 s.
+
+### KA-032 Loop interval floor and active-loop cap could be bypassed
+
+- **Status:** fixed (`afa7c0c`)
+- **Severity:** high
+- **Evidence:** trigger `{"type": "folder", "minutes": 1}` was accepted and ran every minute;
+  pausing 10 loops, adding 10 and resuming gave 20 active. `loops_schedule_task` had no cap.
+- **Fix:** agent loops take only `interval` (15 minutes at least) or `cron`; `TaskStore.add`
+  and `set_status("active")` enforce 10 active and 30 in all. Rechecked live: both refused.
+
+### KA-033 No spend cap on model calls per account
+
+- **Status:** fixed (`afa7c0c`)
+- **Severity:** high
+- **Evidence:** 40 chat requests in 0.7 s were all accepted; the only limit was 2 turns at once.
+  No `max_tokens`. The loop $0.50 cap is inert without `prices`, since OpenAI reports no cost.
+- **Fix:** `daily_model_calls` (default 500) per account per day across chat, summariser,
+  loops, intake and suggestions (`server/usage.py`, table `model_usage`); `max_output_tokens`
+  (default 8000) on every call.
+- **Not done:** nightly extraction is not counted; history is not truncated. The
+  `max_completion_tokens` name is not yet checked against the live OpenAI API.
+

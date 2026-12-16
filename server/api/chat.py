@@ -16,6 +16,7 @@ from server.agent.loop import Event, run_turn
 from server.agent.tools import PendingWrite, ToolContext
 from server.finance.store import CsvFinanceStore
 from server.store.db import Db
+from server.usage import limited
 
 from .describe import describe_call
 
@@ -103,8 +104,11 @@ def chat(body: ChatBody, request: Request):
 
         try:
             db = Db(cfg.db_path, cfg.user_id)
-            adapter = state.adapter_factory()
-            ctx = ToolContext(config=cfg, store=CsvFinanceStore(cfg.finance_dir, cfg.user_id), db=db)
+            adapter = limited(cfg, state.adapter_factory())
+            ctx = ToolContext(
+                config=cfg, store=CsvFinanceStore(cfg.finance_dir, cfg.user_id), db=db,
+                wrap_adapter=lambda a: limited(cfg, a),
+            )  # fmt: skip
             run_turn(
                 body.text,
                 conv_id=conv_id,

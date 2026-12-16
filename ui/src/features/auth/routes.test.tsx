@@ -4,13 +4,13 @@ import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
 import { routes } from '../../app/routes'
 
-const signedOut = { user: null, username: null, min_password: 10, username_rule: '^[a-z][a-z0-9_-]{2,31}$' }
+const signedOut = { user: null, username: null, min_password: 10, username_rule: '^[a-z][a-z0-9_-]{2,31}$', signup: true }
 
-function renderAt(path: string) {
+function renderAt(path: string, status: object = signedOut) {
   vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener() {}, removeEventListener() {} }))
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response(JSON.stringify(signedOut), { headers: { 'content-type': 'application/json' } })),
+    vi.fn(async () => new Response(JSON.stringify(status), { headers: { 'content-type': 'application/json' } })),
   )
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const router = createMemoryRouter(routes, { initialEntries: [path] })
@@ -36,4 +36,10 @@ test('sign-up and sign-in link to each other', async () => {
   expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveProperty('pathname', '/login')
   renderAt('/login')
   expect(await screen.findByRole('link', { name: 'Create an account' })).toHaveProperty('pathname', '/signup')
+})
+
+test('with sign-up closed, only the way to sign in shows', async () => {
+  renderAt('/welcome', { ...signedOut, signup: false })
+  expect(await screen.findByRole('link', { name: 'Sign in' })).toHaveProperty('pathname', '/login')
+  expect(screen.queryByRole('link', { name: 'Create account' })).toBeNull()
 })
