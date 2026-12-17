@@ -8,8 +8,10 @@ export type ChatEvent =
   | { type: 'error'; message: string }
   | { type: 'done' }
 
+export type AttachmentRef = { id: string; kind: 'image' | 'document'; name: string }
+
 export type ChatItem =
-  | { kind: 'user'; text: string }
+  | { kind: 'user'; text: string; attachments?: AttachmentRef[] }
   | { kind: 'assistant'; text: string; messageId?: number; feedback?: { rating: 'up' | 'down'; note?: string | null } | null }
   | { kind: 'tool'; name: string; args: Record<string, unknown>; result?: string }
   | { kind: 'approval'; approvalId: string; summary: string; diff: string; decision?: 'yes' | 'no' }
@@ -19,7 +21,7 @@ export type Phase = 'idle' | 'thinking' | 'searching' | 'answering' | 'waiting'
 type ChatState = { items: ChatItem[]; phase: Phase; conversationId: string | null }
 export type ChatAction =
   | ChatEvent
-  | { type: 'send'; text: string }
+  | { type: 'send'; text: string; attachments?: AttachmentRef[] }
   | { type: 'decide'; approvalId: string; approve: boolean }
   | { type: 'load'; conversationId: string | null; items: ChatItem[] }
 
@@ -43,7 +45,10 @@ export function reduce(state: ChatState, a: ChatAction): ChatState {
     case 'load':
       return { items: a.items, phase: 'idle', conversationId: a.conversationId }
     case 'send':
-      return add({ kind: 'user', text: a.text }, 'thinking')
+      return add(
+        a.attachments?.length ? { kind: 'user', text: a.text, attachments: a.attachments } : { kind: 'user', text: a.text },
+        'thinking',
+      )
     case 'conversation':
       return { ...state, conversationId: a.id }
     case 'tool_call':

@@ -56,6 +56,16 @@ def test_bad_upload_is_400_with_reason(make_client):
     assert r.status_code == 400 and r.json()["detail"] == "big.pdf: larger than 10 MB"
 
 
+def test_picked_image_preview_allowed_and_huge_upload_refused_early(make_client):
+    c = make_client()
+    csp = c.get("/api/auth/status").headers["content-security-policy"]
+    assert "img-src 'self' data: blob:" in csp  # local previews of picked photos
+    r = c.post(
+        "/api/attachments", content=b"x", headers={"content-length": str(20 * 1024 * 1024)}
+    )
+    assert r.status_code == 413
+
+
 def test_chat_with_foreign_attachment_is_404(make_client, cfg, db):
     b = make_client(login=False)
     b.cookies.set("ka_session", add_account(cfg, "u_b"))

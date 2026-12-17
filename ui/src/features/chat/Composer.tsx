@@ -3,6 +3,18 @@ import { registerDraft, takeDraft } from '../auth/session'
 import { Icon } from '../../lib/icons'
 import type { Dictation } from '../voice/dictation'
 import { MicButton } from '../voice/MicButton'
+import { ACCEPT, type PendingAttachment } from './attachments'
+import { PendingChips } from './AttachmentChips'
+
+export type ComposerAttach = {
+  items: PendingAttachment[]
+  onPick: (files: File[]) => void
+  onRemove: (key: string) => void
+  /** an upload is in flight or failed: send waits until it is done or removed */
+  blocked: boolean
+  /** uploaded and ready to send */
+  ready: number
+}
 
 export function Composer({
   disabled,
@@ -12,6 +24,7 @@ export function Composer({
   chrome,
   onFocusChange,
   voice,
+  attach,
 }: {
   disabled: boolean
   onSend: (t: string) => void
@@ -22,6 +35,8 @@ export function Composer({
   onFocusChange: (typing: boolean) => void
   /** present only while flag voice is on: the mic takes the send button's place in an empty box */
   voice?: { state: Dictation; onToggle: () => void; onDiscard: () => void }
+  /** present only while flag attachments is on: paperclip, picker and chips */
+  attach?: ComposerAttach
 }) {
   const [text, setText] = useState('')
   useEffect(() => {
@@ -36,17 +51,28 @@ export function Composer({
     registerDraft(() => latest.current)
     return () => registerDraft(null)
   }, [])
+  const picker = useRef<HTMLInputElement>(null)
+  const ready = attach?.ready ?? 0
+  const blocked = attach?.blocked ?? false
+  const canSend = (text.trim() !== '' || ready > 0) && !blocked
   const submit = () => {
     const t = text.trim()
-    if (!t || disabled) return
+    if (!canSend || disabled) return
     setText('')
     onFocusChange(false)
     onSend(t)
   }
   const speaking = voice !== undefined && voice.state.s !== 'idle' && voice.state.s !== 'failed'
-  const showMic = voice !== undefined && !text.trim()
+  const showMic = voice !== undefined && !text.trim() && ready === 0 && !attach?.items.length
   return (
-    <div className="composer" data-docked={docked} data-chrome={chrome} data-busy={disabled}>
+    <div
+      className="composer"
+      data-docked={docked}
+      data-chrome={chrome}
+      data-busy={disabled}
+      data-attach={attach !== undefined}
+    >
+      {attach && <PendingChips items={attach.items} onRemove={attach.onRemove} />}
       <input
         type="text"
         aria-label="Message Ka"
@@ -62,10 +88,34 @@ export function Composer({
         onBlur={() => onFocusChange(text.trim() !== '')}
         onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && submit()}
       />
+      {attach && (
+        <>
+          <input
+            ref={picker}
+            type="file"
+            multiple
+            accept={ACCEPT}
+            hidden
+            onChange={(e) => {
+              attach.onPick(Array.from(e.target.files ?? []))
+              e.target.value = '' // picking the same file again still fires
+            }}
+          />
+          <button
+            type="button"
+            className="attach"
+            aria-label="Attach files"
+            disabled={disabled || speaking}
+            onClick={() => picker.current?.click()}
+          >
+            <Icon name="paperclip" />
+          </button>
+        </>
+      )}
       {showMic ? (
         <MicButton state={voice.state} disabled={disabled} onToggle={voice.onToggle} />
       ) : (
-        <button type="button" aria-label="Send" onClick={submit} disabled={disabled || !text.trim()}>
+        <button type="button" aria-label="Send" onClick={submit} disabled={disabled || !canSend}>
           <Icon name="send" />
         </button>
       )}

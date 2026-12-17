@@ -4,6 +4,8 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { api, keys } from '../../lib/api'
 import { streamChat } from '../../lib/stream'
 import { ApprovalCard } from './ApprovalCard'
+import { SentAttachments } from './AttachmentChips'
+import { MAX_ATTACHMENTS, useAttachments } from './attachments'
 import { Composer } from './Composer'
 import { followGrowth, nearBottom } from './follow'
 import { emptyState } from './emptyState'
@@ -68,6 +70,7 @@ export function ChatPage() {
   const { data: settings } = useQuery({ queryKey: keys.settings, queryFn: api.settings })
   const voiceOn = settings?.flags.voice === true
   const feedbackOn = settings?.flags.feedback === true
+  const attachOn = settings?.flags.attachments === true
   const [state, dispatch] = useReducer(reduce, initialState)
   const [loading, setLoading] = useState(false) // history of the opened chat is on its way
   const abort = useRef<AbortController | null>(null)
@@ -135,14 +138,25 @@ export function ChatPage() {
     return followGrowth(scroller.current, thread.current, () => following.current)
   }, [])
 
+  const tooMany = useCallback(
+    () => dispatch({ type: 'error', message: `Up to ${MAX_ATTACHMENTS} files per message.` }),
+    [],
+  )
+  const files = useAttachments(tooMany)
+  const { refs: readyRefs, clear: clearFiles } = files
+  // a file picked in one chat must never post into the next one
+  useEffect(() => clearFiles(), [id, clearFiles])
+
   const send = useCallback(
     (text: string) => {
       following.current = true
-      dispatch({ type: 'send', text })
+      const attachments = readyRefs
+      clearFiles()
+      dispatch({ type: 'send', text, attachments })
       const ctl = new AbortController()
       abort.current = ctl
       streamChat(
-        { conversation_id: state.conversationId, text },
+        { conversation_id: state.conversationId, text, ...(attachments.length ? { attachments: attachments.map((a) => a.id) } : {}) },
         (e) => {
           if (e.type === 'answer') live.current = true
           if (e.type === 'conversation') loaded.current = e.id
@@ -155,7 +169,7 @@ export function ChatPage() {
         if (!ctl.signal.aborted) dispatch({ type: 'error', message: err instanceof Error ? err.message : 'Connection lost.' })
       })
     },
-    [state.conversationId, nav, qc],
+    [state.conversationId, nav, qc, readyRefs, clearFiles],
   )
 
   const dictation = useDictation(send, (message) => dispatch({ type: 'error', message }))
@@ -189,7 +203,10 @@ export function ChatPage() {
       case 'user':
         return (
           <div className="user">
-            <div>{it.text}</div>
+            <div>
+              {it.attachments?.length ? <SentAttachments items={it.attachments} /> : null}
+              {it.text}
+            </div>
           </div>
         )
       case 'tool':
@@ -284,6 +301,17 @@ export function ChatPage() {
         chrome={!empty || busy || dictating ? 'on' : typing ? 'off' : 'dim'}
         onFocusChange={setTyping}
         voice={voiceOn ? { state: dictation.state, onToggle: dictation.toggle, onDiscard: discard } : undefined}
+        attach={
+          attachOn
+            ? {
+                items: files.items,
+                onPick: files.pick,
+                onRemove: files.remove,
+                blocked: files.uploading || files.failed,
+                ready: files.refs.length,
+              }
+            : undefined
+        }
       />
     </div>
   )

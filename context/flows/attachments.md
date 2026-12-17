@@ -52,6 +52,10 @@ Each model call rebuilds the user messages that carry attachments as multi-part 
 
 `files_read(attachment_id, part)` returns one 8,000-character part; `files_search(attachment_id, query)` returns up to 20 matching lines (case ignored) with their part number, so the model can jump to the part. Both are safe, untrusted (results wrapped and taint the turn), behind flag `attachments`, and work only on documents bound to the current conversation: another chat's file, an unsent upload or an image answer "no such file in this chat".
 
+## UI (`ui/src/features/chat/attachments.ts`, `AttachmentChips.tsx`)
+
+The paperclip opens a plain `<input type="file" multiple>` with `image/*` and the document types, so iPhone Safari and the home-screen app offer Take Photo, Photo Library and Choose File with no camera permission. Each pick uploads at once (`useAttachments`): photos are first shrunk in the browser to 2048 px JPEG (`resizeImage`, canvas), which also turns HEIC into JPEG because Safari decodes it. Chips show a local `blob:` preview (the CSP allows `img-src blob:` for this), upload state and a remove button; at most 4, more show "Up to 4 files per message." Picks are cleared when the chat changes so a file never posts into another chat. A sent message shows images as 96 px thumbnails from the content route and documents by name, also after a reload. A live camera view inside Ka (`getUserMedia`) was rejected: it needs a permission prompt and gives nothing the iOS camera does not.
+
 ## Vision
 
 `ModelConfig.vision` (default false) says the chat model takes images. Images are sent only when it is true and `model_mode` is `vendor`; otherwise the model is told the image is attached but it cannot see it, so it says so instead of guessing.
@@ -61,6 +65,8 @@ Each model call rebuilds the user messages that carry attachments as multi-part 
 | Case | Result |
 |---|---|
 | Attachment id of another account, or of another chat | the whole bind fails; nothing attached |
+| More than 4 files picked | first 4 kept, notice in the thread |
+| Upload over 10 MB by content-length | 413 before the body is read (`UPLOAD_PATHS` in `server/api/app.py`) |
 | Upload never sent | row and file deleted after 24 hours |
 | Bank statement attached | read like any PDF; the chat is marked private |
 | GIF, HEIC from a desktop, or a renamed non-image | 400 "NAME: unsupported image type"; nothing saved |

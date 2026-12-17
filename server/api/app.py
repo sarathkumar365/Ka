@@ -36,9 +36,11 @@ UPLOAD_LIMIT = 5 * 10 * 1024 * 1024 + 1024 * 1024  # five files of 10 MB plus fo
 UPLOAD_PATHS = {
     "/api/intake/onboarding": UPLOAD_LIMIT + 5 * 60_000 + 64 * 1024,
     "/api/voice/transcribe": 10 * 1024 * 1024 + 64 * 1024,  # voice.MAX_AUDIO plus form overhead
+    "/api/attachments": 10 * 1024 * 1024 + 64 * 1024,  # attachments MAX_BYTES plus form overhead
 }
 SECURITY_HEADERS = {
-    "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; "
+    # blob: for previews of photos picked in the composer (flag attachments); made by the page
+    "Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob:; "
     "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",

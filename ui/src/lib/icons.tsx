@@ -25,6 +25,7 @@ const shapes = {
   close: <path d="M5 5l10 10M15 5L5 15" />,
   chevron: <path d="M8 6l4 4-4 4" />,
   send: <path d="M10 15V5M6 9l4-4 4 4" />,
+  paperclip: <path d="M14.5 9.5l-5 5a3 3 0 0 1-4.2-4.2l6-6a2 2 0 0 1 2.8 2.8l-6 6a1 1 0 0 1-1.4-1.4l5-5" />,
   mic: (
     <>
       <rect x="7.5" y="3" width="5" height="9" rx="2.5" />

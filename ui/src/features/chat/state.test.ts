@@ -23,6 +23,13 @@ test('a full turn builds items and walks the phases', () => {
   expect(s.items[2]).toMatchObject({ decision: 'yes' })
 })
 
+test('send keeps attachments on the user item', () => {
+  const attachments = [{ id: 'A-1', kind: 'image' as const, name: 'p.jpg' }]
+  const s = reduce(initialState, { type: 'send', text: '', attachments })
+  expect(s.items[0]).toEqual({ kind: 'user', text: '', attachments })
+  expect(reduce(initialState, { type: 'send', text: 'hi' }).items[0]).toEqual({ kind: 'user', text: 'hi' })
+})
+
 test('an error becomes a notice and returns to idle', () => {
   const s = run([{ type: 'send', text: 'x' }, { type: 'error', message: 'no credits' }])
   expect(s.phase).toBe('idle')

@@ -1,4 +1,5 @@
 import { onUnauthorized, rememberUser } from '../features/auth/session'
+import type { AttachmentRef } from '../features/chat/state'
 
 export class ApiError extends Error {
   status: number
@@ -44,7 +45,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 export type ConversationRow = { id: string; title: string; started_at: string; last_at: string }
 export type Rating = { rating: 'up' | 'down'; note?: string | null }
 type HistoryItem =
-  | { kind: 'user'; text: string }
+  | { kind: 'user'; text: string; attachments?: AttachmentRef[] }
   | { kind: 'assistant'; text: string; id?: number; feedback?: Rating | null }
   | { kind: 'tool'; name: string; args: Record<string, unknown>; result: string | null }
 export type MemoryRow = {
@@ -256,6 +257,18 @@ export const api = {
       throw new ApiError(res.status, await readDetail(res))
     }
     return res.json()
+  },
+  /** One picked file to its attachment id; the chat call carries the ids. */
+  async uploadAttachment(file: Blob, name: string): Promise<AttachmentRef> {
+    const form = new FormData()
+    form.append('file', file, name)
+    const res = await fetch('/api/attachments', { method: 'POST', body: form })
+    if (res.status === 401) onUnauthorized()
+    if (!res.ok) {
+      throw new ApiError(res.status, await readDetail(res))
+    }
+    const body = (await res.json()) as AttachmentRef
+    return { id: body.id, kind: body.kind, name: body.name }
   },
   answerApproval: (id: string, approve: boolean) => post(`/approvals/${id}`, { approve }),
   authStatus: () =>
