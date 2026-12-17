@@ -19,14 +19,16 @@ MAX_SIDE = 2048  # long side of a stored image or a rendered PDF page
 PART_CHARS = 8_000  # one files_read part
 MAX_PAGE_IMAGES = 4  # pages of a scanned PDF sent as images
 STALE = timedelta(hours=24)  # an upload never sent in a message is deleted after this
-IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".gif"}
+IMAGE_SUFFIXES = {
+    ".jpg", ".jpeg", ".mpo", ".png", ".webp", ".heic", ".heif", ".gif", ".bmp", ".tif", ".tiff",
+    ".avif",
+}  # fmt: skip
 TABLE_SUFFIXES = {".csv", ".tsv", ".xlsx"}
 DOCUMENT_SUFFIXES = set(SUPPORTED) | TABLE_SUFFIXES
-IMAGE_FORMATS = {
-    "JPEG": ("image/jpeg", ".jpg"),
-    "PNG": ("image/png", ".png"),
-    "WEBP": ("image/jpeg", ".jpg"),
-}
+# What a phone or a computer saves a picture as. MPO is a JPEG with extra frames (portrait and
+# multi-shot photos); HEIF is the iPhone's HEIC, read through pillow-heif. Multi-frame files keep
+# their first frame. Everything is stored as PNG (transparency) or JPEG.
+IMAGE_FORMATS = {"JPEG", "MPO", "PNG", "WEBP", "GIF", "BMP", "TIFF", "AVIF", "HEIF"}
 MIME = {
     ".pdf": "application/pdf",
     ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -52,8 +54,10 @@ def _suffix(name: str) -> str:
 
 def _image(name: str, data: bytes) -> tuple[bytes, str, str]:
     """Decoded and re-saved: drops EXIF (GPS included) and anything hidden after the pixels."""
+    import pillow_heif
     from PIL import Image, ImageOps, UnidentifiedImageError
 
+    pillow_heif.register_heif_opener()  # runs in a fresh sandbox process: register every time
     try:
         with Image.open(io.BytesIO(data)) as probe:
             fmt = probe.format
@@ -61,15 +65,21 @@ def _image(name: str, data: bytes) -> tuple[bytes, str, str]:
         if fmt not in IMAGE_FORMATS:
             raise AttachmentError(f"{name}: unsupported image type")
         with Image.open(io.BytesIO(data)) as img:
+            img.seek(0)
+            # PNG stays PNG (screenshots keep sharp text), as does anything with transparency
+            lossless = (
+                fmt == "PNG" or img.mode in ("RGBA", "LA", "PA") or "transparency" in img.info
+            )
             img = ImageOps.exif_transpose(img)
             img.thumbnail((MAX_SIDE, MAX_SIDE))
-            mime, ext = IMAGE_FORMATS[fmt]
             out = io.BytesIO()
-            if ext == ".png":
+            if lossless:
+                if img.mode not in ("RGB", "RGBA", "L", "LA"):
+                    img = img.convert("RGBA")  # palette and 16-bit modes
                 img.save(out, "PNG")
-            else:
-                img.convert("RGB").save(out, "JPEG", quality=85)
-            return out.getvalue(), mime, ext
+                return out.getvalue(), "image/png", ".png"
+            img.convert("RGB").save(out, "JPEG", quality=85)
+            return out.getvalue(), "image/jpeg", ".jpg"
     except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         # SyntaxError: Pillow's verify() on a damaged PNG chunk
         raise AttachmentError(f"{name}: unsupported image type") from None
@@ -125,7 +135,10 @@ def save_upload(cfg: Config, db: Db, name: str, data: bytes, now: datetime) -> A
     suffix = _suffix(name)
     att_id = f"A-{secrets.token_hex(8)}"
     if suffix in IMAGE_SUFFIXES:
-        body, mime, ext = _image(name, data)
+        try:  # a crafted image must not exhaust or crash the server: decode in a child process
+            body, mime, ext = run_limited(_image, name, data)
+        except SandboxError:
+            raise AttachmentError(f"{name}: could not read this image") from None
         (folder / f"{att_id}{ext}").write_bytes(body)
         a = Attachment(
             att_id, None, "image", name, mime, len(body), f"{att_id}{ext}", 0, 0, 0, False,

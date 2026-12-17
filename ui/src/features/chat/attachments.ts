@@ -4,7 +4,7 @@ import type { AttachmentRef } from './state'
 
 export const MAX_ATTACHMENTS = 4
 /** What the picker offers; on iPhone image/* adds Take Photo and Photo Library to Choose File. */
-export const ACCEPT = 'image/*,.pdf,.docx,.odt,.rtf,.txt,.md,.html,.htm,.csv,.tsv,.xlsx'
+export const ACCEPT = 'image/*,.heic,.heif,.pdf,.docx,.odt,.rtf,.txt,.md,.html,.htm,.csv,.tsv,.xlsx'
 
 export type PendingAttachment = {
   key: string

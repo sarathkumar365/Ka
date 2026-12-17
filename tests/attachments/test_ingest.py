@@ -32,11 +32,6 @@ def jpeg_with_gps(w: int, h: int) -> bytes:
     return out.getvalue()
 
 
-def gif_bytes() -> bytes:
-    out = io.BytesIO()
-    Image.new("RGB", (10, 10)).save(out, "GIF")
-    return out.getvalue()
-
 
 def pdf_with_chars(n: int) -> bytes:
     out = io.BytesIO()
@@ -70,9 +65,11 @@ def test_image_resized_and_exif_dropped(cfg, db):
     assert a.kind == "image" and db.get_attachment(a.id) == a
 
 
-def test_gif_refused_and_nothing_left(cfg, db):
+def test_unknown_image_refused_and_nothing_left(cfg, db):
+    ico = io.BytesIO()
+    Image.new("RGB", (16, 16)).save(ico, "ICO")  # a real picture, but not a format Ka takes
     with pytest.raises(AttachmentError, match="unsupported image type"):
-        save_upload(cfg, db, "x.gif", gif_bytes(), NOW)
+        save_upload(cfg, db, "x.png", ico.getvalue(), NOW)
     with pytest.raises(AttachmentError, match="unsupported image type"):
         save_upload(cfg, db, "fake.jpg", b"not an image at all", NOW)
     assert not any(cfg.attachments_dir.glob("*"))
@@ -115,3 +112,28 @@ def test_corrupt_png_is_refused_not_a_crash(cfg, db):
     with pytest.raises(AttachmentError, match="unsupported image type"):
         save_upload(cfg, db, "bad.png", bytes(data), NOW)
     assert not any(cfg.attachments_dir.glob("*")) if cfg.attachments_dir.exists() else True
+
+
+@pytest.mark.parametrize(
+    ("fmt", "suffix"),
+    [("MPO", "jpg"), ("GIF", "gif"), ("BMP", "bmp"), ("TIFF", "tiff"), ("AVIF", "avif"), ("HEIF", "heic")],
+)
+def test_phone_and_common_formats_are_accepted(cfg, db, fmt, suffix):
+    import pillow_heif
+
+    pillow_heif.register_heif_opener()
+    img = Image.new("RGB", (40, 30), "red")
+    buf = io.BytesIO()
+    img.save(buf, fmt, **({"save_all": True, "append_images": [img]} if fmt == "MPO" else {}))
+    a = save_upload(cfg, db, f"photo.{suffix}", buf.getvalue(), NOW)
+    assert a.kind == "image" and a.mime in ("image/jpeg", "image/png")
+    assert Image.open(cfg.attachments_dir / a.path).size == (40, 30)
+
+
+def test_image_decode_runs_in_the_sandbox(cfg, db, monkeypatch):
+    from server.attachments import ingest
+
+    seen = []
+    monkeypatch.setattr(ingest, "run_limited", lambda fn, *a, **k: seen.append(fn) or fn(*a))
+    save_upload(cfg, db, "x.jpg", jpeg_with_gps(20, 20), NOW)
+    assert ingest._image in seen
