@@ -1,0 +1,17 @@
+# Attachments: failure cases
+
+Part of [attachments](index.md).
+
+| Case | Result |
+|---|---|
+| Attachment id of another account, or of another chat | the whole bind fails; nothing attached |
+| More than 4 files picked | first 4 kept, notice in the thread |
+| Upload over 10 MB by content-length | 413 before the body is read (`UPLOAD_PATHS` in `server/api/app.py`) |
+| Upload never sent | row and file deleted after 24 hours |
+| Bank statement attached | read like any PDF; the chat is marked private |
+| GIF, HEIC from a desktop, or a renamed non-image | 400 "NAME: unsupported image type"; nothing saved |
+| Over 10 MB, empty, unknown type | refused with the reason |
+| Scanned PDF | first 4 pages kept as images; text length 0 |
+| `files_read` on another chat's file or an unsent upload | "no such file in this chat" |
+| `files_read` part out of range | "part must be 1 to N" |
+| Spreadsheet or PDF that breaks the reader | "could not be read (TypeName)"; nothing saved |

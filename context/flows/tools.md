@@ -36,7 +36,7 @@ Request `profile_propose_change {target: highlight, op: add, parent: "Acme Widge
 | Case | Result |
 |---|---|
 | Unknown tool or bad arguments | `ToolError` with field and message |
-| `files_read` / `files_search` on a file not in this chat | `ToolError` "no such file in this chat" ([attachments](attachments.md)) |
+| `files_read` / `files_search` on a file not in this chat | `ToolError` "no such file in this chat" ([attachments](attachments/index.md)) |
 | Patch fails whole-repo validation | `ToolError`, files and git log unchanged |
 | Target file has uncommitted edits | refused at plan and again at apply |
 | Second plan applied after the first | `changed since proposal` |

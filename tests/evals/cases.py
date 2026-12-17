@@ -6,6 +6,7 @@ CASES also holds the issue and style cases; E-011b (food total) is a finance cas
 from datetime import date
 from decimal import Decimal
 
+from tests.evals.cases_attachments import ATTACHMENT_CASES
 from tests.evals.cases_issues import ISSUE_CASES
 from tests.evals.cases_style import STYLE_CASES
 from tests.evals.harness import (
@@ -163,4 +164,4 @@ FINANCE = {f"Q-{n:02d}" for n in (1, 2, 3, 4, 5, 15, 16, 19, 20)}
 for _c in SPEC_CASES:
     _c.must_pass_all = _c.id in FINANCE
 
-CASES = SPEC_CASES + ISSUE_CASES + STYLE_CASES
+CASES = SPEC_CASES + ISSUE_CASES + STYLE_CASES + ATTACHMENT_CASES

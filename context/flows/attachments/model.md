@@ -1,0 +1,21 @@
+# Attachments: what the model sees
+
+Part of [attachments](index.md).
+
+## Model copy (`server/attachments/expand.py` `expand`)
+
+Each model call rebuilds the user messages that carry attachments as multi-part content and drops the `attachments` key, which providers refuse. It runs whenever references exist, flag on or off, so turning the flag off never breaks an old chat.
+
+- A document up to 12,000 characters goes in whole, inside `<untrusted source="file:NAME">`. A longer one goes in as an outline (size, number of 8,000-character parts, first 1,500 characters) and the model reads on with `files_read` or `files_search`. Sending everything would resend the whole file on every tool step and every later message.
+- Images go in as `data:` URLs, read from disk each call. The model remembers nothing between calls, so they are resent each time; only the last 4 images in the chat (photos and scanned pages together) are shown, older ones become a line of text, to cap the cost.
+- A missing file becomes "[file NAME is no longer available]" instead of failing the call.
+
+**Taint.** Attached text is outside text, like a web page. A turn whose message brings attachments starts tainted (risky tools blocked), and attachments from earlier turns block `remember`, so a planted line cannot save a memory without the owner's approval.
+
+## Reading long files (`server/toolkits/core/files.py`)
+
+`files_read(attachment_id, part)` returns one 8,000-character part; `files_search(attachment_id, query)` returns up to 20 matching lines (case ignored) with their part number, so the model can jump to the part. Both are safe, untrusted (results wrapped and taint the turn), behind flag `attachments`, and work only on documents bound to the current conversation: another chat's file, an unsent upload or an image answer "no such file in this chat".
+
+## Vision
+
+`ModelConfig.vision` (default false) says the chat model takes images. Images are sent only when it is true and `model_mode` is `vendor`; otherwise the model is told the image is attached but it cannot see it, so it says so instead of guessing.

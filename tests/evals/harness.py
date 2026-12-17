@@ -11,6 +11,7 @@ from typing import Literal
 from server.agent.adapters import Adapter, Reply
 from server.agent.loop import Event, run_turn
 from server.agent.tools import PendingWrite, ToolContext
+from server.attachments.ingest import save_upload
 from server.finance.store import CsvFinanceStore
 from server.integrations.data_repo.loader import load_data
 from server.integrations.data_repo.schemas.memory import MemoryEntry
@@ -59,6 +60,7 @@ class EvalCase:
     rubric: str | None = None  # set: the LLM judge grades it after the code checks pass
     chats: list[str] = field(default_factory=list)  # earlier messages, one new conversation each
     flags: dict[str, bool] = field(default_factory=dict)  # overrides on the case's config
+    attachments: list[tuple[str, bytes]] = field(default_factory=list)  # sent with the question
 
 
 def needed(case: EvalCase) -> int:
@@ -293,19 +295,24 @@ def run_case(case: EvalCase, adapter: Adapter, tmp: Path) -> Run:
     convs: list[str] = []
     snapshots: list[dict[str, list[MemoryEntry]]] = []
 
-    def say(text: str) -> str:
+    def say(text: str, files: list[tuple[str, bytes]] = ()) -> str:
         conv = db.new_conversation(datetime(2030, 11, 15))
         convs.append(conv)
+        refs = []
+        if files:  # uploaded and bound as POST /api/attachments and /api/chat would
+            saved = [save_upload(cfg, db, name, data, NOW) for name, data in files]
+            db.bind_attachments([a.id for a in saved], conv)
+            refs = [{"id": a.id, "kind": a.kind, "name": a.name} for a in saved]
         rec.start_turn()
         return run_turn(
             text, conv_id=conv, db=db, adapter=rec, ctx=ctx, approve=approve, on_event=on_event,
-            now=lambda: NOW,
+            now=lambda: NOW, attachments=refs,
         )
 
     for earlier in case.chats:
         say(earlier)
         snapshots.append(_snapshot(repo))
-    answer = say(case.question)
+    answer = say(case.question, case.attachments)
     after = int(_git(repo, "rev-list", "--count", "HEAD"))
     loaded = list(dict.fromkeys(t for c in convs for t in db.loaded_toolkits(c)))
     return Run(

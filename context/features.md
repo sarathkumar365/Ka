@@ -9,8 +9,8 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 
 | ID | Feature | Status | Priority |
 |---|---|---|---|
-| F-001 | Image upload in chat | todo | 1 |
-| F-002 | File upload and reading in chat (PDF, Word, spreadsheets) | todo | 1 |
+| F-001 | Image upload in chat | in-progress | 1 |
+| F-002 | File upload and reading in chat (PDF, Word, spreadsheets) | in-progress | 1 |
 | F-003 | Chat basics: copy, edit and resend, regenerate, search past chats | todo | 2 |
 | F-004 | Code execution (maths, data, charts) | needs-design | 3 |
 | F-005 | Calendar and reminders | needs-design | 3 |
@@ -21,7 +21,9 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 
 ### F-001 Image upload in chat
 
-- **Status:** todo
+- **Status:** in-progress. Built behind flag `attachments` on branch `worktree-attachments` (commits
+  88bedbc to the Task 8 docs commit); flow doc `flows/attachments/index.md`. Done after the owner's
+  iPhone check (spec success bar).
 - **What:** attach a photo or screenshot in the composer (camera or library on the phone); the
   chat model sees it with the message.
 - **Notes:**
@@ -37,7 +39,7 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 
 ### F-002 File upload and reading in chat
 
-- **Status:** todo
+- **Status:** in-progress, with F-001 (same flag, branch and flow doc).
 - **What:** attach PDF, Word, OpenDocument or spreadsheet files in the composer and ask about
   them.
 - **Reuse:** `server/intake/readers.py` (`read_document`, `SUPPORTED`) and `server/sandbox.py`
