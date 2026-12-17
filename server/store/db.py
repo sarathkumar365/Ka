@@ -87,6 +87,18 @@ def _attachment(row) -> Attachment:
     return Attachment(*row[:10], bool(row[10]), row[11])
 
 
+class TurnBusy(Exception):
+    """This conversation already has a turn running."""
+
+
+class TooManyTurns(Exception):
+    """The account already runs as many turns as it may."""
+
+
+class DuplicateMessage(Exception):
+    """A message with this browser-made id was already sent."""
+
+
 class Db:
     def __init__(
         self,
@@ -161,21 +173,97 @@ class Db:
         if not self.conversation_exists(conv_id):
             raise KeyError("no such conversation")
         with self.conn:
-            cur = self.conn.execute(
-                "insert into messages (conversation_id, role, body, at, user_id, trace_id)"
-                " values (?,?,?,?,?,?)",
-                (
-                    conv_id, message["role"], json.dumps(message), now.isoformat(),
-                    self.user_id, trace_id,
-                ),
+            return self._insert_message(conv_id, message, now, trace_id)
+
+    def _insert_message(
+        self,
+        conv_id: str,
+        message: dict,
+        now: datetime,
+        trace_id: str | None = None,
+        client_id: str | None = None,
+    ) -> int:
+        """The message row and its search row; the caller owns the transaction."""
+        cur = self.conn.execute(
+            "insert into messages (conversation_id, role, body, at, user_id, trace_id, client_id)"
+            " values (?,?,?,?,?,?,?)",
+            (
+                conv_id, message["role"], json.dumps(message), now.isoformat(),
+                self.user_id, trace_id, client_id,
+            ),
+        )  # fmt: skip
+        text = message.get("content")
+        if message["role"] in ("user", "assistant") and isinstance(text, str) and text:
+            self.conn.execute(
+                "insert into message_fts values (?,?,?,?,?,?)",
+                (text, conv_id, cur.lastrowid, message["role"], now.isoformat(), self.user_id),
             )
-            text = message.get("content")
-            if message["role"] in ("user", "assistant") and isinstance(text, str) and text:
-                self.conn.execute(
-                    "insert into message_fts values (?,?,?,?,?,?)",
-                    (text, conv_id, cur.lastrowid, message["role"], now.isoformat(), self.user_id),
-                )
         return cur.lastrowid
+
+    def start_turn(
+        self,
+        conv_id: str | None,
+        message: dict,
+        client_id: str | None,
+        attachment_ids: list[str],
+        now: datetime,
+        max_turns: int,
+    ) -> tuple[str, int]:
+        """Claim a turn in one transaction: the chat (made when conv_id is None), the user
+        message, its files and the running-turn row. Any refusal leaves nothing behind.
+        Raises TurnBusy, TooManyTurns, DuplicateMessage or KeyError."""
+        if self.conn.in_transaction:
+            self.conn.commit()
+        self.conn.execute("begin immediate")  # one writer at a time: two tabs cannot both pass
+        try:
+            if conv_id is not None:
+                if not self.conversation_exists(conv_id):
+                    raise KeyError("no such conversation")
+                if self.conn.execute(
+                    "select 1 from turns where conversation_id=?", (conv_id,)
+                ).fetchone():
+                    raise TurnBusy(conv_id)
+            running = self.conn.execute(
+                "select count(*) from turns where user_id=?", (self.user_id,)
+            ).fetchone()[0]
+            if running >= max_turns:
+                raise TooManyTurns()
+            if client_id is not None and self.conn.execute(
+                "select 1 from messages where user_id=? and client_id=?", (self.user_id, client_id)
+            ).fetchone():
+                raise DuplicateMessage(client_id)
+            if conv_id is None:
+                conv_id = f"C-{now:%Y%m%d}-{secrets.token_hex(8)}"
+                self.conn.execute(
+                    "insert into conversations (id, started_at, user_id) values (?, ?, ?)",
+                    (conv_id, now.isoformat(), self.user_id),
+                )
+            message_id = self._insert_message(conv_id, message, now, client_id=client_id)
+            if self._link_attachments(attachment_ids, conv_id, message_id):
+                self.conn.execute(
+                    "insert or ignore into private_conversations (id, user_id) values (?, ?)",
+                    (conv_id, self.user_id),
+                )  # amounts are in the history now, as after a finance tool
+            self.conn.execute(
+                "insert into turns (conversation_id, user_id, started_at) values (?,?,?)",
+                (conv_id, self.user_id, now.isoformat()),
+            )
+        except BaseException:
+            self.conn.rollback()
+            raise
+        self.conn.commit()
+        return conv_id, message_id
+
+    def end_turn(self, conv_id: str) -> None:
+        with self.conn:
+            self.conn.execute(
+                "delete from turns where conversation_id=? and user_id=?", (conv_id, self.user_id)
+            )
+
+    def clear_turns(self) -> int:
+        """At server start: no turn survives a restart, every account's rows go."""
+        with self.conn:
+            return self.conn.execute("delete from turns").rowcount
 
     def messages(self, conv_id: str) -> list[dict]:
         rows = self.conn.execute(
@@ -205,21 +293,34 @@ class Db:
     def bind_attachments(self, ids: list[str], conv_id: str) -> list[Attachment]:
         """Tie uploads to the conversation whose message carries them. A missing id, another
         user's, or one already in a different conversation raises KeyError; nothing is bound."""
-        found = [self.get_attachment(i) for i in ids]
-        if any(a is None or a.conversation_id not in (None, conv_id) for a in found):
-            raise KeyError("no such attachment")
-        with self.conn:  # the where clause wins a race with another chat binding the same upload
-            for i in ids:
-                moved = self.conn.execute(
-                    "update attachments set conversation_id=? where id=? and user_id=?"
-                    " and (conversation_id is null or conversation_id=?)",
-                    (conv_id, i, self.user_id, conv_id),
-                ).rowcount
-                if not moved:
-                    raise KeyError("no such attachment")  # rolls back the ones already bound
-        if any(a.statement for a in found if a is not None):
-            self.mark_private(conv_id)  # amounts are in the history now, as after a finance tool
+        with self.conn:
+            if self._link_attachments(ids, conv_id, None):
+                self.conn.execute(
+                    "insert or ignore into private_conversations (id, user_id) values (?, ?)",
+                    (conv_id, self.user_id),
+                )
         return [a for i in ids if (a := self.get_attachment(i)) is not None]
+
+    def _link_attachments(self, ids: list[str], conv_id: str, message_id: int | None) -> bool:
+        """Inside the caller's transaction. The where clause wins a race with another chat
+        claiming the same upload; KeyError rolls back the ones already linked. Returns whether
+        any file is a recognised statement."""
+        statement = False
+        for i in ids:
+            row = self.conn.execute(
+                "select statement from attachments where id=? and user_id=?"
+                " and (conversation_id is null or conversation_id=?)",
+                (i, self.user_id, conv_id),
+            ).fetchone()
+            moved = self.conn.execute(
+                "update attachments set conversation_id=?, message_id=coalesce(?, message_id)"
+                " where id=? and user_id=? and (conversation_id is null or conversation_id=?)",
+                (conv_id, message_id, i, self.user_id, conv_id),
+            ).rowcount
+            if row is None or not moved:
+                raise KeyError("no such attachment")
+            statement = statement or bool(row[0])
+        return statement
 
     def hides_content(self, conv_id: str) -> bool:
         """Nothing from this chat leaves in traces, rating notes or search queries: a finance

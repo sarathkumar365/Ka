@@ -172,8 +172,27 @@ def _m6_attachments(conn: sqlite3.Connection) -> None:
     )
 
 
+def _m7_turns(conn: sqlite3.Connection) -> None:
+    """The turn claim: a browser-made id per user message (a repeat is refused), the message a
+    file came with, and one row per running turn (cleared when the server starts)."""
+    if "client_id" not in _columns(conn, "messages"):
+        conn.execute("alter table messages add column client_id text")
+    if "message_id" not in _columns(conn, "attachments"):
+        conn.execute("alter table attachments add column message_id integer")
+    conn.executescript(
+        """
+        create unique index if not exists messages_client
+            on messages(user_id, client_id) where client_id is not null;
+        create table if not exists turns (
+            conversation_id text primary key, user_id text not null, started_at text not null
+        );
+        """
+    )
+
+
 STEPS: list[Callable[[sqlite3.Connection], None]] = [
     _m1_users, _m2_loops, _m3_fts_user, _m4_feedback, _m5_model_usage, _m6_attachments,
+    _m7_turns,
 ]  # fmt: skip
 
 

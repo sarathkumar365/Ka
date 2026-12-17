@@ -9,7 +9,7 @@ flowchart LR
     P[composer: pick file] --> U[POST /api/attachments]
     U --> S[(attachments table + local/attachments/)]
     P --> C[POST /api/chat attachments: ids]
-    C --> B[bind ids to the conversation]
+    C --> B[link ids to the saved message, in the turn claim]
     B --> M[stored user message: text + attachments refs]
     M --> E[model copy: images and text added]
     E --> L[chat model]

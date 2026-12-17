@@ -4,7 +4,7 @@ Part of [attachments](index.md).
 
 | Case | Result |
 |---|---|
-| Attachment id of another account, or of another chat | the whole bind fails; nothing attached |
+| Attachment id of another account, or of another chat | the whole turn claim rolls back: no chat, no message, nothing attached |
 | More than 4 files picked | first 4 kept, notice in the thread |
 | Upload over 10 MB by content-length | 413 before the body is read (`UPLOAD_PATHS` in `server/api/app.py`) |
 | Upload never sent | row and file deleted after 24 hours |
@@ -16,5 +16,5 @@ Part of [attachments](index.md).
 | `files_read` on another chat's file or an unsent upload | "no such file in this chat" |
 | `files_read` part out of range | "part must be 1 to N" |
 | `files_read` on a scanned PDF | "this file has no text (scanned); its pages were sent as images" |
-| Same upload sent from two tabs at once | the first chat keeps it; the second gets 404 (conditional update in `bind_attachments`) |
+| Same upload sent from two tabs at once | the first chat keeps it; the second gets 404 (conditional update in `_link_attachments`, inside the claim's transaction) |
 | Spreadsheet or PDF that breaks the reader | "could not be read (TypeName)"; nothing saved |
