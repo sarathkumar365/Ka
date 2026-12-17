@@ -2,7 +2,7 @@
 
 **Summary.** The owner attaches photos, screenshots and documents in the chat composer. Each file is uploaded first, checked and stored on this machine, and the chat message only carries its id. Every model call then rebuilds the message with the image or the file's text, so nothing that reads stored messages as text has to change.
 
-Behind flag `attachments` (default off). Design: `docs/superpowers/specs/2026-12-17-attachments-design.md`.
+Design: `docs/superpowers/specs/2026-12-17-attachments-design.md`.
 
 ```mermaid
 flowchart LR

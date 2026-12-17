@@ -1,20 +1,17 @@
 import io
 
 import pytest
-from fastapi.testclient import TestClient
 from PIL import Image
 
 from server.agent.adapters import AdapterError
 from server.agent.adapters.base import Reply
-from server.agent.adapters.fake import FakeAdapter
-from server.api.app import create_app
 from tests.api.test_chat import frames
 from tests.conftest import add_account
 
 
 @pytest.fixture
 def cfg(ctx):  # overrides tests/api/conftest.py: make_client builds from this flagged copy
-    return ctx.config.model_copy(update={"flags": {"attachments": True}})
+    return ctx.config
 
 
 def png() -> bytes:
@@ -25,14 +22,6 @@ def png() -> bytes:
 
 def upload(client, name="p.png", data=None):
     return client.post("/api/attachments", files={"file": (name, data or png(), "image/png")})
-
-
-def test_routes_hidden_while_flag_off(cfg):
-    off = cfg.model_copy(update={"flags": {}})
-    c = TestClient(create_app(off, lambda: FakeAdapter([])), base_url="http://localhost")
-    c.cookies.set("ka_session", add_account(off))
-    assert upload(c).status_code == 404
-    assert c.get("/api/attachments/A-1/content").status_code == 404
 
 
 def test_upload_then_content_only_for_owner(make_client, cfg):

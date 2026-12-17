@@ -4,14 +4,12 @@ import pytest
 
 from server.agent.tools.registry import ToolError, run_tool
 from server.store.db import Attachment, Db
-from server.toolkits.base import visible_tools
 
 NOW = datetime(2031, 4, 5, 12, 0)
 
 
 @pytest.fixture
 def flagged(ctx):
-    ctx.config = ctx.config.model_copy(update={"flags": {"attachments": True}})
     ctx.db = Db(ctx.config.db_path, ctx.config.user_id)
     ctx.conversation_id = ctx.db.new_conversation(NOW)
     return ctx
@@ -53,10 +51,3 @@ def test_file_of_another_chat_is_refused(flagged):
     for att in ("A-2", "A-3", "A-missing"):
         with pytest.raises(ToolError, match="no such file in this chat"):
             run_tool("files_read", {"attachment_id": att}, flagged)
-
-
-def test_tools_hidden_while_flag_off(ctx):
-    names = {t.name for t in visible_tools(ctx.config, [])}
-    assert "files_read" not in names and "files_search" not in names
-    on = ctx.config.model_copy(update={"flags": {"attachments": True}})
-    assert {"files_read", "files_search"} <= {t.name for t in visible_tools(on, [])}

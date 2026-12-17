@@ -1,6 +1,6 @@
 # Flow: nightly extraction
 
-**Summary.** `ka extract` reads one day's saved conversations, asks the model what lasting facts the person revealed, and queues them as pending. Nothing reaches memory until that person approves. With the `nightly_extraction` flag on, `ka serve` runs it every `extraction.every_hours` (default 1) for every account, catching each one up to its own local yesterday (never past the server's yesterday, because messages are stamped in server time); `ka --user NAME extract` still runs one day by hand.
+**Summary.** `ka extract` reads one day's saved conversations, asks the model what lasting facts the person revealed, and queues them as pending. Nothing reaches memory until that person approves. `ka serve` runs it every `extraction.every_hours` (default 1) for every account, catching each one up to its own local yesterday (never past the server's yesterday, because messages are stamped in server time); `ka --user NAME extract` still runs one day by hand.
 
 ```mermaid
 flowchart LR

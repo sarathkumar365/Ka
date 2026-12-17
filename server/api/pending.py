@@ -8,7 +8,6 @@ from server.config import Config
 from server.finance.drive_inbox import approve_statement, refresh_imported, reject_statement
 from server.finance.sheet_copy import push_from_config
 from server.finance.store import CsvFinanceStore
-from server.flags import is_on
 from server.intake.approve import approve_bundle, reject_bundle
 from server.integrations.data_repo.loader import load_data
 from server.locks import user_lock
@@ -177,8 +176,6 @@ def _in_background(fn, *args) -> None:
 def after_import(state, cfg: Config) -> None:
     """Copy to the Sheet and suggest categories in the background; approve does not wait."""
     _in_background(push_from_config, cfg)
-    if not is_on(cfg, "category_suggestions"):
-        return
 
     from server.finance.suggest import (
         not_pending,

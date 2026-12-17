@@ -135,20 +135,3 @@ def run_sync(cfg: Config, now: datetime) -> SyncResult:
         raise
     finally:
         db.conn.close()
-
-
-def drive_job(cfg: Config):
-    import logging
-
-    from server.integrations.google.oauth import GoogleSetupMissing
-    from server.scheduler import ScheduledJob
-
-    def run() -> None:
-        try:
-            run_sync(cfg, datetime.now())
-        except GoogleSetupMissing:  # expected until the account sets its folder; Settings shows it
-            logging.getLogger(__name__).info("drive sync skipped for %s: no folder set", cfg.user_id)
-        except Exception:  # recorded in drive_sync; a background job must never crash the server
-            logging.getLogger(__name__).exception("drive sync failed")
-
-    return ScheduledJob("drive_sync", {"trigger": "interval", "minutes": 30}, run)

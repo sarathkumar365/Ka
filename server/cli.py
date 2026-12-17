@@ -103,8 +103,7 @@ def _import(args: argparse.Namespace) -> int:
     print(f"written: {commit_import(p, store)} rows")
     if is_on(cfg, "google"):
         print("sheet: copied" if _push_sheet(cfg) else "sheet: not copied (see ka google status)")
-    if is_on(cfg, "category_suggestions"):
-        _queue_suggestions(cfg, store, p.unknown_merchants, p.unknown_types)
+    _queue_suggestions(cfg, store, p.unknown_merchants, p.unknown_types)
     return 0
 
 
@@ -138,9 +137,6 @@ def _suggest(_args: argparse.Namespace) -> int:
     from server.finance.suggest import uncategorised
 
     cfg = _cfg()
-    if not is_on(cfg, "category_suggestions"):
-        print("error: flag category_suggestions is off in config.yaml")
-        return 2
     store = CsvFinanceStore(cfg.finance_dir, cfg.user_id)
     return _queue_suggestions(cfg, store, uncategorised(store), [])
 
@@ -242,9 +238,6 @@ def _serve(args: argparse.Namespace) -> int:
         logging.getLogger(noisy).setLevel(logging.WARNING)
     load_env()
     cfg = load_config()
-    if not is_on(cfg, "web_ui"):
-        print("error: flag web_ui is off in config.yaml")
-        return 2
     mode = args.mode or cfg.model_mode
     if mode != "vendor" and not is_on(cfg, "local_models"):
         print("error: --mode needs flag local_models in config.yaml")
@@ -280,9 +273,6 @@ def _intake(args: argparse.Namespace) -> int:
 
     load_env()
     cfg = _cfg()
-    if not is_on(cfg, "intake"):
-        print("error: flag intake is off in config.yaml")
-        return 2
     if "chat" not in cfg.models:
         print("error: no models.chat in config.yaml")
         return 2
@@ -333,9 +323,6 @@ def _intake(args: argparse.Namespace) -> int:
 def _extract(args: argparse.Namespace) -> int:
     load_env()
     cfg = _cfg()
-    if not is_on(cfg, "nightly_extraction"):
-        print("error: flag nightly_extraction is off in config.yaml")
-        return 2
     if args.local and "local" not in cfg.models:
         print("error: no models.local in config.yaml")
         return 2
@@ -441,7 +428,7 @@ def _loops(args: argparse.Namespace) -> int:
         return 0
     paused = db.get_state(PAUSED) == "1"
     print(
-        f"loops {'paused' if paused else 'running'}; flag {'on' if is_on(cfg, 'loops') else 'off'}"
+        f"loops {'paused' if paused else 'running'}"
     )
     for t in store.all():
         last = store.runs(t.id, 1)

@@ -16,7 +16,7 @@ Each model call rebuilds the user messages that carry attachments as multi-part 
 
 ## Reading long files (`server/toolkits/core/files.py`)
 
-`files_read(attachment_id, part)` returns one 8,000-character part; `files_search(attachment_id, query)` returns up to 20 matching lines (case ignored) with their part number, so the model can jump to the part. Both are safe, untrusted (results wrapped and taint the turn), behind flag `attachments`, and work only on documents bound to the current conversation: another chat's file, an unsent upload or an image answer "no such file in this chat".
+`files_read(attachment_id, part)` returns one 8,000-character part; `files_search(attachment_id, query)` returns up to 20 matching lines (case ignored) with their part number, so the model can jump to the part. Both are safe, untrusted (results wrapped and taint the turn), and work only on documents bound to the current conversation: another chat's file, an unsent upload or an image answer "no such file in this chat".
 
 ## Vision
 

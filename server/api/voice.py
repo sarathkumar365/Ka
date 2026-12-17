@@ -3,16 +3,15 @@
 from datetime import datetime, timedelta
 
 import anyio
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 
 from server.auth.ratelimit import LoginLimiter
-from server.flags import require_flag
 from server.voice.clean import clean_transcript
 from server.voice.transcribe import TranscribeError, TranscribeRefused, file_name_for
 
 from .deps import get_user
 
-router = APIRouter(prefix="/voice", dependencies=[Depends(require_flag("voice"))])
+router = APIRouter(prefix="/voice")
 MAX_AUDIO = 10 * 1024 * 1024
 MIN_AUDIO = 1024  # anything smaller is a tap, not speech
 PER_WINDOW = 30  # transcriptions per account per window; caps cost if something loops

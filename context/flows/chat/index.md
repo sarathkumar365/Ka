@@ -25,11 +25,11 @@ The person types "relabel account A-01". The model calls `profile_propose_change
 
 One element, the Ka entity, changes shape per phase: a blob on the empty home, the composer's border while typing, a ring while thinking, a sliding bar while a tool runs, a halo while waiting for a yes. The composer's placeholder carries the status. Everything is measured from one bottom value so it lines up on iPhones, and the thread follows new text only while the reader is at the end. Details: [entity.md](entity.md).
 
-With flag `voice` on, the mic takes the send button's place in an empty box; a spoken message is transcribed first and then sent through this flow unchanged ([voice flow](../voice/index.md)).
+The mic takes the send button's place in an empty box; a spoken message is transcribed first and then sent through this flow unchanged ([voice flow](../voice/index.md)).
 
-With flag `attachments` on, the body may also carry `attachments: [id, ...]` (up to 4, uploaded first through `POST /api/attachments`), and `text` may be empty when it does. The ids are checked before a conversation is created, then bound to it; the stored user message keeps its text and gains `attachments: [{id, kind, name}]`, which the conversation view returns on the user item ([attachments](../attachments/index.md)).
+The body may also carry `attachments: [id, ...]` (up to 4, uploaded first through `POST /api/attachments`), and `text` may be empty when it does. The ids are checked before a conversation is created, then bound to it; the stored user message keeps its text and gains `attachments: [{id, kind, name}]`, which the conversation view returns on the user item ([attachments](../attachments/index.md)).
 
-With flag `feedback` on, each Ka reply carries a thumbs up or down that is saved and scored in Langfuse ([feedback](feedback.md)).
+Each Ka reply carries a thumbs up or down that is saved and scored in Langfuse ([feedback](feedback.md)).
 
 After a send, the thinking ring sits in the thread under the owner's message (`pendingReply`), so the wait shows where the reply will land. While it shows, the composer keeps its resting ring instead of a second thinking ring (`entityMode(..., ringInThread)`; the owner asked for one spinner, at the top, 17 Dec); a running tool still shows the composer's sliding bar. It stays through tool lines and after an approval is decided, and goes when answer text or an error arrives or while an approval waits for a yes.
 

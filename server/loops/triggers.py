@@ -5,7 +5,6 @@ from collections.abc import Callable
 from datetime import datetime
 
 from server.config import Config
-from server.flags import is_on
 from server.store.db import Db
 
 from .tasks import ScheduledTask, TaskStore
@@ -73,7 +72,7 @@ class LoopScheduler:
     def sync(self, user_id: str) -> None:
         db = Db(self.cfg.db_path, user_id)
         try:
-            tasks = TaskStore(db).all() if is_on(self.cfg, "loops") else []
+            tasks = TaskStore(db).all()
         finally:
             db.conn.close()
         prefix = f"loop:{user_id}:"

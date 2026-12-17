@@ -55,7 +55,6 @@ def test_loop_run_cannot_see_schedule_or_remember(ctx):
     tid = s.add(ScheduledTask(name="t", kind="agent", trigger={"type": "interval", "minutes": 60},
                               brief="remember x", created_by="ka"), NOW)
     ctx.db = db
-    ctx.config = ctx.config.model_copy(update={"flags": {"loops": True}})
     before = commits(ctx.config)
     replies = [Reply(tool_calls=[ToolCall("1", "remember", json.dumps({"text": "x"}))]), Reply(text="ok")]
     run_task(s.get(tid), db, lambda t, rc: agent_task_body(t, rc, ctx, Spy(replies), NOW), NOW)
@@ -79,7 +78,7 @@ def test_approving_tool_write_applies_it(ctx):
 def test_schedule_task_needs_approval(ctx):
     from server.agent.loop import run_turn
 
-    cfg = ctx.config.model_copy(update={"flags": {"loops": True}})
+    cfg = ctx.config
     ctx.config = cfg
     ctx.db = Db(cfg.db_path, cfg.user_id)
     cid = ctx.db.new_conversation(NOW)

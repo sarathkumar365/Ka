@@ -10,7 +10,6 @@ from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
 from server.agent.adapters import AdapterError
 from server.config import Config
-from server.flags import is_on
 from server.intake.readers import SUPPORTED
 from server.intake.runner import Basics, run_onboarding_job
 from server.locks import user_lock
@@ -22,11 +21,6 @@ router = APIRouter()
 MAX_FILES = 5
 MAX_BYTES = 10 * 1024 * 1024
 MAX_TEXT = 60_000
-
-
-def _on(request: Request) -> None:
-    if not is_on(request.state.cfg, "intake"):
-        raise HTTPException(404, "intake is off")
 
 
 class MemoryItem(BaseModel):
@@ -93,7 +87,6 @@ def _save(cfg: Config, db: Db, job_id: str, blobs: list[tuple[str, bytes]]) -> l
 
 @router.get("/intake/{job_id}")
 def job_status(job_id: str, request: Request, db: Db = Depends(get_db)):
-    _on(request)
     job = db.get_intake_job(job_id)
     if job is None:
         raise HTTPException(404, "no such job")
@@ -123,7 +116,6 @@ def send_onboarding(
     db: Db = Depends(get_db),
 ):
     """Everything from the onboarding screen in one request, read by one job."""
-    _on(request)
     if len(files) > MAX_FILES:
         raise HTTPException(400, f"send at most {MAX_FILES} files")
     body = _json_field(BASICS, basics, "basics")

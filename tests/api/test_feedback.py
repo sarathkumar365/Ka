@@ -1,10 +1,7 @@
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 
-from server.agent.adapters.fake import FakeAdapter
 from server.api import feedback as feedback_api
-from server.api.app import create_app
 from server.tracing import send_score
 from tests.api.conftest import NOW
 from tests.conftest import add_account
@@ -14,7 +11,7 @@ ENV = {"LANGFUSE_PUBLIC_KEY": "pk", "LANGFUSE_SECRET_KEY": "sk"}
 
 @pytest.fixture
 def cfg(ctx):  # overrides tests/api/conftest.py: make_client builds from this flagged copy
-    return ctx.config.model_copy(update={"flags": {"feedback": True}})
+    return ctx.config
 
 
 @pytest.fixture
@@ -71,13 +68,6 @@ def test_feedback_other_users_message_404(make_client, cfg, reply):
     c.cookies.set("ka_session", add_account(cfg, "other"))
     r = c.post("/api/feedback", json={"message_id": reply[0], "rating": "up"})
     assert r.status_code == 404
-
-
-def test_route_is_hidden_while_flag_off(cfg, reply):
-    off = cfg.model_copy(update={"flags": {}})
-    c = TestClient(create_app(off, lambda: FakeAdapter([])), base_url="http://localhost")
-    c.cookies.set("ka_session", add_account(off))
-    assert c.post("/api/feedback", json={"message_id": reply[0], "rating": "up"}).status_code == 404
 
 
 def test_taps_send_one_score_id_with_current_rating(make_client, reply, monkeypatch):

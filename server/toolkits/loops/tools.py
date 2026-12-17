@@ -35,7 +35,6 @@ class ScheduleTaskArgs(KaModel):
     risk="risky",
     approval=True,
     toolkit="loops",
-    flag="loops",
     activity="Proposed a scheduled task",
 )
 def schedule_task(args: ScheduleTaskArgs, ctx: ToolContext):

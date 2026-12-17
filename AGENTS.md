@@ -9,10 +9,10 @@ Never load any `*.interview.md` file (keeps context lean).
 - `uv run ruff check .` lint
 - `uv run ka [--user USERNAME] check|import|statements` CLI (`--user` needed once there are several accounts; `check` without it checks every account); `uv run ka users list|reset-password USERNAME`
 - `uv run ka google login|status|probe`, `uv run ka sheet push` (flag `google`)
-- `uv run ka chat [--local] [--resume ID]` terminal chat; `uv run ka pending [approve|reject ID]`; `uv run ka extract [--date YYYY-MM-DD] [--local]` (flag `nightly_extraction`)
-- `uv run ka loops [list|pause|resume|run ID]` scheduled tasks (flag `loops`)
-- `uv run ka suggest` queue category suggestions for uncategorised rows (flag `category_suggestions`)
-- `uv run ka intake FILE... [--memory F --source NAME]...` resume and memory exports to pending cards (flag `intake`); `uv run ka serve [--port N] [--mode vendor|local_first|local_only]` web UI on 127.0.0.1:8000 (flag `web_ui`; `--mode` needs flag `local_models`); `cd ui && npm install`, `npm run dev` (proxy to :8000), `npx vitest run`, `npm run lint` (oxlint), `npm run build`
+- `uv run ka chat [--local] [--resume ID]` terminal chat; `uv run ka pending [approve|reject ID]`; `uv run ka extract [--date YYYY-MM-DD] [--local]`
+- `uv run ka loops [list|pause|resume|run ID]` scheduled tasks
+- `uv run ka suggest` queue category suggestions for uncategorised rows
+- `uv run ka intake FILE... [--memory F --source NAME]...` resume and memory exports to pending cards; `uv run ka serve [--port N] [--mode vendor|local_first|local_only]` web UI on 127.0.0.1:8000 (`--mode` needs flag `local_models`); `cd ui && npm install`, `npm run dev` (proxy to :8000), `npx vitest run`, `npm run lint` (oxlint), `npm run build`
 
 ## Ka rules
 - No LLM call in the parser or tagging path.

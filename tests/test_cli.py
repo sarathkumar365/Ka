@@ -52,7 +52,7 @@ def test_serve_mode_flag(tmp_path, monkeypatch, capsys):
     from server.agent import local_detect
 
     cfg = tmp_path / "config.yaml"
-    off = f"data_repo: {tmp_path}\nflags: {{web_ui: true}}\n"
+    off = f"data_repo: {tmp_path}\nflags: {{}}\n"
     cfg.write_text(off)
     monkeypatch.setenv("KA_CONFIG", str(cfg))
     monkeypatch.setattr("server.cli.load_env", lambda: None)
@@ -61,7 +61,7 @@ def test_serve_mode_flag(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(local_detect, "PROBES", ())  # no real probing
     assert cli.main(["serve", "--mode", "local_only"]) == 2
     assert "local_models" in capsys.readouterr().out
-    on = off.replace("web_ui: true", "web_ui: true, local_models: true")
+    on = off.replace("{}", "{local_models: true}")
     cfg.write_text(on)
     assert cli.main(["serve", "--mode", "local_only"]) == 1
     assert "no local model server found" in capsys.readouterr().out

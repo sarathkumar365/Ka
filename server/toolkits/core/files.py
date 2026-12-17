@@ -40,7 +40,6 @@ def _document(att_id: str, ctx: ToolContext) -> tuple[Attachment, str]:
     FilesReadArgs,
     risk="safe",
     untrusted=True,
-    flag="attachments",
     activity="Read part of an attached file",
 )
 def files_read(args: FilesReadArgs, ctx: ToolContext):
@@ -65,7 +64,6 @@ def files_read(args: FilesReadArgs, ctx: ToolContext):
     FilesSearchArgs,
     risk="safe",
     untrusted=True,
-    flag="attachments",
     activity="Searched an attached file",
 )
 def files_search(args: FilesSearchArgs, ctx: ToolContext):

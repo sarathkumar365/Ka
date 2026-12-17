@@ -92,7 +92,6 @@ def test_model_span_after_a_finance_tool_carries_no_content(ctx, memory_exporter
 def test_chat_with_attachment_traces_no_content(ctx, memory_exporter):
     from tests.attachments.test_expand import add_doc
 
-    ctx.config = ctx.config.model_copy(update={"flags": {**ctx.config.flags, "attachments": True}})
     ctx.db = Db(":memory:", "avery")
     cid = ctx.db.new_conversation(NOW())
     ref = add_doc(ctx.config, ctx.db, "A-0000000000000002", "payslip: net 4100.00")

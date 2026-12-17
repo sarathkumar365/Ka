@@ -11,7 +11,7 @@ Part of the [loops flow](index.md).
 | Runs at once per account | one (`service.execute` holds a per-account lock); a scheduled run that finds one going waits for it (up to 6 minutes, longer than one run's limit), so two loops due at the same minute both run; Run now gets 409 "This loop is already running.", or "Another loop is running. Try again when it finishes." when it is a different loop |
 | Workers | loop jobs run on the scheduler's `loops` pool (4 threads), apart from imports, extraction and the watchdog (`default`, 10) |
 | Run now | `POST /api/loops/{id}/run` starts the run on its own thread and returns 202 `{"started": true}`; the screen shows "Running…" and polls `/runs` every 2 s until a newer run has ended (at most 5 minutes) |
-| Stop switch | Settings or `ka loops pause` (`app_state loops_paused`); flag `loops` off stops everything |
+| Stop switch | Settings or `ka loops pause` (`app_state loops_paused`) |
 | Watchdog | every 15 min: a task with no check-in for twice its interval (daily: 26 h) or a card older than 3 days raises one alert per missed check-in: the key includes the last check-in, so a dismissed alert does not silence a later miss |
 | Shadow to direct | manual, per task; the loops screen shows approved and rejected card counts |
 

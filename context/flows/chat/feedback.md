@@ -1,6 +1,6 @@
 # Flow: chat feedback
 
-**Summary.** With flag `feedback` on, each Ka reply can be rated thumbs up or down with an optional note. The rating is saved in `ka.db` first, then sent to Langfuse as a boolean score on the trace of the turn that produced the reply. A thumbs down is the signal to filter bad chats in Langfuse and turn them into eval cases by hand.
+**Summary.** Each Ka reply can be rated thumbs up or down with an optional note. The rating is saved in `ka.db` first, then sent to Langfuse as a boolean score on the trace of the turn that produced the reply. A thumbs down is the signal to filter bad chats in Langfuse and turn them into eval cases by hand.
 
 ```mermaid
 sequenceDiagram

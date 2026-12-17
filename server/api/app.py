@@ -12,7 +12,6 @@ from starlette.responses import JSONResponse
 from server.agent.adapters import Adapter
 from server.agent.routing import RoutingStatus
 from server.config import Config
-from server.flags import is_on
 from server.jobs import account_ids, for_each_account
 from server.store.db import Db
 from server.voice.transcribe import Transcriber, build_transcriber
@@ -86,7 +85,7 @@ def create_app(
         traced_factory(cfg, classification_factory, "classification") or adapter_factory
     )
     jobs = _jobs(cfg, extraction_factory) if start_scheduler else []
-    run_loops = start_scheduler and is_on(cfg, "loops")
+    run_loops = start_scheduler
     if run_loops:
         from server.scheduler import ScheduledJob
 
@@ -173,36 +172,26 @@ def create_app(
 
 
 def _jobs(cfg: Config, adapter_factory) -> list:
-    from server.finance.drive_inbox import drive_job
     from server.scheduler import ScheduledJob, nightly_job
 
     jobs = [ScheduledJob("session_purge", {"trigger": "interval", "hours": 1},
                          lambda: _purge_sessions(cfg))]  # fmt: skip
-    if is_on(cfg, "nightly_extraction"):
-        # Every extraction.every_hours, for every account: each one catches up to its own local
-        # yesterday, so the day ends in the person's time zone. The first run is the start-up catch-up.
-        nightly = for_each_account(
-            cfg,
-            lambda u: nightly_job(u, adapter_factory).run(),
+    # Every extraction.every_hours, for every account: each one catches up to its own local
+    # yesterday, so the day ends in the person's time zone. The first run is the start-up catch-up.
+    # The Drive folder is read by the statement import loop, not by a job here.
+    nightly = for_each_account(
+        cfg,
+        lambda u: nightly_job(u, adapter_factory).run(),
+        "nightly_extraction",
+    )
+    jobs += [
+        ScheduledJob(
             "nightly_extraction",
-        )
-        jobs += [
-            ScheduledJob(
-                "nightly_extraction",
-                {"trigger": "interval", "hours": cfg.extraction.every_hours},
-                nightly,
-            ),
-            ScheduledJob("catch_up", {"trigger": "date"}, nightly),
-        ]
-    # With loops on, the statement import loop owns the Drive folder; the old job stays for "off".
-    if is_on(cfg, "google") and cfg.google is not None and not is_on(cfg, "loops"):
-        jobs.append(
-            ScheduledJob(
-                "drive_sync",
-                {"trigger": "interval", "minutes": 30},
-                for_each_account(cfg, lambda u: drive_job(u).run(), "drive_sync_job"),
-            )
-        )
+            {"trigger": "interval", "hours": cfg.extraction.every_hours},
+            nightly,
+        ),
+        ScheduledJob("catch_up", {"trigger": "date"}, nightly),
+    ]
     return jobs
 
 

@@ -108,7 +108,7 @@ def test_scheduler_follows_task_changes(env):
 
     from server.loops.triggers import LoopScheduler
 
-    cfg = env.cfg.model_copy(update={"flags": {"loops": True}})
+    cfg = env.cfg
     sched = BackgroundScheduler()
     sched.start(paused=True)
     try:
@@ -141,7 +141,7 @@ def test_server_schedules_builtin_task_for_new_account(tmp_path):
         git(root, *args)
     from server.config import Config
 
-    cfg = Config(data_repo=root, flags={"loops": True})
+    cfg = Config(data_repo=root)
     with TestClient(create_app(cfg, lambda: FakeAdapter([]), start_scheduler=True), base_url="http://localhost") as c:
         uid = c.post("/api/auth/signup", json={"username": "avery", "password": PW}).json()["user"]
         jobs = [j.id for j in c.app.state.loops.scheduler.get_jobs()]
@@ -159,7 +159,7 @@ def test_bad_cron_is_refused_and_never_breaks_the_scheduler(env):
     for bad in ({"type": "cron", "hour": 25, "minute": 0}, {"type": "cron", "hour": 8, "day_of_week": "funday"}):
         with pytest.raises(ValidationError):
             ScheduleTaskArgs(name="n", brief="check things", trigger=bad)
-    cfg = env.cfg.model_copy(update={"flags": {"loops": True}})
+    cfg = env.cfg
     store = TaskStore(Db(cfg.db_path, cfg.user_id))
     store.add(ScheduledTask(name="old", kind="agent", trigger={"type": "cron", "hour": 25}, created_by="ui"), NOW)
     ensure_builtin_tasks(store, NOW)
@@ -193,7 +193,7 @@ def test_crash_before_the_card_leaves_the_file_for_next_run(env, monkeypatch):
 def test_without_google_the_import_loop_waits_quietly(env):
     from server.loops.service import execute
 
-    cfg = env.cfg.model_copy(update={"flags": {"loops": True, "google": False}})
+    cfg = env.cfg.model_copy(update={"flags": {"google": False}})
     store = TaskStore(Db(cfg.db_path, cfg.user_id))
     ensure_builtin_tasks(store, NOW)
     tid = f"{cfg.user_id}:statement_import"

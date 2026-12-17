@@ -6,13 +6,12 @@ from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from server.flags import require_flag
 from server.store.db import Db
 from server.tracing import send_score
 
 from .deps import get_db
 
-router = APIRouter(dependencies=[Depends(require_flag("feedback"))])
+router = APIRouter()
 
 
 class FeedbackBody(BaseModel):

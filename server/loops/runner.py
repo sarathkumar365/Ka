@@ -107,12 +107,11 @@ def run_task(
     db: Db,
     body: Callable[[ScheduledTask, RunContext], dict | None],
     now: datetime,
-    loops_on: bool = True,
     prices: Mapping[str, Price] | None = None,
 ) -> int:
     store = TaskStore(db)
-    if not loops_on or paused(db) or task.status != "active":
-        why = "loops off" if not loops_on else "stop switch on" if paused(db) else "task paused"
+    if paused(db) or task.status != "active":
+        why = "stop switch on" if paused(db) else "task paused"
         run_id = store.start_run(task.id, now, status="skipped")
         store.finish_run(run_id, "skipped", why, RunCounts(), {}, now)
         return run_id

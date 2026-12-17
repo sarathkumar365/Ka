@@ -106,7 +106,7 @@ def _run(cfg: Config, user_id: str, task_id: str, adapter_factory: Callable) -> 
                 )  # fmt: skip
                 return agent_task_body(t, rc, ctx, limited(ucfg, adapter_factory()), now)
 
-        run_id = run_task(task, db, body, now, loops_on=is_on(cfg, "loops"), prices=cfg.prices)
+        run_id = run_task(task, db, body, now, prices=cfg.prices)
         run = next(r for r in TaskStore(db).runs(task_id, 1))
         db.add_activity(
             "loop", f"{task.name}: {run.status}" + (f" ({run.reason})" if run.reason else ""), now

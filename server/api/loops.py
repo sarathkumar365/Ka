@@ -10,7 +10,6 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, ValidationError
 
 from server.config import Config
-from server.flags import require_flag
 from server.loops import triggers
 from server.loops.runner import PAUSED
 from server.loops.tasks import ScheduledTask, TaskLimit, TaskStore
@@ -19,7 +18,7 @@ from server.toolkits.loops.tools import ScheduleTaskArgs
 
 from .deps import get_cfg, get_db, get_user
 
-router = APIRouter(dependencies=[Depends(require_flag("loops"))])
+router = APIRouter()
 
 
 class TaskPatch(BaseModel):

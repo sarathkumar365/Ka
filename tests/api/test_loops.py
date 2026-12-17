@@ -15,15 +15,11 @@ TASK = {"name": "Spending check", "brief": "check my spending this week",
 
 @pytest.fixture
 def loops_client(cfg):
-    on = cfg.model_copy(update={"flags": {"loops": True}})
+    on = cfg
     c = TestClient(create_app(on, lambda: FakeAdapter([])), base_url="http://localhost")
     c.cookies.set("ka_session", add_account(on))
     ensure_builtin_tasks(TaskStore(Db(on.db_path, on.user_id)), NOW)
     return c
-
-
-def test_loops_404_when_flag_off(make_client):
-    assert make_client().get("/api/loops").status_code == 404
 
 
 def test_create_list_pause_and_delete(loops_client):

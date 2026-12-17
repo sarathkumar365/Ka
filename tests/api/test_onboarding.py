@@ -36,10 +36,6 @@ def test_first_run_when_repo_empty(empty_repo):
     assert status(client_for(empty_repo)) == {"needed": True, "reason": "first_run"}
 
 
-def test_flag_off_never_needs_onboarding(empty_repo):
-    assert status(client_for(empty_repo, intake=False)) == {"needed": False, "reason": "off"}
-
-
 def test_existing_data_never_needs_onboarding(cfg):
     assert status(client_for(cfg)) == {"needed": False, "reason": "has_data"}
 

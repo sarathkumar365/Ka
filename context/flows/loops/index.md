@@ -31,7 +31,7 @@ Each run has hard limits (300 s, 20 model calls, 30 tool calls, $0.50), and each
 
 ## Routes
 
-All need a session and flag `loops`.
+All need a session.
 
 | Route | Does |
 |---|---|

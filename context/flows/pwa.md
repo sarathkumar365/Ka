@@ -8,7 +8,7 @@
 
 ## Steps for an iPhone
 
-1. `ka serve` (flag `web_ui` on).
+1. `ka serve`.
 2. `tailscale serve --bg 8000` gives an HTTPS tailnet URL.
 3. Add that hostname to `ui_hosts` in `config.yaml`; restart `ka serve`.
 4. Open the URL in Safari, Share, Add to Home Screen.

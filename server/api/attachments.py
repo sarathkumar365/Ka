@@ -7,12 +7,11 @@ from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 
 from server.attachments.ingest import MAX_BYTES, AttachmentError, save_upload
-from server.flags import require_flag
 from server.store.db import Db
 
 from .deps import get_db
 
-router = APIRouter(prefix="/attachments", dependencies=[Depends(require_flag("attachments"))])
+router = APIRouter(prefix="/attachments")
 
 
 @router.post("")

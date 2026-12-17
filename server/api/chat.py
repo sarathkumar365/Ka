@@ -16,7 +16,6 @@ from server.agent.adapters import AdapterError
 from server.agent.loop import Event, run_turn
 from server.agent.tools import PendingWrite, ToolContext
 from server.finance.store import CsvFinanceStore
-from server.flags import is_on
 from server.store.db import Db, DuplicateMessage, TooManyTurns, TurnBusy
 from server.usage import limited
 
@@ -88,8 +87,6 @@ def chat(body: ChatBody, request: Request):
         if body.conversation_id and not probe.conversation_exists(body.conversation_id):
             raise HTTPException(404, "no such conversation")
         if body.attachments:
-            if not is_on(cfg, "attachments"):
-                raise HTTPException(404, "attachments are off")
             # checked before a conversation exists: a failed call must not leave an empty chat
             for att_id in body.attachments:
                 a = probe.get_attachment(att_id)

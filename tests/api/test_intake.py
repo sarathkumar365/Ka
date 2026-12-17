@@ -31,7 +31,7 @@ GOOD = json.dumps(
 
 @pytest.fixture
 def on(cfg, make_client):
-    flagged = cfg.model_copy(update={"flags": {"intake": True}})
+    flagged = cfg
 
     def make(**kw):
         from fastapi.testclient import TestClient
@@ -59,12 +59,6 @@ def wait_done(client, job_id):
             return j
         time.sleep(0.05)
     raise AssertionError("job did not finish")
-
-
-def test_intake_off_returns_404(make_client):
-    c = make_client()
-    assert upload(c).status_code == 404
-    assert c.get("/api/intake/I-1").status_code == 404
 
 
 def test_upload_runs_job_and_cards_flow_through_pending(on, cfg):

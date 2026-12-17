@@ -1,20 +1,11 @@
 data_repo: ~/ka-data  # scripts/setup.sh creates it here
 flags:
-  nightly_extraction: false
-  web_ui: false
-  intake: false
-  category_suggestions: false
   google: false
   tracing: false
   web_search: false
   movies: false
-  loops: false
-  voice: false
-  voice_wave: false  # live sound wave while dictating (needs voice)
-  feedback: false
   local_models: false
   open_signup: false  # off: only the first account can sign up
-  attachments: false  # images and files in chat
 ui_hosts: []  # extra Host names the UI accepts, e.g. a tailscale hostname
 daily_model_calls: 500  # per account per day: chat, loops and intake together
 models:

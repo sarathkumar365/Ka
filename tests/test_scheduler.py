@@ -39,7 +39,7 @@ def test_first_run_and_long_gap_are_bounded(ctx):
 
 
 def test_failed_run_logs_and_survives(tmp_path, ctx):
-    cfg = ctx.config.model_copy(update={"flags": {"nightly_extraction": True}})
+    cfg = ctx.config
 
     def broken():
         raise AdapterError("OPENAI_API_KEY not set")
@@ -56,7 +56,7 @@ def test_app_starts_scheduler_only_when_asked(ctx):
 
     from server.api.app import create_app
 
-    cfg = ctx.config.model_copy(update={"flags": {"nightly_extraction": True}})
+    cfg = ctx.config
     add_account(cfg)
     calls: list[int] = []
 
@@ -77,7 +77,7 @@ def test_app_starts_scheduler_only_when_asked(ctx):
 def test_provider_outage_does_not_mark_day_done(ctx):
     from datetime import datetime as dt
 
-    cfg = ctx.config.model_copy(update={"flags": {"nightly_extraction": True}})
+    cfg = ctx.config
     db = Db(cfg.db_path, cfg.user_id)
     cid = db.new_conversation(dt(2031, 4, 9, 10, 0))
     db.add_message(cid, {"role": "user", "content": "I moved"}, dt(2031, 4, 9, 10, 0))
@@ -99,7 +99,7 @@ def test_overlapping_runs_extract_each_day_once(ctx, monkeypatch):
 
     import server.scheduler as sched
 
-    cfg = ctx.config.model_copy(update={"flags": {"nightly_extraction": True}})
+    cfg = ctx.config
     days: list = []
 
     def slow(day, *a, **k):
@@ -129,7 +129,7 @@ def test_cron_runs_late_after_sleep():
 def test_db_failure_does_not_disable_later_runs(ctx, monkeypatch):
     import server.scheduler as sched
 
-    cfg = ctx.config.model_copy(update={"flags": {"nightly_extraction": True}})
+    cfg = ctx.config
     job = nightly_job(cfg, lambda: object(), today=lambda: TODAY)
     real = sched.Db
     monkeypatch.setattr(sched, "Db", lambda *a, **k: (_ for _ in ()).throw(OSError("locked")))
@@ -149,7 +149,7 @@ def test_an_account_ahead_of_the_server_never_extracts_a_half_day(ctx, monkeypat
 
     server_today = date.today()
     monkeypatch.setattr(server.users, "local_today", lambda cfg: server_today + timedelta(days=1))
-    cfg = ctx.config.model_copy(update={"flags": {"nightly_extraction": True}})
+    cfg = ctx.config
     seen = []
     monkeypatch.setattr("server.scheduler.catch_up_extraction", lambda c, d, a, today, **k: seen.append(today) or [])
     nightly_job(cfg, lambda: object()).run()
@@ -159,7 +159,7 @@ def test_an_account_ahead_of_the_server_never_extracts_a_half_day(ctx, monkeypat
 def test_serve_uses_configured_extraction_interval(ctx):
     from server.api.app import _jobs
 
-    cfg = ctx.config.model_copy(update={"flags": {"nightly_extraction": True}})
+    cfg = ctx.config
     cfg = cfg.model_copy(update={"extraction": cfg.extraction.model_copy(update={"every_hours": 6})})
     job = next(j for j in _jobs(cfg, lambda: object()) if j.id == "nightly_extraction")
     assert job.trigger == {"trigger": "interval", "hours": 6}

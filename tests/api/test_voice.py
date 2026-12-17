@@ -1,17 +1,13 @@
 import pytest
-from fastapi.testclient import TestClient
 
-from server.agent.adapters.fake import FakeAdapter
-from server.api.app import create_app
 from server.voice.transcribe import TranscribeError
-from tests.conftest import add_account
 
 CLIP = ("audio", ("voice.mp4", b"\0" * 4096, "audio/mp4"))
 
 
 @pytest.fixture
 def cfg(ctx):  # overrides tests/api/conftest.py: make_client builds from this flagged copy
-    return ctx.config.model_copy(update={"flags": {"voice": True}})
+    return ctx.config
 
 
 class Fixed:
@@ -23,13 +19,6 @@ class Fixed:
         if self.error:
             raise self.error
         return self.text
-
-
-def test_route_is_hidden_while_flag_off(cfg):
-    off = cfg.model_copy(update={"flags": {}})
-    c = TestClient(create_app(off, lambda: FakeAdapter([])), base_url="http://localhost")
-    c.cookies.set("ka_session", add_account(off))
-    assert c.post("/api/voice/transcribe", files=[CLIP]).status_code == 404
 
 
 def test_transcript_comes_back_and_silence_is_refused(make_client):
