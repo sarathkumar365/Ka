@@ -155,8 +155,25 @@ def _m5_model_usage(conn: sqlite3.Connection) -> None:
     )
 
 
+def _m6_attachments(conn: sqlite3.Connection) -> None:
+    """Files attached in chat; the bytes live under local/attachments (flag attachments)."""
+    conn.executescript(
+        """
+        create table if not exists attachments (
+            id text primary key, user_id text not null, conversation_id text,
+            kind text not null check (kind in ('image', 'document')),
+            name text not null, mime text not null, size integer not null, path text not null,
+            chars integer not null default 0, parts integer not null default 0,
+            page_images integer not null default 0, statement integer not null default 0,
+            created_at text not null
+        );
+        create index if not exists attachments_user_conv on attachments(user_id, conversation_id);
+        """
+    )
+
+
 STEPS: list[Callable[[sqlite3.Connection], None]] = [
-    _m1_users, _m2_loops, _m3_fts_user, _m4_feedback, _m5_model_usage,
+    _m1_users, _m2_loops, _m3_fts_user, _m4_feedback, _m5_model_usage, _m6_attachments,
 ]  # fmt: skip
 
 

@@ -13,6 +13,7 @@ flags:
   feedback: false
   local_models: false
   open_signup: false  # off: only the first account can sign up
+  attachments: false  # images and files in chat
 ui_hosts: []  # extra Host names the UI accepts, e.g. a tailscale hostname
 daily_model_calls: 500  # per account per day: chat, loops and intake together
 models:
@@ -34,8 +35,10 @@ models:
      zdr: true}
   chat:  # the main chat loop and tool use
     # GPT-6.1 Terra; fallbacks: GLM-5.3, Claude Sonnet 5.5
+    # vision: true sends attached images (flag attachments). Set it only if the model AND every
+    # fallback take images; GLM-5.3 is text-only, so drop it from fallbacks first.
     {provider: openrouter, model: "set-me", fallbacks: ["set-me", "set-me"], cache: true,
-     zdr: true}
+     zdr: true, vision: false}
   reasoning:  # scheduled loops, multi-step research
     # Claude Opus 5.5; fallbacks: Kimi K3.1 Pro, Gemini 4 Neon
     {provider: openrouter, model: "set-me", fallbacks: ["set-me", "set-me"]}

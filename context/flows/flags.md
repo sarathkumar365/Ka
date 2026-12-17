@@ -27,6 +27,7 @@ flowchart LR
 | Tracing exporter | `server/tracing.py` `setup_tracing` |
 | CLI command allowed | `server/cli.py` |
 | Sign-up after the first account | `open_signup`, checked in `server/api/auth.py` `_signup_open` |
+| Images and files in chat | `attachments`: routes, `files_read`/`files_search`, the paperclip in the composer ([attachments](attachments.md)) |
 
 ## Why this way
 

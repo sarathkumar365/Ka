@@ -28,6 +28,7 @@ FLAGS: dict[str, FlagInfo] = {
     "feedback": FlagInfo("Thumbs up and down on Ka replies, sent to Langfuse as scores"),
     "local_models": FlagInfo("Local model mode: try models running on this machine (experiment)"),
     "open_signup": FlagInfo("Anyone can create an account; off: only the first account"),
+    "attachments": FlagInfo("Images and files in chat"),
 }
 # Removed flags get a message that says what happened, not "unknown flag".
 REMOVED_FLAGS: dict[str, str] = {

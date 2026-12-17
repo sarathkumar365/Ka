@@ -61,6 +61,32 @@ class IntakeJob:
     created_at: str
 
 
+@dataclass
+class Attachment:
+    id: str
+    conversation_id: str | None  # None until the chat message that carries it is sent
+    kind: Literal["image", "document"]
+    name: str
+    mime: str
+    size: int
+    path: str  # relative to Config.attachments_dir
+    chars: int  # extracted text length; 0 for images and scanned PDFs
+    parts: int  # text parts of PART_CHARS for files_read
+    page_images: int  # pages of a scanned PDF rendered to <id>-p<N>.jpg
+    statement: bool  # the finance parser recognised it; binding marks the chat private
+    created_at: str
+
+
+ATTACHMENT_COLUMNS = (
+    "id, conversation_id, kind, name, mime, size, path, chars, parts, page_images, statement,"
+    " created_at"
+)
+
+
+def _attachment(row) -> Attachment:
+    return Attachment(*row[:10], bool(row[10]), row[11])
+
+
 class Db:
     def __init__(
         self,
@@ -157,6 +183,62 @@ class Db:
             (conv_id, self.user_id),
         ).fetchall()
         return _repair([json.loads(r[0]) for r in rows])
+
+    def add_attachment(self, a: Attachment) -> None:
+        with self.conn:
+            self.conn.execute(
+                f"insert into attachments ({ATTACHMENT_COLUMNS}, user_id)"
+                " values (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (
+                    a.id, a.conversation_id, a.kind, a.name, a.mime, a.size, a.path, a.chars,
+                    a.parts, a.page_images, int(a.statement), a.created_at, self.user_id,
+                ),
+            )  # fmt: skip
+
+    def get_attachment(self, att_id: str) -> Attachment | None:
+        row = self.conn.execute(
+            f"select {ATTACHMENT_COLUMNS} from attachments where id=? and user_id=?",
+            (att_id, self.user_id),
+        ).fetchone()
+        return _attachment(row) if row else None
+
+    def bind_attachments(self, ids: list[str], conv_id: str) -> list[Attachment]:
+        """Tie uploads to the conversation whose message carries them. A missing id, another
+        user's, or one already in a different conversation raises KeyError; nothing is bound."""
+        found = [self.get_attachment(i) for i in ids]
+        if any(a is None or a.conversation_id not in (None, conv_id) for a in found):
+            raise KeyError("no such attachment")
+        with self.conn:
+            self.conn.executemany(
+                "update attachments set conversation_id=? where id=? and user_id=?",
+                [(conv_id, i, self.user_id) for i in ids],
+            )
+        if any(a.statement for a in found if a is not None):
+            self.mark_private(conv_id)  # amounts are in the history now, as after a finance tool
+        return [a for i in ids if (a := self.get_attachment(i)) is not None]
+
+    def attachments_in(self, conv_id: str) -> list[Attachment]:
+        rows = self.conn.execute(
+            f"select {ATTACHMENT_COLUMNS} from attachments where conversation_id=? and user_id=?"
+            " order by created_at, id",
+            (conv_id, self.user_id),
+        ).fetchall()
+        return [_attachment(r) for r in rows]
+
+    def delete_stale_unbound(self, before: datetime) -> list[str]:
+        """Uploads never sent in a message; returns their paths so the caller removes the files."""
+        rows = self.conn.execute(
+            "select path from attachments"
+            " where user_id=? and conversation_id is null and created_at < ?",
+            (self.user_id, before.isoformat()),
+        ).fetchall()
+        with self.conn:
+            self.conn.execute(
+                "delete from attachments"
+                " where user_id=? and conversation_id is null and created_at < ?",
+                (self.user_id, before.isoformat()),
+            )
+        return [r[0] for r in rows]
 
     def assistant_ids(self, conv_id: str) -> list[int]:
         rows = self.conn.execute(
