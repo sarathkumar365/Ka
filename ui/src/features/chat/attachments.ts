@@ -44,6 +44,47 @@ export function dictationAction(uploading: boolean, failed: boolean): 'send' | '
   return failed ? 'fill' : 'send'
 }
 
+/** Dictated words waiting for files still uploading (KA-052). They belong to the chat they were
+ *  spoken in: a chat change drops them, a second clip joins them, and a typed send takes them
+ *  (`take`) so they are not sent twice. When the uploads end they are sent, or put in the box
+ *  through `fill` if one failed. */
+export function useHeldDictation(
+  chatId: string | undefined,
+  uploading: boolean,
+  failed: boolean,
+  send: (text: string) => void,
+  fill: (text: string) => void,
+) {
+  const held = useRef<string | null>(null)
+  const live = useRef({ uploading, failed, send, fill })
+  useEffect(() => {
+    live.current = { uploading, failed, send, fill }
+  })
+  const owner = useRef(chatId)
+  useEffect(() => {
+    if (owner.current !== chatId) held.current = null // before the release below: never post elsewhere
+    owner.current = chatId
+  }, [chatId])
+  const resolve = useCallback((text: string) => {
+    const now = dictationAction(live.current.uploading, live.current.failed)
+    if (now === 'wait') held.current = held.current ? `${held.current} ${text}` : text
+    else if (now === 'send') live.current.send(text)
+    else live.current.fill(text)
+  }, [])
+  useEffect(() => {
+    const text = held.current
+    if (text === null || uploading) return
+    held.current = null
+    resolve(text)
+  }, [uploading, resolve])
+  const take = useCallback(() => {
+    const text = held.current
+    held.current = null
+    return text
+  }, [])
+  return { onText: resolve, take }
+}
+
 /** Files in a paste or a drop; text and links in the same transfer are left to the input. */
 export function filesFrom(dt: DataTransfer | null): File[] {
   if (!dt) return []

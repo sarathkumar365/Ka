@@ -4,6 +4,7 @@ import json
 import logging
 import queue
 import threading
+import time
 from datetime import datetime
 
 import anyio
@@ -57,6 +58,24 @@ def _outcome(result: str) -> str:
     if result.startswith(("failed", "error")):
         return " It did not go through."
     return " You approved it."
+
+
+def _end_turn(db: Db | None, cfg, conv_id: str) -> None:
+    """Free the chat for its next message. Tried twice: a row left behind would answer every
+    later send with 409 until a restart (a write lock held past sqlite's 5 s wait)."""
+    for attempt in (1, 2):
+        fresh = db is None or attempt == 2
+        closer = Db(cfg.db_path, cfg.user_id, init_schema=False) if fresh else db
+        try:
+            closer.end_turn(conv_id)
+            return
+        except Exception:
+            log.exception("could not end the turn of %s (attempt %d)", conv_id, attempt)
+        finally:
+            if fresh:
+                closer.conn.close()
+        if attempt == 1:
+            time.sleep(0.5)
 
 
 @router.post("/chat")
@@ -161,13 +180,13 @@ def chat(body: ChatBody, request: Request):
             log.exception("chat turn failed")
             out.put(("error", {"message": GENERIC_ERROR}))
         finally:
-            closer = db or Db(cfg.db_path, cfg.user_id, init_schema=False)
             try:
-                closer.end_turn(conv_id)
-            finally:
-                closer.conn.close()
-            out.put(("done", {}))
-            out.put(None)
+                _end_turn(db, cfg, conv_id)
+                if db:
+                    db.conn.close()
+            finally:  # the stream always ends, even if freeing the chat failed
+                out.put(("done", {}))
+                out.put(None)
 
     threading.Thread(target=work, daemon=True).start()
 

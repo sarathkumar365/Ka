@@ -6,7 +6,7 @@ import { newClientId } from '../../lib/ids'
 import { streamChat } from '../../lib/stream'
 import { ApprovalCard } from './ApprovalCard'
 import { SentAttachments } from './AttachmentChips'
-import { dictationAction, filesFrom, MAX_ATTACHMENTS, useAttachments, useClearOnChatChange } from './attachments'
+import { filesFrom, MAX_ATTACHMENTS, useAttachments, useClearOnChatChange, useHeldDictation } from './attachments'
 import { Composer } from './Composer'
 import { followGrowth, nearBottom } from './follow'
 import { emptyState } from './emptyState'
@@ -148,9 +148,13 @@ export function ChatPage() {
   const { refs: readyRefs, clear: clearFiles } = files
   const adoptFiles = useClearOnChatChange(id, clearFiles)
 
+  const takeHeld = useRef<() => string | null>(() => null)
   const send = useCallback(
-    (text: string) => {
+    (typed: string) => {
       following.current = true
+      // spoken words still waiting for uploads go with this message, not after it as a second send
+      const waiting = takeHeld.current()
+      const text = waiting ? (typed ? `${waiting} ${typed}` : waiting) : typed
       const attachments = readyRefs
       clearFiles()
       dispatch({ type: 'send', text, attachments })
@@ -183,26 +187,24 @@ export function ChatPage() {
 
   // a dictated message waits for files still uploading (KA-052); a failed one keeps the words
   const [fill, setFill] = useState<{ text: string; key: number }>()
-  const heard = useRef<string | null>(null)
-  const settle = useCallback(
-    (text: string) => {
-      const act = dictationAction(files.uploading, files.failed)
-      if (act === 'wait') heard.current = text
-      else if (act === 'send') send(text)
-      else {
-        setFill({ text, key: Date.now() })
-        dispatch({ type: 'error', message: "A file didn't upload. Your words are in the box." })
-      }
-    },
-    [files.uploading, files.failed, send],
+  const sendLive = useRef(send)
+  useEffect(() => {
+    sendLive.current = send
+  })
+  const held = useHeldDictation(
+    id,
+    files.uploading,
+    files.failed,
+    useCallback((text: string) => sendLive.current(text), []),
+    useCallback((text: string) => {
+      setFill({ text, key: Date.now() })
+      dispatch({ type: 'error', message: "A file didn't upload. Your words are in the box." })
+    }, []),
   )
   useEffect(() => {
-    const text = heard.current
-    if (text === null || files.uploading) return
-    heard.current = null
-    settle(text)
-  }, [files.uploading, settle])
-  const dictation = useDictation(settle, (message) => dispatch({ type: 'error', message }), waveOn)
+    takeHeld.current = held.take
+  }, [held.take])
+  const dictation = useDictation(held.onText, (message) => dispatch({ type: 'error', message }), waveOn)
   const { discard } = dictation
   // a clip from one chat must never post into the next one
   useEffect(() => discard(), [id, discard])

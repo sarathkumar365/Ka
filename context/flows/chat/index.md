@@ -64,6 +64,7 @@ Every tool registered with `private=True` (finance tools and `import_statement`)
 | Second turn in a running conversation (another tab) | 409 "a turn is already running in this conversation"; nothing saved |
 | Same `client_id` sent again | 409 "This message was already sent."; one turn ran |
 | Server restarted mid-turn | `turns` rows cleared at start; the chat takes a new message |
+| Freeing the chat fails at the end of a turn (database locked) | logged and tried once more on a fresh connection; the stream ends with `done` either way |
 | Attachment id of another account or another chat | 404; the claim rolls back, no conversation is created |
 | No text and no attachment | 422 |
 | Web search off | the system prompt says so; the model answers that web search is off instead of offering to look things up |

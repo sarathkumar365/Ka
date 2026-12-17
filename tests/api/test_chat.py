@@ -178,3 +178,24 @@ def test_closing_the_stream_mid_approval_frees_the_conversation_quickly(make_cli
         return not running()
 
     assert asyncio.run(scenario())
+
+
+def test_a_failing_end_turn_still_ends_the_stream_and_frees_the_chat(make_client, db, monkeypatch):
+    import sqlite3
+
+    from server.store.db import Db
+
+    real, calls = Db.end_turn, []
+
+    def flaky(self, conv_id):
+        calls.append(conv_id)
+        if len(calls) == 1:
+            raise sqlite3.OperationalError("database is locked")
+        real(self, conv_id)
+
+    monkeypatch.setattr(Db, "end_turn", flaky)
+    client = make_client([Reply(text="one"), Reply(text="two")])
+    ev = frames(client, {"text": "hi"})
+    assert ev[-1][0] == "done"
+    cid = next(d["id"] for e, d in ev if e == "conversation")
+    assert frames(client, {"conversation_id": cid, "text": "again"})[-1][0] == "done"
