@@ -1,4 +1,4 @@
-"""One class for OpenRouter and Ollama: both speak the OpenAI chat API, only base_url differs."""
+"""One class for OpenAI, OpenRouter and Ollama: all speak the OpenAI chat API; base_url and a few fields differ."""
 
 import os
 import time
@@ -50,6 +50,8 @@ class OpenAICompatAdapter:
         # OpenAI's reasoning models refuse max_tokens; OpenRouter and Ollama read max_tokens.
         self.limit_key = "max_completion_tokens" if provider == "openai" else "max_tokens"
         self.max_output_tokens = max_output_tokens
+        self.provider = provider
+        self.effort_refused = False  # set once OpenAI refuses reasoning_effort for this model
         self.client = client or openai.OpenAI(
             base_url=base_url, api_key=api_key, timeout=60, max_retries=0, http_client=http
         )
@@ -75,9 +77,16 @@ class OpenAICompatAdapter:
         if provider:
             extra["provider"] = provider
         if self.reasoning:
-            extra["reasoning"] = {"effort": REASONING_EFFORT.get(self.reasoning, self.reasoning)}
+            effort = REASONING_EFFORT.get(self.reasoning, self.reasoning)
+            if self.provider == "openai":
+                # OpenAI reads a top-level field; its newer models refuse tools with reasoning on
+                kwargs["reasoning_effort"] = effort
+            else:
+                extra["reasoning"] = {"effort": effort}
         if extra:
             kwargs["extra_body"] = extra
+        if self.effort_refused:
+            kwargs.pop("reasoning_effort", None)
         for attempt in range(self.max_tries):
             try:
                 resp = self.client.chat.completions.create(**kwargs)
@@ -88,9 +97,21 @@ class OpenAICompatAdapter:
                     or getattr(e, "type", None) == "insufficient_quota"
                 ):
                     raise AdapterError("provider reports no credits remaining") from None
+                param = getattr(e, "param", None)
+                if param == "reasoning_effort" and "reasoning_effort" in kwargs:
+                    # a model without reasoning, or one that refuses "none": call it without the
+                    # field, here and from now on
+                    kwargs.pop("reasoning_effort")
+                    self.effort_refused = True
+                    try:
+                        resp = self.client.chat.completions.create(**kwargs)
+                        break
+                    except openai.OpenAIError as again:
+                        e, param = again, getattr(again, "param", None)
                 if not _retryable(e):
-                    # type name only: provider messages can echo headers or keys
-                    raise AdapterError(f"model call failed: {type(e).__name__}") from None
+                    # type name and field name only: provider messages can echo headers or keys
+                    field = f" (field {param})" if _field_name(param) else ""
+                    raise AdapterError(f"model call failed: {type(e).__name__}{field}") from None
                 if attempt == self.max_tries - 1:
                     raise AdapterError("model unavailable after retries") from None
                 self.sleep(0.5 * 2**attempt)
@@ -106,6 +127,13 @@ class OpenAICompatAdapter:
         ]
         usage = _usage(resp.usage)
         return Reply(text=msg.content, tool_calls=calls, usage=usage)
+
+
+def _field_name(param) -> bool:
+    """A request field name like reasoning_effort or messages[2].content, never free text."""
+    return isinstance(param, str) and 0 < len(param) <= 64 and all(
+        c.isalnum() or c in "_.[]" for c in param
+    )
 
 
 def _cached(message: dict) -> dict:
@@ -137,7 +165,7 @@ def build_adapter(
         if not key:
             raise AdapterError("OPENAI_API_KEY not set")
         return OpenAICompatAdapter(
-            cfg.model, cfg.base_url, key, max_tries=max_tries,
+            cfg.model, cfg.base_url, key, max_tries=max_tries, reasoning=cfg.reasoning,
             max_output_tokens=cfg.max_output_tokens,
         )  # fmt: skip
     if cfg.provider == "openrouter":

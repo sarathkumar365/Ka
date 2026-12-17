@@ -132,15 +132,22 @@ def test_only_pins_providers():
 def test_fallbacks_cache_and_reasoning_reach_the_body():
     fake = FakeClient([good()])
     a = OpenAICompatAdapter(
-        "m1", None, "k", client=fake, fallbacks=["m2"], cache=True, reasoning="high"
+        "m1", None, "k", client=fake, fallbacks=["m2"], cache=True, reasoning="high",
+        provider="openrouter",
     )
     a.complete([{"role": "system", "content": "S"}, {"role": "user", "content": "u"}], [])
     body = fake.last
     assert body["extra_body"]["models"] == ["m1", "m2"]
     assert body["extra_body"]["reasoning"] == {"effort": "high"}
     off = FakeClient([good()])
-    OpenAICompatAdapter("m", None, "k", client=off, reasoning="off").complete([], [])
+    OpenAICompatAdapter(
+        "m", None, "k", client=off, reasoning="off", provider="openrouter"
+    ).complete([], [])
     assert off.last["extra_body"]["reasoning"] == {"effort": "none"}  # OpenRouter's "thinking off"
+    direct = FakeClient([good()])  # OpenAI itself: top-level field, and tools need it off
+    OpenAICompatAdapter("m", None, "k", client=direct, reasoning="off").complete([], [])
+    assert direct.last["reasoning_effort"] == "none"
+    assert "extra_body" not in direct.last
     assert body["messages"][0]["content"][0] == {
         "type": "text", "text": "S", "cache_control": {"type": "ephemeral"}
     }
@@ -178,3 +185,23 @@ def test_output_cap_uses_each_providers_name_and_a_cut_reply_fails():
     cut.choices[0].finish_reason = "length"
     with pytest.raises(AdapterError, match="cut off"):
         adapter([cut], []).complete([{"role": "user", "content": "x"}], [])
+
+
+def test_openai_model_that_refuses_reasoning_effort_is_called_without_it():
+    refused = openai.BadRequestError(
+        "Unsupported parameter: 'reasoning_effort' sk-secret",
+        response=httpx.Response(400, request=REQ),
+        body={"param": "reasoning_effort"},
+    )
+    fake = FakeClient([refused, good(), good()])
+    a = OpenAICompatAdapter("m", None, "k", client=fake, reasoning="off")
+    assert a.complete([], []).text == "hi"
+    assert "reasoning_effort" not in fake.last and fake.calls == 2
+    a.complete([], [])  # remembered: no second refusal
+    assert "reasoning_effort" not in fake.last and fake.calls == 3
+    other = openai.BadRequestError(
+        "bad sk-secret", response=httpx.Response(400, request=REQ), body={"param": "tools"}
+    )
+    with pytest.raises(AdapterError) as err:
+        OpenAICompatAdapter("m", None, "k", client=FakeClient([other])).complete([], [])
+    assert str(err.value) == "model call failed: BadRequestError (field tools)"

@@ -42,7 +42,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-014 | Model | One small model does every job | medium | fixed |
 | KA-015 | Feedback | No eval cases for the behaviour failures above | high | fixed |
 | KA-016 | Voice | Short clip came back as the transcription prompt and was sent | medium | fixed |
-| KA-017 | Ops | OpenRouter key expired: private chats and their extraction fail | high | open |
+| KA-017 | Ops | OpenRouter key expired: private chats and their extraction fail | high | fixed |
 | KA-018 | Ops | Phone UI fixes not checked on a real iPhone | medium | fixed |
 | KA-019 | Feedback | Tracing not set up and no feedback on replies | medium | in-progress |
 | KA-020 | Prompt | Guardrail not held or not named every time on the current chat model | high | open |
@@ -59,6 +59,10 @@ here; any change that fixes one updates its status in the same commit.
 | KA-031 | Security | One small PDF or zip could exhaust the server's memory | critical | fixed |
 | KA-032 | Security | Loop interval floor and active-loop cap could be bypassed | high | fixed |
 | KA-033 | Security | No spend cap on model calls per account | high | fixed |
+| KA-034 | Model | Chat on OpenAI cannot use reasoning and tools together, so reasoning is forced off | medium | open |
+| KA-035 | Model | The example extraction fallback `glm-5.3-flash` fails because its reasoning cannot be turned off | medium | open |
+| KA-036 | Model | The example config's own grading and chat choices fail the family check | low | open |
+| KA-037 | Ops | A wrong model id in a category fails the whole call, fallbacks included, with no check at start | medium | open |
 
 ## Buckets
 
@@ -434,6 +438,63 @@ here; any change that fixes one updates its status in the same commit.
   `server/config.py`; picks in `config.example.yaml`); the private model route removed.
 - **Note:** Fix in 055745b. Model slugs are `set-me` until checked at setup.
 
+### KA-034 Chat on OpenAI cannot use reasoning and tools together, so reasoning is forced off
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-16
+- **Evidence:** the owner set the chat model to `gpt-6.1-terra` and every message failed. The
+  provider answers 400 on `/v1/chat/completions`: "Function tools with reasoning_effort are not
+  supported for gpt-6.1-terra in /v1/chat/completions. To use function tools, use /v1/responses or
+  set reasoning_effort to 'none'." Ka sends tools on every turn. Reproduced outside Ka with one
+  tool and the default effort; `none` worked, `low` failed.
+- **Update 2026-12-16:** the local chat model moved to OpenRouter (`openai/gpt-6.1-terra`), where
+  reasoning is left at the model default and a tool call passed. Whether reasoning and tools work
+  together there across a full chat is not checked.
+- **Workaround in place:** the openai adapter sends `reasoning_effort` as a top-level field, and
+  `config.yaml` sets `reasoning: off` for chat. Ka works, but the model never thinks before it
+  answers or picks a tool. This may weaken the "why" and multi-step answers in KA-026 and KA-029.
+- **Root cause:** `server/agent/adapters/openai_compat.py` only speaks chat completions. On OpenAI,
+  newer models allow reasoning together with tools only through the Responses API.
+- **Fix idea:** add a Responses API adapter for the `openai` provider (tool calls and results use
+  a different item format, so the agent loop needs a thin translation layer). Not tested yet.
+  Compare answers on the KA-026 and KA-029 chats with reasoning off and on before deciding it is
+  worth the work. OpenRouter models with reasoning and tools keep using chat completions.
+- **Related:** KA-014, KA-026, KA-029.
+
+### KA-035 The example extraction fallback `glm-5.3-flash` fails because its reasoning cannot be turned off
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-16
+- **Evidence:** a live call to `z-ai/glm-5.3-flash` with `reasoning: off`, the setting extraction
+  uses, returns 400 "Reasoning is mandatory for this endpoint and cannot be disabled." Other
+  models tried as replacements: `z-ai/glm-5.3-flashx` has no zero-data-retention endpoint
+  (400 "No endpoints found matching your data policy"), and `google/gemini-4-hydrogen` also forces
+  reasoning on. `openai/gpt-6-luna` and `deepseek/deepseek-v4-flash-0731` pass with both settings.
+- **Root cause:** `config.example.yaml` lists `GLM-5.3 Flash` as the second extraction fallback.
+  Extraction runs with reasoning off and zdr on, and the fallback was never called with those
+  settings. The fallback would fail exactly when the primary and first fallback are down.
+- **Workaround:** the local `config.yaml` uses `openai/gpt-6-luna` there.
+- **Fix idea:** change the comment and example in `config.example.yaml`; add a check that calls
+  each configured model once with its own settings (see KA-037).
+- **Related:** KA-014, KA-037.
+
+### KA-036 The example config's own grading and chat choices fail the family check
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-16
+- **Evidence:** with the example plan (grading Claude Opus 5.5, chat fallback Claude Sonnet 5.5)
+  load prints "models.grading shares a family with a models.chat fallback (anthropic)".
+- **Root cause:** the grading judge must differ in family from every chat model, fallbacks
+  included. The example comments choose Opus as judge and Sonnet as a chat fallback.
+- **Workaround:** the local `config.yaml` uses `moonshotai/kimi-k3.1-pro` as judge, with
+  `google/gemini-4-neon` as its fallback.
+- **Fix idea:** make the example plan consistent: pick a judge outside the chat families, or a
+  chat fallback outside the judge's family.
+- **Related:** KA-035.
+
 ## Feedback
 
 ### KA-015 No eval cases for the behaviour failures above
@@ -473,8 +534,11 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-017 OpenRouter key expired: private chats and their extraction fail
 
-- **Status:** open (owner action)
-- **Note:** still 401 on 2026-12-10, so the eval judge cannot run either.
+- **Status:** fixed (owner replaced the key, 2026-12-16; 13 live model calls then passed, see
+  KA-035). Not yet checked in a real chat.
+- **Note:** the key had expired, not run out of credit: a recharge alone did not help, only a new
+  key did (401 `API key expired` on 2026-12-16 after a top-up). Still 401 on 2026-12-10, so the
+  eval judge could not run either.
 - **Severity:** high
 - **Evidence:** OpenRouter returns 401. `config.yaml` `private_models` has only OpenRouter, so
   every private chat and its nightly extraction fail.
@@ -540,6 +604,23 @@ here; any change that fixes one updates its status in the same commit.
 - **Fix:** set `web_search: true` under `flags` and restart `ka serve`. Longer term, list the
   flag in the setup template or warn at start when a key is set and its flag is off.
 - **Related:** KA-024.
+
+### KA-037 A wrong model id in a category fails the whole call, fallbacks included, with no check at start
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-16
+- **Evidence:** a call with an id that does not exist as the primary and two valid fallbacks failed
+  with `BadRequestError`; OpenRouter did not move to the fallbacks. Failover for a real outage
+  (a provider down) was not tested.
+- **Root cause:** the config checks the shape of a category, not that its model ids exist, are
+  tool-capable and accept the category's settings (reasoning off, zdr). A typo or a retired id
+  shows up only when that category first runs, and `server/agent/adapters/openai_compat.py` turns
+  the provider message into the type name only, so the cause is hidden (KA-035 took a manual curl
+  to find).
+- **Fix idea:** `ka check` calls every configured model once with its own settings and prints the
+  provider's reason; run it from the setup script. Test failover with a real unavailable provider.
+- **Related:** KA-035, KA-017.
 
 ## Security
 

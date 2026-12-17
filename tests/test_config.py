@@ -39,6 +39,12 @@ def test_models_parse_and_unknown_provider_is_rejected(tmp_path):
     f.write_text("data_repo: /x\nmodels:\n  chat: {provider: bogus, model: m}\n")
     with pytest.raises(ConfigError):
         load_config(f)
+    # KA-034: OpenAI refuses tools with any effort but none, so only off loads
+    f.write_text("data_repo: /x\nmodels:\n  chat: {provider: openai, model: m, reasoning: off}\n")
+    assert load_config(f).models["chat"].reasoning == "off"
+    f.write_text("data_repo: /x\nmodels:\n  chat: {provider: openai, model: m, reasoning: low}\n")
+    with pytest.raises(ConfigError, match="reasoning: off only"):
+        load_config(f)
 
 
 def test_per_account_values_never_come_from_config(tmp_path):

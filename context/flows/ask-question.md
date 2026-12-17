@@ -42,6 +42,7 @@ flowchart TD
 | Approved write fails at apply | `failed: ...` back to model; nothing half-written |
 | 10 tool calls used | later calls get "step limit reached"; answer says where it stopped |
 | Provider down | `AdapterError` after retries; user message stays saved; chat continues |
+| Provider refuses a request field (400 with `param`) | `AdapterError` "model call failed: BadRequestError (field tools)": the type and the field name only, never the provider's message, which can echo keys. A refused `reasoning_effort` on OpenAI is dropped and the call repeated once instead |
 | Reply cut off at `max_output_tokens` (`finish_reason` "length") | `AdapterError` "the model's reply was cut off at the output limit", not half an answer |
 | Account used its model calls for today | `AdapterError` "daily limit of N model calls reached; it resets tomorrow" before the call is made (`server/usage.py`) |
 

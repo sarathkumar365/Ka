@@ -228,11 +228,18 @@ def _chat(args: argparse.Namespace) -> int:
 
 
 def _serve(args: argparse.Namespace) -> int:
+    import logging
+
     import uvicorn
 
     from server.agent.routing import build_job_factories
     from server.api.app import create_app
 
+    # Ka's own INFO lines (model fallbacks, job timings) reach stderr, so journald keeps them.
+    # httpx logs every outgoing URL at INFO, search queries included: keep it at WARNING.
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    for noisy in ("httpx", "httpx2", "httpcore"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     load_env()
     cfg = load_config()
     if not is_on(cfg, "web_ui"):

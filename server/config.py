@@ -53,15 +53,20 @@ class ModelConfig(BaseModel):
     only: list[str] = []  # OpenRouter only: allowed provider slugs, e.g. ["amazon-bedrock"]
     fallbacks: list[str] = []  # OpenRouter only: backup model ids, tried in order
     cache: bool = False  # mark the system prompt for prompt caching (Anthropic via OpenRouter)
-    # thinking effort, when supported; cheap jobs (classification, extraction) run with it off
+    # thinking effort, when supported (OpenAI and OpenRouter); cheap jobs (classification, extraction) run with it off
     reasoning: Literal["off", "low", "medium", "high"] | None = None
     max_output_tokens: int = Field(8000, ge=256)  # per call; reasoning tokens count too
 
     @model_validator(mode="after")
     def _zdr_needs_openrouter(self):
-        routed = self.zdr or self.only or self.fallbacks or self.cache or self.reasoning
+        routed = self.zdr or self.only or self.fallbacks or self.cache
         if routed and self.provider != "openrouter":
-            raise ValueError("zdr, only, fallbacks, cache and reasoning are OpenRouter options")
+            raise ValueError("zdr, only, fallbacks and cache are OpenRouter options")
+        if self.reasoning and self.provider == "ollama":
+            raise ValueError("reasoning is an OpenAI and OpenRouter option")
+        if self.provider == "openai" and self.reasoning not in (None, "off"):
+            # KA-034: OpenAI chat completions refuse tools with any effort but none
+            raise ValueError("provider openai takes reasoning: off only; use OpenRouter for more")
         return self
 
 
