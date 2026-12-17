@@ -23,7 +23,8 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 
 - **Status:** in-progress. Built behind flag `attachments` on branch `worktree-attachments` (commits
   88bedbc to the Task 8 docs commit); flow doc `flows/attachments/index.md`. Done after the owner's
-  iPhone check (spec success bar).
+  iPhone check (spec success bar). First real use on 17 Dec found KA-046 to KA-053 (paste, drag and
+  drop, reopened chats, phone formats, the turn claim); fixed on branch `worktree-turns`.
 - **What:** attach a photo or screenshot in the composer (camera or library on the phone); the
   chat model sees it with the message.
 - **Notes:**

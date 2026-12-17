@@ -74,11 +74,11 @@ here; any change that fixes one updates its status in the same commit.
 | KA-046 | Chat | Image missing when a chat is reopened on another device | medium | fixed |
 | KA-047 | Chat | No paste or drag and drop of files on a computer | medium | fixed |
 | KA-048 | Chat | Two thinking rings while Ka answers | low | fixed |
-| KA-049 | Chat | A chat turn's claim is not one transaction: empty chats, orphan files, double sends, lock lost on restart | high | open |
-| KA-050 | Chat | Photos are decoded in the server process, not the sandbox | medium | open |
-| KA-051 | Chat | Normal phone photo formats are refused (MPO, HEIC; also GIF, BMP, TIFF, AVIF) | medium | open |
-| KA-052 | Chat | A dictated message is sent without files that are still uploading | medium | open |
-| KA-053 | Chat | Old chats show broken images with attachments off; images re-read every model call; no budget for whole documents | low | open |
+| KA-049 | Chat | A chat turn's claim is not one transaction: empty chats, orphan files, double sends, lock lost on restart | high | fixed |
+| KA-050 | Chat | Photos are decoded in the server process, not the sandbox | medium | fixed |
+| KA-051 | Chat | Normal phone photo formats are refused (MPO, HEIC; also GIF, BMP, TIFF, AVIF) | medium | fixed |
+| KA-052 | Chat | A dictated message is sent without files that are still uploading | medium | fixed |
+| KA-053 | Chat | Old chats show broken images with attachments off; images re-read every model call; no budget for whole documents | low | fixed |
 
 ## Buckets
 
@@ -789,7 +789,7 @@ desktop, and by the review after it.
 
 ### KA-046 Image missing when a chat is reopened on another device
 
-- **Status:** fixed (`5b5f128`, 2026-12-17)
+- **Status:** fixed (`a1c4518`, 2026-12-17)
 - **Severity:** medium
 - **Found:** 2026-12-17
 - **Evidence:** C-20261217-fe2ae4bee3297f23: the stored user message carries its attachment and
@@ -800,7 +800,7 @@ desktop, and by the review after it.
 
 ### KA-047 No paste or drag and drop of files on a computer
 
-- **Status:** fixed (`5b5f128`, 2026-12-17)
+- **Status:** fixed (`a1c4518`, 2026-12-17)
 - **Severity:** medium
 - **Found:** 2026-12-17
 - **Evidence:** the owner on a desktop: pasting a screenshot or dropping a file did nothing. The
@@ -810,7 +810,7 @@ desktop, and by the review after it.
 
 ### KA-048 Two thinking rings while Ka answers
 
-- **Status:** fixed (`5b5f128`, 2026-12-17)
+- **Status:** fixed (`a1c4518`, 2026-12-17)
 - **Severity:** low
 - **Found:** 2026-12-17
 - **Evidence:** the owner's screenshot: one ring under the sent message (`pendingReply`, added
@@ -820,53 +820,58 @@ desktop, and by the review after it.
 
 ### KA-049 A chat turn's claim is not one transaction
 
-- **Status:** open
+- **Status:** fixed (`81cb89f`, `4b6dab3`, 2026-12-17)
 - **Severity:** high
 - **Found:** 2026-12-17
 - **Evidence:** `POST /api/chat` checks files, creates the chat, links the files and starts a
   thread that saves the message, with no transaction around them. On a throwaway server a failed
   turn left two files linked to a chat with no messages. A refused link leaves an empty chat; a
   repeated post runs a second turn; the one-turn-per-chat lock is in memory and lost on restart.
-- **Fix idea:** one `begin immediate` transaction saves the chat, the user message (with a
+- **Fix:** `Db.start_turn` claims the turn in one `begin immediate` transaction (chat, user message with `client_id`, file links with `message_id`, `turns` row); `POST /api/chat` uses it and the worker only adds the reply; running turns are cleared at start. A repeated `client_id` gets 409.
+- **Fix idea (as planned):** one `begin immediate` transaction saves the chat, the user message (with a
   browser-made id, unique per account), the file links and a turn row; the worker only adds the
   reply (spec `docs/superpowers/specs/2026-12-17-chat-turns-and-attachment-fixes-design.md`).
 
 ### KA-050 Photos are decoded in the server process, not the sandbox
 
-- **Status:** open
+- **Status:** fixed (`ea79728`, 2026-12-17)
 - **Severity:** medium
 - **Found:** 2026-12-17
 - **Evidence:** `server/attachments/ingest.py` runs PDFs and tables through `run_limited`, but
   `_image` runs in the request thread, so a crafted image can exhaust or crash the one process.
-- **Fix idea:** run `_image` through `run_limited` too (0.31 s against 0.15 s for 12 MP).
+- **Fix:** `save_upload` decodes images through `run_limited`.
+- **Fix idea (as planned):** run `_image` through `run_limited` too (0.31 s against 0.15 s for 12 MP).
 
 ### KA-051 Normal phone photo formats are refused
 
-- **Status:** open
+- **Status:** fixed (`ea79728`, 2026-12-17)
 - **Severity:** medium
 - **Found:** 2026-12-17
 - **Evidence:** only JPEG, PNG and WebP are accepted. Phone portrait shots are MPO; photos copied
   from an iPhone to a computer are HEIC.
-- **Fix idea:** accept MPO, GIF, BMP, TIFF, AVIF (Pillow) and HEIF (`pillow-heif`).
+- **Fix:** JPEG, MPO, PNG, WebP, GIF, BMP, TIFF, AVIF and HEIF (`pillow-heif`) are accepted.
+- **Fix idea (as planned):** accept MPO, GIF, BMP, TIFF, AVIF (Pillow) and HEIF (`pillow-heif`).
 
 ### KA-052 A dictated message is sent without files that are still uploading
 
-- **Status:** open
+- **Status:** fixed (`c597472`, 2026-12-17)
 - **Severity:** medium
 - **Found:** 2026-12-17
 - **Evidence:** `useDictation` calls `send` with the ready ids only and the chips are cleared, so
   a photo still uploading is dropped without a word.
-- **Fix idea:** the transcript waits for uploads; if one failed it goes into the box.
+- **Fix:** `dictationAction`: the words wait for uploads, then send, or go into the box if one failed.
+- **Fix idea (as planned):** the transcript waits for uploads; if one failed it goes into the box.
 
 ### KA-053 Smaller attachment gaps
 
-- **Status:** open
+- **Status:** fixed (`703c530`, `c597472`, 2026-12-17)
 - **Severity:** low
 - **Found:** 2026-12-17
 - **Evidence:** with flag `attachments` off, old chats show broken images (the content route is
   behind the flag); `expand` reads and encodes every image on each model call of a turn; any
   number of documents up to 12k characters go whole into one call.
-- **Fix idea:** names instead of images when off; one image cache per turn; a 40k-character
+- **Fix:** Names when the flag is off; one image cache per turn; `INLINE_BUDGET` 40,000 characters.
+- **Fix idea (as planned):** names instead of images when off; one image cache per turn; a 40k-character
   budget for whole documents.
 
 ## Security
