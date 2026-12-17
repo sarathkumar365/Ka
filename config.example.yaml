@@ -10,6 +10,7 @@ flags:
   movies: false
   loops: false
   voice: false
+  voice_wave: false  # live sound wave while dictating (needs voice)
   feedback: false
   local_models: false
   open_signup: false  # off: only the first account can sign up

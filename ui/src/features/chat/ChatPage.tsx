@@ -70,6 +70,7 @@ export function ChatPage() {
   const { data: onboarding } = useQuery({ queryKey: keys.onboarding, queryFn: api.onboardingStatus, retry: false })
   const { data: settings } = useQuery({ queryKey: keys.settings, queryFn: api.settings })
   const voiceOn = settings?.flags.voice === true
+  const waveOn = voiceOn && settings?.flags.voice_wave === true
   const feedbackOn = settings?.flags.feedback === true
   const attachOn = settings?.flags.attachments === true
   const [state, dispatch] = useReducer(reduce, initialState)
@@ -201,7 +202,7 @@ export function ChatPage() {
     heard.current = null
     settle(text)
   }, [files.uploading, settle])
-  const dictation = useDictation(settle, (message) => dispatch({ type: 'error', message }))
+  const dictation = useDictation(settle, (message) => dispatch({ type: 'error', message }), waveOn)
   const { discard } = dictation
   // a clip from one chat must never post into the next one
   useEffect(() => discard(), [id, discard])
@@ -359,7 +360,16 @@ export function ChatPage() {
         placeholder={placeholderFor(state.phase, !empty, lastTool, dictation.state, dictation.seconds)}
         chrome={!empty || busy || dictating ? 'on' : typing ? 'off' : 'dim'}
         onFocusChange={setTyping}
-        voice={voiceOn ? { state: dictation.state, onToggle: dictation.toggle, onDiscard: discard } : undefined}
+        voice={
+          voiceOn
+            ? {
+                state: dictation.state,
+                onToggle: dictation.toggle,
+                onDiscard: discard,
+                level: waveOn ? dictation.level : undefined,
+              }
+            : undefined
+        }
         fill={fill}
         attach={
           attachOn

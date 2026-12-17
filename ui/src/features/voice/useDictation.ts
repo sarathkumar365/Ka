@@ -8,7 +8,11 @@ const UPLOAD_MS = 90_000 // a stalled connection in the car must end in a retry,
 const RETRY = "Couldn't send the recording. Tap the mic to try again."
 
 /** Tap to record, tap to stop; the transcript goes straight to `onText` (no review step). */
-export function useDictation(onText: (text: string) => void, onNotice: (text: string) => void) {
+export function useDictation(
+  onText: (text: string) => void,
+  onNotice: (text: string) => void,
+  wave = false, // flag voice_wave: read the mic level for the live wave
+) {
   const [state, dispatch] = useReducer(dictate, { s: 'idle' } as Dictation)
   const [seconds, setSeconds] = useState(0)
   const rec = useRef<Recording | null>(null)
@@ -40,7 +44,13 @@ export function useDictation(onText: (text: string) => void, onNotice: (text: st
     const d = live.current
     if (d.s === 'idle') {
       dispatch({ t: 'start' })
-      startRecording().then(
+      // made here, inside the tap: iOS keeps an AudioContext made after an await silent
+      let audio: AudioContext | undefined
+      if (wave && typeof AudioContext !== 'undefined') {
+        audio = new AudioContext()
+        void audio.resume().catch(() => {})
+      }
+      startRecording(audio).then(
         (r) => {
           if (live.current.s !== 'starting') return r.cancel() // dropped while the mic opened
           rec.current = r
@@ -49,6 +59,7 @@ export function useDictation(onText: (text: string) => void, onNotice: (text: st
           dispatch({ t: 'started', at: since.current })
         },
         (e) => {
+          void audio?.close().catch(() => {})
           dispatch({ t: 'reset' })
           cb.current.onNotice(micError(e))
         },
@@ -56,7 +67,7 @@ export function useDictation(onText: (text: string) => void, onNotice: (text: st
     } else if (d.s === 'starting') discard() // the mic is slow to open: the tap cancels it
     else if (d.s === 'recording') void stop()
     else if (d.s === 'failed') dispatch({ t: 'retry' })
-  }, [stop, discard])
+  }, [stop, discard, wave])
 
 
   // Ticker and the two-minute cap.
@@ -130,5 +141,7 @@ export function useDictation(onText: (text: string) => void, onNotice: (text: st
     [],
   )
 
-  return { state, seconds, toggle, discard }
+  const level = useCallback(() => rec.current?.level() ?? 0, [])
+
+  return { state, seconds, toggle, discard, level }
 }

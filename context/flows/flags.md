@@ -28,6 +28,7 @@ flowchart LR
 | CLI command allowed | `server/cli.py` |
 | Sign-up after the first account | `open_signup`, checked in `server/api/auth.py` `_signup_open` |
 | Images and files in chat | `attachments`: routes, `files_read`/`files_search`, the paperclip in the composer ([attachments](attachments/index.md)) |
+| Live wave while dictating | `voice_wave` (needs `voice`): read in `ChatPage`, which passes `wave` to `useDictation` and `level` to the composer ([voice](voice/index.md)) |
 
 ## Why this way
 

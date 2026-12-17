@@ -25,6 +25,7 @@ FLAGS: dict[str, FlagInfo] = {
     "movies": FlagInfo("Movies toolkit (TMDB)"),
     "loops": FlagInfo("Scheduled tasks that run on their own"),
     "voice": FlagInfo("Mic button in chat: speak a message to Ka"),
+    "voice_wave": FlagInfo("Live sound wave while dictating (needs voice)"),
     "feedback": FlagInfo("Thumbs up and down on Ka replies, sent to Langfuse as scores"),
     "local_models": FlagInfo("Local model mode: try models running on this machine (experiment)"),
     "open_signup": FlagInfo("Anyone can create an account; off: only the first account"),

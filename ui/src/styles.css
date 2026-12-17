@@ -159,6 +159,8 @@ button:disabled { cursor: default; }
 .composer[data-busy="true"] button { opacity: .3; }
 .composer .mic[data-state="starting"], .composer .mic[data-state="recording"] { color: var(--lapis-hi); }
 .composer .mic:disabled { opacity: .3; }
+/* dictation wave (flag voice_wave): after "Listening 0:07", before the paperclip and mic */
+.composer .wave { position: absolute; z-index: 2; left: 150px; right: 110px; top: 16px; height: 24px; width: calc(100% - 260px); color: var(--t2); pointer-events: none; }
 /* attachments (flag attachments): paperclip left of send, picked files as chips above the box */
 .composer[data-attach="true"] input { padding-right: 104px; }
 .composer button.attach { right: 50px; }

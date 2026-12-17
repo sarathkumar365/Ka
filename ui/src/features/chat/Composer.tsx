@@ -3,6 +3,7 @@ import { registerDraft, takeDraft } from '../auth/session'
 import { Icon } from '../../lib/icons'
 import type { Dictation } from '../voice/dictation'
 import { MicButton } from '../voice/MicButton'
+import { Wave } from '../voice/Wave'
 import { ACCEPT, filesFrom, type PendingAttachment } from './attachments'
 import { PendingChips } from './AttachmentChips'
 
@@ -35,7 +36,7 @@ export function Composer({
   /** focused, or still holding text after losing focus: the design's "typing" phase */
   onFocusChange: (typing: boolean) => void
   /** present only while flag voice is on: the mic takes the send button's place in an empty box */
-  voice?: { state: Dictation; onToggle: () => void; onDiscard: () => void }
+  voice?: { state: Dictation; onToggle: () => void; onDiscard: () => void; level?: () => number }
   /** present only while flag attachments is on: paperclip, picker and chips */
   attach?: ComposerAttach
   /** words to put in the box (a dictated message that could not be sent); a new key refills */
@@ -81,6 +82,9 @@ export function Composer({
       data-attach={attach !== undefined}
     >
       {attach && <PendingChips items={attach.items} onRemove={attach.onRemove} />}
+      {voice?.level && (voice.state.s === 'recording' || voice.state.s === 'sending') && (
+        <Wave level={voice.level} frozen={voice.state.s !== 'recording'} />
+      )}
       <input
         type="text"
         aria-label="Message Ka"
