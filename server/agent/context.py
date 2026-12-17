@@ -1,5 +1,6 @@
 """What each model call sees beyond the stored history, and what earlier turns let a tool do."""
 
+import html
 import re
 
 # Tools whose results are search hits: their links are safe to open, and they are dropped later.
@@ -11,7 +12,7 @@ REMOVED = "[web results from an earlier turn removed]"
 def wrap_untrusted(source: str, payload: str) -> str:
     """Mark outside text as data. The payload cannot close the tag early."""
     safe = payload.replace("</untrusted", "<\\/untrusted")
-    return f'<untrusted source="{source}">{safe}</untrusted>'
+    return f'<untrusted source="{html.escape(source)}">{safe}</untrusted>'
 
 
 def compact_history(messages: list[dict], current_turn_start: int) -> list[dict]:
@@ -51,7 +52,8 @@ def _tool_names(messages: list[dict]) -> dict[str, str]:
 
 
 def conversation_read_untrusted(messages: list[dict]) -> bool:
-    """A tool in this conversation already returned outside text (web, statements, movies).
+    """Outside text is in this conversation: an attached file, or a tool that returned some
+    (web, statements, movies).
 
     Only calls with a stored result count: the call being run right now is in the history too."""
     from server.agent.tools.registry import REGISTRY
@@ -64,6 +66,8 @@ def conversation_read_untrusted(messages: list[dict]) -> bool:
         for m in messages
         if m.get("role") == "tool" and m.get("content") != INTERRUPTED
     }
+    if any(m.get("attachments") for m in messages):  # attached files are outside text too
+        return True
     return any(
         names[i] in REGISTRY and REGISTRY[names[i]].untrusted for i in done if i in names
     )

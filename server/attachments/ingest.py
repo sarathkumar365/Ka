@@ -70,7 +70,8 @@ def _image(name: str, data: bytes) -> tuple[bytes, str, str]:
             else:
                 img.convert("RGB").save(out, "JPEG", quality=85)
             return out.getvalue(), mime, ext
-    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        # SyntaxError: Pillow's verify() on a damaged PNG chunk
         raise AttachmentError(f"{name}: unsupported image type") from None
 
 

@@ -16,6 +16,13 @@ SCANNED = "file {name} has no text layer (scanned?) and the current model cannot
 MISSING = "[file {name} is no longer available]"
 
 
+def clean_name(name: str) -> str:
+    """A file name safe to show the model: no markup characters, quotes or line breaks."""
+    kept = "".join(" " if ch.isspace() or not ch.isprintable() else ch for ch in name)
+    kept = "".join(ch for ch in kept if ch not in '<>"`')
+    return " ".join(kept.split())[:200] or "file"
+
+
 def has_attachments(messages: list[dict]) -> bool:
     return any(m.get("attachments") for m in messages)
 
@@ -42,7 +49,7 @@ def _image_part(cfg: Config, path: str, mime: str) -> dict | None:
 
 
 def _document(cfg: Config, a: Attachment, shown: set[str]) -> list[dict]:
-    head = f"file {a.name} (id {a.id})"
+    head = f"file {clean_name(a.name)} (id {a.id})"
     if a.chars == 0:
         if a.page_images and sees_images(cfg):
             pages = [
@@ -53,12 +60,12 @@ def _document(cfg: Config, a: Attachment, shown: set[str]) -> list[dict]:
             pages = [p for p in pages if p is not None]
             if pages:
                 return [_text(f"{head}: scanned, pages 1 to {len(pages)} as images"), *pages]
-        return [_text(SCANNED.format(name=a.name))]
+        return [_text(SCANNED.format(name=clean_name(a.name)))]
     try:
         text = (cfg.attachments_dir / f"{a.id}.txt").read_text(encoding="utf-8")
     except OSError:
-        return [_text(MISSING.format(name=a.name))]
-    source = f"file:{a.name}"
+        return [_text(MISSING.format(name=clean_name(a.name)))]
+    source = f"file:{clean_name(a.name)}"
     if a.chars <= INLINE_CHARS:
         return [_text(f"{head}:\n{wrap_untrusted(source, text)}")]
     outline = (
@@ -106,15 +113,15 @@ def expand(messages: list[dict], db: Db, cfg: Config) -> list[dict]:
         for ref in refs:
             a = rows.get(ref["id"])
             if a is None:
-                parts.append(_text(MISSING.format(name=ref.get("name", "file"))))
+                parts.append(_text(MISSING.format(name=clean_name(ref.get("name", "file")))))
             elif a.kind == "document":
                 parts += _document(cfg, a, shown)
             elif not vision:
-                parts.append(_text(NO_VISION.format(name=a.name)))
+                parts.append(_text(NO_VISION.format(name=clean_name(a.name))))
             elif a.id not in shown:
-                parts.append(_text(OLD_IMAGE.format(name=a.name)))
+                parts.append(_text(OLD_IMAGE.format(name=clean_name(a.name))))
             else:
                 part = _image_part(cfg, a.path, a.mime)
-                parts.append(part or _text(MISSING.format(name=a.name)))
+                parts.append(part or _text(MISSING.format(name=clean_name(a.name))))
         out.append({k: v for k, v in m.items() if k != "attachments"} | {"content": parts})
     return out

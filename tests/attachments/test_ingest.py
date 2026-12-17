@@ -103,3 +103,14 @@ def test_statement_accepted_and_flagged(cfg, db, tmp_path):
     build_statement(path, StatementSpec(rows=rows))
     a = save_upload(cfg, db, "st.pdf", path.read_bytes(), NOW)
     assert a.statement and a.chars > 0
+
+
+def test_corrupt_png_is_refused_not_a_crash(cfg, db):
+    buf = io.BytesIO()
+    Image.new("RGB", (40, 40), "red").save(buf, "PNG")
+    data = bytearray(buf.getvalue())
+    idat = data.index(b"IDAT")
+    data[idat + 6] ^= 0xFF  # damage the compressed pixels, so the chunk checksum no longer matches
+    with pytest.raises(AttachmentError, match="unsupported image type"):
+        save_upload(cfg, db, "bad.png", bytes(data), NOW)
+    assert not any(cfg.attachments_dir.glob("*")) if cfg.attachments_dir.exists() else True

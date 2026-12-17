@@ -9,7 +9,8 @@ Part of [attachments](index.md).
 | Upload over 10 MB by content-length | 413 before the body is read (`UPLOAD_PATHS` in `server/api/app.py`) |
 | Upload never sent | row and file deleted after 24 hours |
 | Bank statement attached | read like any PDF; the chat is marked private |
-| GIF, HEIC from a desktop, or a renamed non-image | 400 "NAME: unsupported image type"; nothing saved |
+| GIF, HEIC from a desktop, a renamed non-image, or a damaged PNG | 400 "NAME: unsupported image type"; nothing saved |
+| File name with markup or quotes | shown to the model cleaned; the chip shows it as typed |
 | Over 10 MB, empty, unknown type | refused with the reason |
 | Scanned PDF | first 4 pages kept as images; text length 0 |
 | `files_read` on another chat's file or an unsent upload | "no such file in this chat" |

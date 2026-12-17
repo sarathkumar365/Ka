@@ -87,3 +87,23 @@ def test_model_span_after_a_finance_tool_carries_no_content(ctx, memory_exporter
     models = [s for s in memory_exporter.get_finished_spans() if s.name == "model"]
     assert ctx.db.is_private(cid)  # the marker stays: same model, but the chat is finance now
     assert "langfuse.observation.input" not in models[-1].attributes
+
+
+def test_chat_with_attachment_traces_no_content(ctx, memory_exporter):
+    from tests.attachments.test_expand import add_doc
+
+    ctx.config = ctx.config.model_copy(update={"flags": {**ctx.config.flags, "attachments": True}})
+    ctx.db = Db(":memory:", "avery")
+    cid = ctx.db.new_conversation(NOW())
+    ref = add_doc(ctx.config, ctx.db, "A-0000000000000002", "payslip: net 4100.00")
+    ctx.db.bind_attachments([ref["id"]], cid)
+    search = '{"attachment_id": "A-0000000000000002", "query": "net"}'
+    replies = [Reply(tool_calls=[ToolCall("1", "files_search", search)]), Reply(text="net 4100.00")]
+    chat = tracing.TracedAdapter(FakeAdapter(replies), task="chat")
+    run_turn("my net pay?", conv_id=cid, db=ctx.db, adapter=chat, ctx=ctx,
+             approve=lambda p: True, now=NOW, attachments=[ref])
+    spans = memory_exporter.get_finished_spans()
+    assert any(s.name == "tool:files_search" for s in spans)
+    for s in spans:
+        assert "langfuse.observation.input" not in s.attributes, s.name
+        assert "langfuse.observation.output" not in s.attributes, s.name
