@@ -48,6 +48,10 @@ Each model call rebuilds the user messages that carry attachments as multi-part 
 
 **Taint.** Attached text is outside text, like a web page. A turn whose message brings attachments starts tainted (risky tools blocked), and attachments from earlier turns block `remember`, so a planted line cannot save a memory without the owner's approval.
 
+## Reading long files (`server/toolkits/core/files.py`)
+
+`files_read(attachment_id, part)` returns one 8,000-character part; `files_search(attachment_id, query)` returns up to 20 matching lines (case ignored) with their part number, so the model can jump to the part. Both are safe, untrusted (results wrapped and taint the turn), behind flag `attachments`, and work only on documents bound to the current conversation: another chat's file, an unsent upload or an image answer "no such file in this chat".
+
 ## Vision
 
 `ModelConfig.vision` (default false) says the chat model takes images. Images are sent only when it is true and `model_mode` is `vendor`; otherwise the model is told the image is attached but it cannot see it, so it says so instead of guessing.
@@ -62,6 +66,8 @@ Each model call rebuilds the user messages that carry attachments as multi-part 
 | GIF, HEIC from a desktop, or a renamed non-image | 400 "NAME: unsupported image type"; nothing saved |
 | Over 10 MB, empty, unknown type | refused with the reason |
 | Scanned PDF | first 4 pages kept as images; text length 0 |
+| `files_read` on another chat's file or an unsent upload | "no such file in this chat" |
+| `files_read` part out of range | "part must be 1 to N" |
 | Spreadsheet or PDF that breaks the reader | "could not be read (TypeName)"; nothing saved |
 
 Interview questions: none yet.

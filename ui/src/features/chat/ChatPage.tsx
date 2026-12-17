@@ -33,6 +33,8 @@ const RUNNING: Record<string, string> = {
   propose_memory: 'Preparing a memory',
   remember: 'Preparing a memory',
   finance_import_statement: 'Preparing a statement import',
+  files_read: 'Reading a file',
+  files_search: 'Searching a file',
   // names before the finance_ prefix, still in older saved chats
   search_transactions: 'Searching transactions',
   sum_transactions: 'Adding up transactions',

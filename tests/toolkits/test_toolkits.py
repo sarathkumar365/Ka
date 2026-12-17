@@ -100,7 +100,8 @@ def test_core_is_small(ctx):
 
     cfg_all_on = ctx.config.model_copy(update={"flags": dict.fromkeys(FLAGS, True)})
     assert {t.name for t in visible_tools(cfg_all_on, [])} == {
-        "web_search", "fetch_page", "remember", "propose_memory", "read_memory", "load_toolkit"
+        "web_search", "fetch_page", "remember", "propose_memory", "read_memory", "load_toolkit",
+        "files_read", "files_search",
     }  # fmt: skip
 
 

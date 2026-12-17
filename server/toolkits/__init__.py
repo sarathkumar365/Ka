@@ -1,6 +1,6 @@
 """Toolkits: core (always loaded) plus packs the agent loads on demand. Importing registers tools."""
 
-from .core import memory, toolkit, web, write  # noqa: F401
+from .core import files, memory, toolkit, web, write  # noqa: F401
 from .finance import tools as finance_tools  # noqa: F401
 from .jobs import tools as jobs_tools  # noqa: F401
 from .loops import tools as loops_tools  # noqa: F401

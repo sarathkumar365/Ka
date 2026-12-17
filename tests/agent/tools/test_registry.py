@@ -28,6 +28,7 @@ def test_validates_args_serialises_money_and_rejects_unknown(monkeypatch):
 EXPECTED_RISK = {
     "load_toolkit": "safe", "web_search": "safe", "fetch_page": "safe", "read_memory": "safe",
     "remember": "risky", "propose_memory": "risky",
+    "files_read": "safe", "files_search": "safe",
     "profile_get": "safe", "profile_work_history": "safe", "profile_search": "safe",
     "profile_search_conversations": "safe", "profile_propose_change": "risky",
     "loops_schedule_task": "risky",
