@@ -1,4 +1,4 @@
-"""Check, store and read one uploaded file (flag attachments). Uploads are untrusted: images are
+"""Check, store and read one uploaded file. Uploads are untrusted: images are
 decoded and re-encoded, documents are read in the sandbox."""
 
 import io

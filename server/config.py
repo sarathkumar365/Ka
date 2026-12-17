@@ -56,7 +56,7 @@ class ModelConfig(BaseModel):
     # thinking effort, when supported (OpenAI and OpenRouter); cheap jobs (classification, extraction) run with it off
     reasoning: Literal["off", "low", "medium", "high"] | None = None
     max_output_tokens: int = Field(8000, ge=256)  # per call; reasoning tokens count too
-    # takes images (flag attachments); true only if every listed fallback takes images too
+    # takes images; true only if every listed fallback takes images too
     vision: bool = False
 
     @model_validator(mode="after")
@@ -220,7 +220,7 @@ class Config(BaseModel):
 
     @property
     def attachments_dir(self) -> Path:
-        """Files attached in chat (flag attachments); under local/, never committed."""
+        """Files attached in chat; under local/, never committed."""
         return self.data_repo / "local" / "attachments"
 
 

@@ -27,7 +27,7 @@ models:
      zdr: true}
   chat:  # the main chat loop and tool use
     # GPT-6.1 Terra; fallbacks: GLM-5.3, Claude Sonnet 5.5
-    # vision: true sends attached images (flag attachments). Set it only if the model AND every
+    # vision: true sends attached images. Set it only if the model AND every
     # fallback take images; GLM-5.3 is text-only, so drop it from fallbacks first.
     {provider: openrouter, model: "set-me", fallbacks: ["set-me", "set-me"], cache: true,
      zdr: true, vision: false}
@@ -52,7 +52,7 @@ model_mode: vendor
 # In local mode, list the local model at 0 so loops do not stop on free calls.
 # prices:
 #   set-me: {input_per_m: 0.15, output_per_m: 0.60}
-# Speech-to-text for the chat mic (flag voice), key from OPENAI_API_KEY. base_url can later point
+# Speech-to-text for the chat mic, key from OPENAI_API_KEY. base_url can later point
 # at a local OpenAI-compatible Whisper server.
 # voice: {provider: openai, model: "gpt-4o-mini-transcribe", language: en}
 extraction: {every_hours: 1}  # how often the memory extraction runs (1-24)

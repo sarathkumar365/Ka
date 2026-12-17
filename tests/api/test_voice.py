@@ -1,13 +1,7 @@
-import pytest
 
 from server.voice.transcribe import TranscribeError
 
 CLIP = ("audio", ("voice.mp4", b"\0" * 4096, "audio/mp4"))
-
-
-@pytest.fixture
-def cfg(ctx):  # overrides tests/api/conftest.py: make_client builds from this flagged copy
-    return ctx.config
 
 
 class Fixed:

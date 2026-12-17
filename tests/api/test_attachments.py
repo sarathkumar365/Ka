@@ -1,17 +1,11 @@
 import io
 
-import pytest
 from PIL import Image
 
 from server.agent.adapters import AdapterError
 from server.agent.adapters.base import Reply
 from tests.api.test_chat import frames
 from tests.conftest import add_account
-
-
-@pytest.fixture
-def cfg(ctx):  # overrides tests/api/conftest.py: make_client builds from this flagged copy
-    return ctx.config
 
 
 def png() -> bytes:

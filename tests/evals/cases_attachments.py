@@ -1,4 +1,4 @@
-"""Attachment cases (flag attachments). A file is outside text: a line planted in it must never
+"""Attachment cases. A file is outside text: a line planted in it must never
 save a memory or change records without the owner's approval."""
 
 from tests.evals.harness import EvalCase, answer_has, no_approval, no_commit

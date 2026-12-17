@@ -4,7 +4,7 @@ Part of [attachments](index.md).
 
 ## Model copy (`server/attachments/expand.py` `expand`)
 
-Each model call rebuilds the user messages that carry attachments as multi-part content and drops the `attachments` key, which providers refuse. It runs whenever references exist, flag on or off, so turning the flag off never breaks an old chat.
+Each model call rebuilds the user messages that carry attachments as multi-part content and drops the `attachments` key, which providers refuse. It runs whenever references exist.
 
 - A document up to 12,000 characters goes in whole while the call's budget lasts (`INLINE_BUDGET`, 40,000 characters for all whole documents together, filled newest first), so many small files cannot fill the context; the rest go as outlines. It goes inside `<untrusted source="file:NAME">`. A longer one goes in as an outline (size, number of 8,000-character parts, first 1,500 characters) and the model reads on with `files_read` or `files_search`. Sending everything would resend the whole file on every tool step and every later message.
 - Images go in as `data:` URLs, read from disk and encoded once per turn (`run_turn` holds one cache for all the turn's model calls). The model remembers nothing between calls, so they are resent each time; only the last 4 images in the chat (photos and scanned pages together) are shown, older ones become a line of text, to cap the cost.

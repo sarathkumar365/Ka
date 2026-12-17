@@ -35,9 +35,9 @@ export function Composer({
   chrome: 'on' | 'dim' | 'off'
   /** focused, or still holding text after losing focus: the design's "typing" phase */
   onFocusChange: (typing: boolean) => void
-  /** present only while flag voice is on: the mic takes the send button's place in an empty box */
+  /** present only when speech-to-text can run (`voice_ready`): the mic takes the send button's place in an empty box */
   voice?: { state: Dictation; onToggle: () => void; onDiscard: () => void; level?: () => number }
-  /** present only while flag attachments is on: paperclip, picker and chips */
+  /** paperclip, picker and chips */
   attach?: ComposerAttach
   /** words to put in the box (a dictated message that could not be sent); a new key refills */
   fill?: { text: string; key: number }

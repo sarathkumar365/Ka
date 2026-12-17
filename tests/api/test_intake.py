@@ -31,17 +31,15 @@ GOOD = json.dumps(
 
 @pytest.fixture
 def on(cfg, make_client):
-    flagged = cfg
-
     def make(**kw):
         from fastapi.testclient import TestClient
 
         from server.api.app import create_app
 
-        app = create_app(flagged, lambda: FakeAdapter([Reply(text=GOOD)] * 4), **kw)
+        app = create_app(cfg, lambda: FakeAdapter([Reply(text=GOOD)] * 4), **kw)
         c = TestClient(app, base_url="http://localhost")
-        c.cookies.set("ka_session", add_account(flagged))
-        c.cfg = flagged
+        c.cookies.set("ka_session", add_account(cfg))
+        c.cfg = cfg
         return c
 
     return make

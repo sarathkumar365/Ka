@@ -20,7 +20,7 @@ A turn runs inside `turn_span`, which now yields the 32-hex trace id (None when 
 
 ## UI
 
-`ui/src/features/chat/Feedback.tsx` renders under a reply when `settings.flags.feedback` is on. It shows only under the last assistant text of a turn (the answer): earlier text before a tool call also has a message id but is not what the owner rates. Ids come from the `answer` frame live and from `items[].id` on reload; `items[].feedback` seeds the selected thumb and note. The thumb shows selected at once and reverts if the save fails. The note box stays closed until "Add a note" is tapped, and exists only after a thumbs down.
+`ui/src/features/chat/Feedback.tsx` renders under every reply. It shows only under the last assistant text of a turn (the answer): earlier text before a tool call also has a message id but is not what the owner rates. Ids come from the `answer` frame live and from `items[].id` on reload; `items[].feedback` seeds the selected thumb and note. The thumb shows selected at once and reverts if the save fails. The note box stays closed until "Add a note" is tapped, and exists only after a thumbs down.
 
 ## Why this way
 

@@ -37,7 +37,7 @@ UPLOAD_PATHS = {
     "/api/attachments": 10 * 1024 * 1024 + 64 * 1024,  # attachments MAX_BYTES plus form overhead
 }
 SECURITY_HEADERS = {
-    # blob: for previews of photos picked in the composer (flag attachments); made by the page
+    # blob: for previews of photos picked in the composer; made by the page
     "Content-Security-Policy": "default-src 'self'; img-src 'self' data: blob:; "
     "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
@@ -85,13 +85,12 @@ def create_app(
         traced_factory(cfg, classification_factory, "classification") or adapter_factory
     )
     jobs = _jobs(cfg, extraction_factory) if start_scheduler else []
-    run_loops = start_scheduler
-    if run_loops:
+    if start_scheduler:
         from server.scheduler import ScheduledJob
 
         jobs.append(ScheduledJob("loop_watchdog", {"trigger": "interval", "minutes": 15},
                                  for_each_account(cfg, _watch, "loop_watchdog")))  # fmt: skip
-    lifespan = _lifespan(cfg, jobs, loop_factory if run_loops else None)
+    lifespan = _lifespan(cfg, jobs, loop_factory if start_scheduler else None)
     app = FastAPI(title="Ka", docs_url=None, redoc_url=None, lifespan=lifespan)
     allowed = {"127.0.0.1", "localhost", *cfg.ui_hosts}
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=sorted(allowed))

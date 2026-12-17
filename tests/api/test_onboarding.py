@@ -9,8 +9,7 @@ from server.store.db import Db
 from tests.conftest import add_account
 
 
-def client_for(cfg, intake=True) -> TestClient:
-    cfg = cfg.model_copy(update={"flags": {"intake": intake}})
+def client_for(cfg) -> TestClient:
     c = TestClient(create_app(cfg, lambda: FakeAdapter([])), base_url="http://localhost")
     c.cookies.set("ka_session", add_account(cfg))
     return c

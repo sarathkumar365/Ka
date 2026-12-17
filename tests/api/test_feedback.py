@@ -10,11 +10,6 @@ ENV = {"LANGFUSE_PUBLIC_KEY": "pk", "LANGFUSE_SECRET_KEY": "sk"}
 
 
 @pytest.fixture
-def cfg(ctx):  # overrides tests/api/conftest.py: make_client builds from this flagged copy
-    return ctx.config
-
-
-@pytest.fixture
 def reply(db):
     conv = db.new_conversation(NOW)
     return db.add_message(conv, {"role": "assistant", "content": "Hi"}, NOW, "a" * 32), conv

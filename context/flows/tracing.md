@@ -19,7 +19,7 @@ flowchart LR
 
 ## Post-build setup (owner)
 
-Full steps, with Langfuse's minimum VM (4 cores, 16 GiB, checked 27 Nov 2026) and the hand checks, are in `Docs/post-build-setup.md` step 5. In short: Docker Compose on the home server over Tailscale, keys in `.env`, flags `tracing` and `feedback` on.
+Full steps, with Langfuse's minimum VM (4 cores, 16 GiB, checked 27 Nov 2026) and the hand checks, are in `Docs/post-build-setup.md` step 5. In short: Docker Compose on the home server over Tailscale, keys in `.env`, flag `tracing` on (feedback is always on).
 
 ## Feedback scores
 

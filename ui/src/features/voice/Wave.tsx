@@ -5,7 +5,7 @@ const STEP_MS = 50 // one new bar every 50 ms
 const BAR = 3 // px wide
 const GAP = 2
 
-/** Live wave while dictating (flag voice_wave): newest bar on the right, tall while speaking,
+/** Live wave while dictating: newest bar on the right, tall while speaking,
  *  dots in a pause. Drawn on a canvas in requestAnimationFrame, so no React render per bar.
  *  `frozen` (the clip is uploading) keeps the last picture. */
 export function Wave({ level, frozen }: { level: () => number; frozen: boolean }) {

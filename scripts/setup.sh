@@ -154,10 +154,6 @@ else
   cat > config.yaml <<EOF
 data_repo: $DATA
 flags:
-  web_ui: true
-  intake: true
-  nightly_extraction: false
-  category_suggestions: false
   google: false
 ui_hosts: []  # filled in by this script when Tailscale is running
 models:
