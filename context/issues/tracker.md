@@ -59,13 +59,18 @@ here; any change that fixes one updates its status in the same commit.
 | KA-031 | Security | One small PDF or zip could exhaust the server's memory | critical | fixed |
 | KA-032 | Security | Loop interval floor and active-loop cap could be bypassed | high | fixed |
 | KA-033 | Security | No spend cap on model calls per account | high | fixed |
-| KA-034 | Model | Chat on OpenAI cannot use reasoning and tools together, so reasoning is forced off | medium | open |
+| KA-034 | Model | Chat on OpenAI cannot use reasoning and tools together, so reasoning is forced off | medium | in-progress |
 | KA-035 | Model | The example extraction fallback `glm-5.3-flash` fails because its reasoning cannot be turned off | medium | open |
 | KA-036 | Model | The example config's own grading and chat choices fail the family check | low | open |
 | KA-037 | Ops | A wrong model id in a category fails the whole call, fallbacks included, with no check at start | medium | open |
 | KA-038 | Tools | Opening the owner's own link asks for approval, and the card says "nothing is added to your records" | medium | open |
 | KA-039 | Prompt | Ka denies an approval step it cannot see, and states it as fact | medium | open |
 | KA-040 | Feedback | Live evals passed 39 of 39 while real chats the same day found eight new issues | high | open |
+| KA-041 | Tools | `loops_schedule_task` hides its trigger types, so the model guesses and every call fails | medium | open |
+| KA-042 | Tools | No one-time reminder: loops only repeat, need approval and cannot alert the phone | medium | open |
+| KA-043 | Ops | Server log kept every outgoing URL, search queries included | medium | fixed |
+| KA-044 | Ops | Only `ka serve` sets up logging; other commands drop INFO lines | low | open |
+| KA-045 | Ops | Every restart of `ka.service` is logged as a failure | low | open |
 
 ## Buckets
 
@@ -307,6 +312,39 @@ here; any change that fixes one updates its status in the same commit.
   Prompt principle: when asked about its own actions, Ka says what it can see and what it cannot.
 - **Related:** KA-038.
 
+### KA-041 `loops_schedule_task` hides its trigger types, so the model guesses and every call fails
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-16
+- **Evidence:** `C-20261216-cb8f13d53de6b163` msg 129 asks for a reminder in 10 minutes. Msgs
+  130 to 139: five `loops_schedule_task` calls with trigger types `once`, `one_time`, `at`,
+  `one_off` and `date`, each refused with "bad trigger: unknown trigger type: ...". Msg 140 tells
+  the owner the tool failed.
+- **Root cause:** `server/toolkits/loops/tools.py:14` types `trigger` as a bare `dict`. The allowed
+  shapes (`interval` with `minutes` of at least 15, `cron` with `hour`, `minute`, `day_of_week`)
+  sit in a Python comment the model never sees. The error from `server/loops/triggers.py:29`
+  names the bad type but not the good ones, so retries do not converge.
+- **Fix idea:** a discriminated union for `trigger` so the JSON schema lists both shapes and
+  their fields; the error lists the allowed types and the 15-minute floor; one eval case that
+  asks for a daily task.
+- **Related:** KA-042, KA-008.
+
+### KA-042 No one-time reminder: loops only repeat, need approval and cannot alert the phone
+
+- **Status:** open (needs a product decision)
+- **Severity:** medium
+- **Found:** 2026-12-16
+- **Evidence:** same chat as KA-041. Even with a valid trigger the request could not work: there
+  is no one-time trigger, an agent task runs at most every 15 minutes, a new task waits for the
+  owner's approval and starts in shadow mode, and Ka has no push notification to the phone.
+- **Root cause:** loops were built for repeating background work (statement import, checks), not
+  reminders. The loops toolkit text says so, but the model still offered "reminders" in msg 128.
+- **Fix idea:** decide first. Either add reminders (a `once` trigger with no approval step for a
+  reminder that only notifies, plus web push from the installed app), or make the loops toolkit
+  text and the prompt say plainly that Ka cannot set reminders, so the model says so at once.
+- **Related:** KA-041.
+
 ## Prompt
 
 ### KA-010 Ka offers to act instead of acting
@@ -480,7 +518,8 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-034 Chat on OpenAI cannot use reasoning and tools together, so reasoning is forced off
 
-- **Status:** open
+- **Status:** in-progress. Guards fixed in `142eef7` (2026-12-16); root cause (no Responses API
+  adapter) and the unset-reasoning gap below still open.
 - **Severity:** medium
 - **Found:** 2026-12-16
 - **Evidence:** the owner set the chat model to `gpt-6.1-terra` and every message failed. The
@@ -500,7 +539,17 @@ here; any change that fixes one updates its status in the same commit.
   a different item format, so the agent loop needs a thin translation layer). Not tested yet.
   Compare answers on the KA-026 and KA-029 chats with reasoning off and on before deciding it is
   worth the work. OpenRouter models with reasoning and tools keep using chat completions.
-- **Related:** KA-014, KA-026, KA-029.
+- **Update 2026-12-16 (code review):** three gaps found and two closed.
+  - Closed: `server/config.py` now refuses `provider: openai` with `reasoning` other than `off`;
+    before, `low` loaded cleanly and then every chat turn failed with 400.
+  - Closed: a model that refuses `reasoning_effort` (no reasoning, or no `none`) is called again
+    without it, and the adapter remembers that. Errors now name the refused field
+    (`BadRequestError (field tools)`) instead of only the type.
+  - Open: an OpenAI chat model with no `reasoning` key sends no `reasoning_effort`, so the model
+    default applies, and the default fails with tools (the original evidence). Fix idea: send
+    `none` when tools are present and `reasoning` is unset, or require `reasoning: off` for
+    `provider: openai`.
+- **Related:** KA-014, KA-026, KA-029, KA-037.
 
 ### KA-035 The example extraction fallback `glm-5.3-flash` fails because its reasoning cannot be turned off
 
@@ -596,8 +645,8 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-017 OpenRouter key expired: private chats and their extraction fail
 
-- **Status:** fixed (owner replaced the key, 2026-12-16; 13 live model calls then passed, see
-  KA-035). Not yet checked in a real chat.
+- **Status:** fixed (owner action, no commit: the owner replaced the key, 2026-12-16; 13 live
+  model calls then passed, see KA-035). Not yet checked in a real chat.
 - **Note:** the key had expired, not run out of credit: a recharge alone did not help, only a new
   key did (401 `API key expired` on 2026-12-16 after a top-up). Still 401 on 2026-12-10, so the
   eval judge could not run either.
@@ -683,6 +732,46 @@ here; any change that fixes one updates its status in the same commit.
 - **Fix idea:** `ka check` calls every configured model once with its own settings and prints the
   provider's reason; run it from the setup script. Test failover with a real unavailable provider.
 - **Related:** KA-035, KA-017.
+
+### KA-043 Server log kept every outgoing URL, search queries included
+
+- **Status:** fixed (`142eef7`, 2026-12-16). No `httpx2` line in the journal after the restart.
+- **Severity:** medium
+- **Found:** 2026-12-16
+- **Evidence:** after `ka serve` started logging at INFO, the journal shows lines such as
+  `INFO httpx2: HTTP Request: POST https://openrouter.ai/api/v1/chat/completions` for every model
+  call. Search and page-reading calls put the owner's query in the URL, so it lands in journald.
+- **Root cause:** `server/cli.py` `_serve` quieted the `httpx` and `httpcore` loggers, but the
+  HTTP library in use logs as `httpx2`.
+- **Fix:** add `httpx2` to the quieted loggers. Check after the next restart that no `httpx2` line
+  appears in `journalctl --user -u ka`.
+- **Related:** KA-044.
+
+### KA-044 Only `ka serve` sets up logging; other commands drop INFO lines
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-16 (code review)
+- **Evidence:** `server/cli.py` calls `logging.basicConfig` in `_serve` only. `ka extract`,
+  `ka loops run` and `ka chat` still print warnings and errors without level or logger name and
+  drop INFO lines such as the model fallback in `server/agent/routing.py:30`.
+- **Fix idea:** one helper called from `main()` for every subcommand, with the same quieted
+  loggers as KA-043.
+- **Related:** KA-043.
+
+### KA-045 Every restart of `ka.service` is logged as a failure
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-16
+- **Evidence:** each `systemctl --user restart ka` logs "Main process exited, code=exited,
+  status=1/FAILURE" and "Failed with result 'exit-code'", although the server shut down cleanly.
+  In a postmortem these lines look like crashes.
+- **Root cause:** `ka serve` exits with 1 when systemd stops it with SIGTERM. Not yet traced to
+  the exact line.
+- **Fix idea:** find where the exit code comes from and return 0 on a clean shutdown, or add
+  `SuccessExitStatus=1` to the service file (outside this repo, see `context/flows/pwa.md`).
+- **Related:** KA-044.
 
 ## Security
 
