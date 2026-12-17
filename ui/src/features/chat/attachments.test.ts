@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { dictationAction, filesFrom, useClearOnChatChange, useHeldDictation } from './attachments'
+import { attachWhileDictating, dictationAction, filesFrom, useClearOnChatChange, useHeldDictation } from './attachments'
 
 test('picked files survive the new chat getting its id, and clear on a real chat change', () => {
   const clear = vi.fn()
@@ -54,4 +54,12 @@ test('dictated words wait for uploads in their own chat, never another, and are 
   expect(result.current.take()).toBe('spoken') // a typed send takes the waiting words with it
   rerender({ chat: 'C-2', uploading: false })
   expect(send).not.toHaveBeenCalled()
+})
+
+test('no paste or drop while the mic records: its stop button must stay', () => {
+  expect(attachWhileDictating(undefined)).toBe(true)
+  expect(attachWhileDictating('idle')).toBe(true)
+  expect(attachWhileDictating('starting')).toBe(false)
+  expect(attachWhileDictating('recording')).toBe(false)
+  expect(attachWhileDictating('sending')).toBe(true) // words wait for the upload (KA-052)
 })

@@ -37,6 +37,13 @@ export async function resizeImage(file: File, maxSide = 2048): Promise<Blob> {
   return blob ?? file
 }
 
+/** Whether a paste or drop may attach now. Not while the mic opens or records: one chip swaps
+ *  the mic (its stop button) for the send button, and the recording could not be stopped. The
+ *  paperclip is disabled then too. While the clip uploads it may: the words wait (KA-052). */
+export function attachWhileDictating(state: string | undefined): boolean {
+  return state !== 'starting' && state !== 'recording'
+}
+
 /** A dictated message arriving while files upload: wait for them, then send, or put the words
  *  in the box when one failed (send would drop that file, and the words must not be lost). */
 export function dictationAction(uploading: boolean, failed: boolean): 'send' | 'wait' | 'fill' {

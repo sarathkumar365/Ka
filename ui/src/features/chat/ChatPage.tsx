@@ -6,7 +6,7 @@ import { newClientId } from '../../lib/ids'
 import { streamChat } from '../../lib/stream'
 import { ApprovalCard } from './ApprovalCard'
 import { SentAttachments } from './AttachmentChips'
-import { filesFrom, MAX_ATTACHMENTS, useAttachments, useClearOnChatChange, useHeldDictation } from './attachments'
+import { attachWhileDictating, filesFrom, MAX_ATTACHMENTS, useAttachments, useClearOnChatChange, useHeldDictation } from './attachments'
 import { Composer } from './Composer'
 import { followGrowth, nearBottom } from './follow'
 import { emptyState } from './emptyState'
@@ -219,6 +219,7 @@ export function ChatPage() {
 
   const busy = state.phase !== 'idle' || loading
   const [dropping, setDropping] = useState(false)
+  const canDrop = attachWhileDictating(dictation.state.s)
   const empty = state.items.length === 0
   const lastTool = state.items.findLast((i): i is Extract<ChatItem, { kind: 'tool' }> => i.kind === 'tool')?.name
   const lastAssistant = state.items.findLastIndex((i) => i.kind === 'assistant')
@@ -277,7 +278,7 @@ export function ChatPage() {
       data-dropping={dropping}
       // a file dragged anywhere on the chat attaches, like the paperclip; not while Ka answers
       onDragOver={(e) => {
-        if (!attachOn || busy || !e.dataTransfer.types.includes('Files')) return
+        if (!attachOn || busy || !canDrop || !e.dataTransfer.types.includes('Files')) return
         e.preventDefault()
         setDropping(true)
       }}
@@ -286,7 +287,7 @@ export function ChatPage() {
       }}
       onDrop={(e) => {
         setDropping(false)
-        if (!attachOn || busy) return
+        if (!attachOn || busy || !canDrop) return
         const picked = filesFrom(e.dataTransfer)
         if (!picked.length) return
         e.preventDefault()
