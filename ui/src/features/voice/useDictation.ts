@@ -11,7 +11,6 @@ const RETRY = "Couldn't send the recording. Tap the mic to try again."
 export function useDictation(
   onText: (text: string) => void,
   onNotice: (text: string) => void,
-  wave = false, // flag voice_wave: read the mic level for the live wave
 ) {
   const [state, dispatch] = useReducer(dictate, { s: 'idle' } as Dictation)
   const [seconds, setSeconds] = useState(0)
@@ -46,7 +45,7 @@ export function useDictation(
       dispatch({ t: 'start' })
       // made here, inside the tap: iOS keeps an AudioContext made after an await silent
       let audio: AudioContext | undefined
-      if (wave && typeof AudioContext !== 'undefined') {
+      if (typeof AudioContext !== 'undefined') {
         audio = new AudioContext()
         void audio.resume().catch(() => {})
       }
@@ -67,7 +66,7 @@ export function useDictation(
     } else if (d.s === 'starting') discard() // the mic is slow to open: the tap cancels it
     else if (d.s === 'recording') void stop()
     else if (d.s === 'failed') dispatch({ t: 'retry' })
-  }, [stop, discard, wave])
+  }, [stop, discard])
 
 
   // Ticker and the two-minute cap.

@@ -21,16 +21,11 @@ export function PendingChips({ items, onRemove }: { items: PendingAttachment[]; 
 }
 
 /** Attachments in a sent message: images as thumbnails, documents by name. */
-/** `canShow` false (flag attachments off): the content route is closed, so names only. */
-export function SentAttachments({ items, canShow }: { items: AttachmentRef[]; canShow: boolean }) {
+export function SentAttachments({ items }: { items: AttachmentRef[] }) {
   return (
     <div className="att-sent">
       {items.map((a) =>
-        !canShow ? (
-          <span key={a.id} className="att-doc">
-            {a.name}
-          </span>
-        ) : a.kind === 'image' ? (
+        a.kind === 'image' ? (
           <a key={a.id} href={`/api/attachments/${a.id}/content`} target="_blank" rel="noreferrer">
             <img src={`/api/attachments/${a.id}/content`} alt={a.name} />
           </a>

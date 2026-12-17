@@ -25,7 +25,9 @@ The person types "relabel account A-01". The model calls `profile_propose_change
 
 One element, the Ka entity, changes shape per phase: a blob on the empty home, the composer's border while typing, a ring while thinking, a sliding bar while a tool runs, a halo while waiting for a yes. The composer's placeholder carries the status. Everything is measured from one bottom value so it lines up on iPhones, and the thread follows new text only while the reader is at the end. Details: [entity.md](entity.md).
 
-The mic takes the send button's place in an empty box; a spoken message is transcribed first and then sent through this flow unchanged ([voice flow](../voice/index.md)).
+An empty chat shows one line, `HEADLINE` in `emptyState.ts` ("Hello world", 17 Dec), or the Set up card while onboarding is needed.
+
+When `voice_ready` is true in `/api/settings` (an `OPENAI_API_KEY` is set), the mic takes the send button's place in an empty box; a spoken message is transcribed first and then sent through this flow unchanged ([voice flow](../voice/index.md)).
 
 The body may also carry `attachments: [id, ...]` (up to 4, uploaded first through `POST /api/attachments`), and `text` may be empty when it does. The ids are checked before a conversation is created, then bound to it; the stored user message keeps its text and gains `attachments: [{id, kind, name}]`, which the conversation view returns on the user item ([attachments](../attachments/index.md)).
 

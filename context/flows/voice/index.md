@@ -36,7 +36,7 @@ In the car the owner taps the mic. `useDictation.toggle` calls `startRecording` 
 
 | Case | Result |
 |---|---|
-| Flag `voice` off | no mic; route 404 |
+| `OPENAI_API_KEY` not set | no mic (`voice_ready` false in `/api/settings`); the route answers 503 if called |
 | Mic permission denied | notice "Ka can't use the microphone. Allow it for this site in your browser settings." |
 | Plain http address | notice "Voice needs the secure (https) address." |
 | Ka leaves the screen mid-recording | recording dropped, notice "Recording stopped when Ka left the screen." |

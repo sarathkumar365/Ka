@@ -6,17 +6,12 @@ import { Icon } from '../../lib/icons'
 import { getTheme, setTheme } from '../../lib/theme'
 import { GoogleSection } from './GoogleSection'
 
-/** Feature flags in the design's words. Only these are shown; `web_ui` is left out because you are using it. */
+/** Feature flags in the design's words. Only these are shown. */
 const FLAGS: Record<string, [string, string]> = {
-  intake: ['Setup and imports', 'Read a resume or what another assistant knows into Pending.'],
   google: ['Google Drive and Sheets', 'Pick up statements from Drive and keep a Sheet copy.'],
-  nightly_extraction: ['Suggest facts and rules', 'Ka proposes what it notices. You still approve each one.'],
-  category_suggestions: ['Category suggestions', 'Ka suggests a category for new transactions.'],
   web_search: ['Web search', 'Ka can search the web and read pages.'],
   movies: ['Movies', 'Taste, new releases and where to watch in Canada.'],
-  loops: ['Loops', 'Scheduled tasks Ka runs on its own.'],
   tracing: ['Tracing', 'Every chat recorded in your local Langfuse.'],
-  feedback: ['Feedback', 'Thumbs up and down on replies, sent to Langfuse.'],
   local_models: ['Local models', 'Try models running on this machine.'],
 }
 const ROLES: Record<string, string> = {
@@ -167,7 +162,7 @@ export function SettingsPage() {
           )
         })}
       </section>
-      {data?.flags.loops && <LoopsSwitch paused={data.loops_paused} />}
+      {data && <LoopsSwitch paused={data.loops_paused} />}
       <section>
         <h2>Appearance</h2>
         <div className="srow">
@@ -184,12 +179,10 @@ export function SettingsPage() {
           <span>Activity log</span>
           <Icon name="chevron" />
         </Link>
-        {data?.flags.intake && (
-          <Link className="morerow" to="/onboarding">
-            <span>Go through setup again</span>
-            <Icon name="chevron" />
-          </Link>
-        )}
+        <Link className="morerow" to="/onboarding">
+          <span>Go through setup again</span>
+          <Icon name="chevron" />
+        </Link>
         <button className="morerow" type="button" onClick={() => api.logout().then(() => window.location.assign('/welcome'))}>
           <span>Sign out</span>
           {auth?.username && <span className="who">{auth.username}</span>}

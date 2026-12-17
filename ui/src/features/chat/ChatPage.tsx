@@ -9,7 +9,7 @@ import { SentAttachments } from './AttachmentChips'
 import { attachWhileDictating, filesFrom, MAX_ATTACHMENTS, useAttachments, useClearOnChatChange, useHeldDictation } from './attachments'
 import { Composer } from './Composer'
 import { followGrowth, nearBottom } from './follow'
-import { emptyState } from './emptyState'
+import { emptyState, HEADLINE } from './emptyState'
 import { Feedback } from './Feedback'
 import { Entity } from './Entity'
 import { entityMode } from './entityStyle'
@@ -69,10 +69,7 @@ export function ChatPage() {
   const qc = useQueryClient()
   const { data: onboarding } = useQuery({ queryKey: keys.onboarding, queryFn: api.onboardingStatus, retry: false })
   const { data: settings } = useQuery({ queryKey: keys.settings, queryFn: api.settings })
-  const voiceOn = settings?.flags.voice === true
-  const waveOn = voiceOn && settings?.flags.voice_wave === true
-  const feedbackOn = settings?.flags.feedback === true
-  const attachOn = settings?.flags.attachments === true
+  const voiceOn = settings?.voice_ready === true
   const [state, dispatch] = useReducer(reduce, initialState)
   const [loading, setLoading] = useState(false) // history of the opened chat is on its way
   const abort = useRef<AbortController | null>(null)
@@ -204,7 +201,7 @@ export function ChatPage() {
   useEffect(() => {
     takeHeld.current = held.take
   }, [held.take])
-  const dictation = useDictation(held.onText, (message) => dispatch({ type: 'error', message }), waveOn)
+  const dictation = useDictation(held.onText, (message) => dispatch({ type: 'error', message }))
   const { discard } = dictation
   // a clip from one chat must never post into the next one
   useEffect(() => discard(), [id, discard])
@@ -238,7 +235,7 @@ export function ChatPage() {
         return (
           <div className="user">
             <div>
-              {it.attachments?.length ? <SentAttachments items={it.attachments} canShow={attachOn} /> : null}
+              {it.attachments?.length ? <SentAttachments items={it.attachments} /> : null}
               {it.text}
             </div>
           </div>
@@ -264,7 +261,7 @@ export function ChatPage() {
         return (
           <>
             <Answer text={it.text} animate={live.current && i === lastAssistant} />
-            {feedbackOn && it.messageId !== undefined && isAnswer(i) && (
+            {it.messageId !== undefined && isAnswer(i) && (
               <Feedback key={it.messageId} messageId={it.messageId} initial={it.feedback ?? {}} />
             )}
           </>
@@ -278,7 +275,7 @@ export function ChatPage() {
       data-dropping={dropping}
       // a file dragged anywhere on the chat attaches, like the paperclip; not while Ka answers
       onDragOver={(e) => {
-        if (!attachOn || busy || !canDrop || !e.dataTransfer.types.includes('Files')) return
+        if (busy || !canDrop || !e.dataTransfer.types.includes('Files')) return
         e.preventDefault()
         setDropping(true)
       }}
@@ -287,7 +284,7 @@ export function ChatPage() {
       }}
       onDrop={(e) => {
         setDropping(false)
-        if (!attachOn || busy || !canDrop) return
+        if (busy || !canDrop) return
         const picked = filesFrom(e.dataTransfer)
         if (!picked.length) return
         e.preventDefault()
@@ -348,7 +345,7 @@ export function ChatPage() {
               </button>
             </>
           ) : (
-            <div style={{ color: 'var(--t2)' }}>Ask about your profile, your career or your money.</div>
+            <div style={{ color: 'var(--t2)' }}>{HEADLINE}</div>
           )}
         </div>
       )}
@@ -369,22 +366,18 @@ export function ChatPage() {
                 state: dictation.state,
                 onToggle: dictation.toggle,
                 onDiscard: discard,
-                level: waveOn ? dictation.level : undefined,
+                level: dictation.level,
               }
             : undefined
         }
         fill={fill}
-        attach={
-          attachOn
-            ? {
-                items: files.items,
-                onPick: files.pick,
-                onRemove: files.remove,
-                blocked: files.uploading || files.failed,
-                ready: files.refs.length,
-              }
-            : undefined
-        }
+        attach={{
+          items: files.items,
+          onPick: files.pick,
+          onRemove: files.remove,
+          blocked: files.uploading || files.failed,
+          ready: files.refs.length,
+        }}
       />
     </div>
   )

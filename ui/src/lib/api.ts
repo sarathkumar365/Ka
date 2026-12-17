@@ -187,6 +187,8 @@ export type Settings = {
   flags: Record<string, boolean>
   flag_info: { name: string; description: string; on: boolean }[]
   loops_paused: boolean
+  /** speech-to-text can run: the mic shows only then */
+  voice_ready: boolean
   google: GoogleIds
   routing: Routing | null
 }
