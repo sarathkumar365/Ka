@@ -31,8 +31,11 @@ def to_items(
     items: list[dict] = []
     ids, feedback = iter(ids or []), feedback or {}
     for m in messages:
-        if m["role"] == "user" and m.get("content"):
-            items.append({"kind": "user", "text": m["content"]})
+        if m["role"] == "user" and (m.get("content") or m.get("attachments")):
+            item = {"kind": "user", "text": m.get("content") or ""}
+            if m.get("attachments"):
+                item["attachments"] = m["attachments"]
+            items.append(item)
         elif m["role"] == "assistant":
             message_id = next(ids, None)  # assistant rows and ids are in the same order
             for c in m.get("tool_calls") or []:

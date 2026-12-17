@@ -26,6 +26,8 @@ One element, the Ka entity, changes shape per phase: a blob on the empty home, t
 
 With flag `voice` on, the mic takes the send button's place in an empty box; a spoken message is transcribed first and then sent through this flow unchanged ([voice flow](../voice/index.md)).
 
+With flag `attachments` on, the body may also carry `attachments: [id, ...]` (up to 4, uploaded first through `POST /api/attachments`), and `text` may be empty when it does. The ids are checked before a conversation is created, then bound to it; the stored user message keeps its text and gains `attachments: [{id, kind, name}]`, which the conversation view returns on the user item ([attachments](../attachments.md)).
+
 With flag `feedback` on, each Ka reply carries a thumbs up or down that is saved and scored in Langfuse ([feedback](feedback.md)).
 
 After a send, a thinking ring also sits in the thread under the owner's message (`pendingReply`), so the wait shows where the reply will land and not only in the composer. It stays through tool lines and after an approval is decided, and goes when answer text or an error arrives or while an approval waits for a yes.
@@ -44,7 +46,7 @@ iPhone home-screen check (owner, not yet run). Log any failure in `context/issue
 
 ## Private chats
 
-Every tool registered with `private=True` (finance tools and `import_statement`) marks the conversation private in `ka.db` (`private_conversations`) the moment it runs. Tools whose result only sometimes holds finance data mark it themselves through `ctx.mark_private()`: `profile_search` when a hit is in `accounts.yaml` or `rules/merchants.yaml`, `profile_search_conversations` when a snippet comes from a private chat, and `profile_propose_change` on accounts, merchant rules or type rules. Loading the finance toolkit, or reading its memory, marks the chat only when that memory has entries (`private_toolkit`: its tools are `private`), since that memory goes into the history. The model does not change: since 22 Nov (KA-014) every chat uses `models.chat`, and the separate private chain is gone. The marker still decides what leaves Ka: traces carry no content from a private chat (see [tracing](../tracing.md)), web search refuses personal details in its queries, and nightly extraction drops any item with a number from it.
+Every tool registered with `private=True` (finance tools and `import_statement`) marks the conversation private in `ka.db` (`private_conversations`) the moment it runs. Tools whose result only sometimes holds finance data mark it themselves through `ctx.mark_private()`: `profile_search` when a hit is in `accounts.yaml` or `rules/merchants.yaml`, `profile_search_conversations` when a snippet comes from a private chat, and `profile_propose_change` on accounts, merchant rules or type rules. Loading the finance toolkit, or reading its memory, marks the chat only when that memory has entries (`private_toolkit`: its tools are `private`), since that memory goes into the history. An attached file the finance parser recognises as a bank statement marks the chat private when it is bound ([attachments](../attachments.md)). The model does not change: since 22 Nov (KA-014) every chat uses `models.chat`, and the separate private chain is gone. The marker still decides what leaves Ka: traces carry no content from a private chat (see [tracing](../tracing.md)), web search refuses personal details in its queries, and nightly extraction drops any item with a number from it.
 
 - **Why per conversation, not per call.** Once amounts are in the history, every later call resends them, so the whole chat is treated as finance.
 - **Why the private route went.** It doubled the model setup and failed whole chats when its one provider was down, while the chat model already runs on providers chosen per task. Per-category models replace it.
@@ -58,6 +60,8 @@ Every tool registered with `private=True` (finance tools and `import_statement`)
 | Approval answered twice | second call gets 404; change applied once |
 | Provider error (no credits, timeout) | `error` frame with the readable message; user message stays saved |
 | Second turn in a running conversation | 409 |
+| Attachment id of another account or another chat | 404 before any conversation is created |
+| No text and no attachment | 422 |
 | Web search off | the system prompt says so; the model answers that web search is off instead of offering to look things up |
 | Unexpected exception | `error` frame "Something went wrong."; details stay in the server log |
 

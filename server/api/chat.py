@@ -9,12 +9,13 @@ from datetime import datetime
 import anyio
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from server.agent.adapters import AdapterError
 from server.agent.loop import Event, run_turn
 from server.agent.tools import PendingWrite, ToolContext
 from server.finance.store import CsvFinanceStore
+from server.flags import is_on
 from server.store.db import Db
 from server.usage import limited
 
@@ -28,7 +29,14 @@ GENERIC_ERROR = "Something went wrong."
 
 class ChatBody(BaseModel):
     conversation_id: str | None = None
-    text: str = Field(min_length=1, max_length=8000)
+    text: str = Field(default="", max_length=8000)
+    attachments: list[str] = Field(default=[], max_length=4)  # ids from POST /api/attachments
+
+    @model_validator(mode="after")
+    def _something_to_send(self):
+        if not self.text.strip() and not self.attachments:
+            raise ValueError("a message needs text or an attachment")
+        return self
 
 
 class ApprovalBody(BaseModel):
@@ -49,14 +57,34 @@ def _outcome(result: str) -> str:
     return " You approved it."
 
 
+def _release(state, conv_id: str, user_id: str) -> None:
+    with state.lock:
+        state.running.discard(conv_id)
+        left = state.turns_by_user.get(user_id, 1) - 1
+        if left > 0:
+            state.turns_by_user[user_id] = left
+        else:
+            state.turns_by_user.pop(user_id, None)
+
+
 @router.post("/chat")
 def chat(body: ChatBody, request: Request):
     state = request.app.state
     cfg = request.state.cfg  # the signed-in user's config
     probe = Db(cfg.db_path, cfg.user_id)
+    refs: list[dict] = []
     try:
         if body.conversation_id and not probe.conversation_exists(body.conversation_id):
             raise HTTPException(404, "no such conversation")
+        if body.attachments:
+            if not is_on(cfg, "attachments"):
+                raise HTTPException(404, "attachments are off")
+            # checked before a conversation exists: a failed call must not leave an empty chat
+            for att_id in body.attachments:
+                a = probe.get_attachment(att_id)
+                if a is None or a.conversation_id not in (None, body.conversation_id):
+                    raise HTTPException(404, "no such attachment")
+                refs.append({"id": a.id, "kind": a.kind, "name": a.name})
         with state.lock:
             if body.conversation_id in state.running:
                 raise HTTPException(409, "a turn is already running in this conversation")
@@ -65,6 +93,12 @@ def chat(body: ChatBody, request: Request):
             conv_id = body.conversation_id or probe.new_conversation(datetime.now())
             state.running.add(conv_id)
             state.turns_by_user[cfg.user_id] = state.turns_by_user.get(cfg.user_id, 0) + 1
+        if refs:
+            try:
+                probe.bind_attachments(body.attachments, conv_id)
+            except KeyError:  # bound elsewhere between the check and now
+                _release(state, conv_id, cfg.user_id)
+                raise HTTPException(404, "no such attachment") from None
     finally:
         probe.conn.close()
 
@@ -117,6 +151,7 @@ def chat(body: ChatBody, request: Request):
                 ctx=ctx,
                 approve=approve,
                 on_event=on_event,
+                attachments=refs,
             )
         except AdapterError as e:
             if db:
@@ -128,13 +163,7 @@ def chat(body: ChatBody, request: Request):
             log.exception("chat turn failed")
             out.put(("error", {"message": GENERIC_ERROR}))
         finally:
-            with state.lock:
-                state.running.discard(conv_id)
-                left = state.turns_by_user.get(cfg.user_id, 1) - 1
-                if left > 0:
-                    state.turns_by_user[cfg.user_id] = left
-                else:
-                    state.turns_by_user.pop(cfg.user_id, None)
+            _release(state, conv_id, cfg.user_id)
             if db:
                 db.conn.close()
             out.put(("done", {}))

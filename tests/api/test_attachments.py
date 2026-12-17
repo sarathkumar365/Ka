@@ -4,8 +4,10 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from server.agent.adapters.base import Reply
 from server.agent.adapters.fake import FakeAdapter
 from server.api.app import create_app
+from tests.api.test_chat import frames
 from tests.conftest import add_account
 
 
@@ -52,3 +54,29 @@ def test_bad_upload_is_400_with_reason(make_client):
     assert r.status_code == 400 and "unsupported image type" in r.json()["detail"]
     r = upload(c, "big.pdf", b"x" * (10 * 1024 * 1024 + 1))
     assert r.status_code == 400 and r.json()["detail"] == "big.pdf: larger than 10 MB"
+
+
+def test_chat_with_foreign_attachment_is_404(make_client, cfg, db):
+    b = make_client(login=False)
+    b.cookies.set("ka_session", add_account(cfg, "u_b"))
+    foreign = upload(b).json()["id"]
+    a = make_client([Reply(text="ok")])
+    r = a.post("/api/chat", json={"text": "hi", "attachments": [foreign]})
+    assert r.status_code == 404
+    assert db.list_conversations() == []
+
+
+def test_empty_message_needs_an_attachment(make_client):
+    assert make_client().post("/api/chat", json={"text": "  "}).status_code == 422
+
+
+def test_attachment_only_message_is_stored_and_listed(make_client, db):
+    c = make_client([Reply(text="ok")])
+    att = upload(c).json()["id"]
+    events = frames(c, {"text": "", "attachments": [att]})
+    cid = next(d["id"] for e, d in events if e == "conversation")
+    items = c.get(f"/api/conversations/{cid}").json()["items"]
+    assert items[0] == {
+        "kind": "user", "text": "", "attachments": [{"id": att, "kind": "image", "name": "p.png"}]
+    }
+    assert db.get_attachment(att).conversation_id == cid
