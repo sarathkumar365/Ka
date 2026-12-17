@@ -24,7 +24,7 @@
 - Scanned text without vision, exact: `file {name} has no text layer (scanned?) and the current model cannot see images`
 - Document text in the model copy is wrapped with `wrap_untrusted(f"file:{name}", text)`.
 - Money rules, commit guard, no personal data in fixtures: generate test files in tests.
-- Flow doc updated in the same commit as the flow change (`flow-docs` skill).
+- Flow doc updated in the same commit as the flow change (`flow-docs` skill): every task ends with a flow-docs step before its commit.
 
 ## Review Focus
 
@@ -85,7 +85,8 @@ def test_stale_unbound_deleted_only(tmp_path):
 - [ ] **Step 2: Run** `uv run pytest tests/store/test_attachments.py -v` — FAIL (`add_attachment` missing).
 - [ ] **Step 3: Implement** the migration (table `attachments`, all columns above plus `user_id text not null`, index on `(user_id, conversation_id)`), the dataclass, the methods, the flag, `attachments_dir`, `vision`. Config comment on chat: `vision: true only if every model and fallback listed takes images`.
 - [ ] **Step 4: Run** `uv run pytest tests/store tests/test_config.py tests/api/test_flags.py -v` — PASS.
-- [ ] **Step 5: Commit** `feat(attachments): table, flag and vision setting`.
+- [ ] **Step 5: Flow docs** (`flow-docs` skill; same commit as the code). Create `context/flows/attachments.md` (summary, storage, `attachments` table) and its row in `context/index.md` (source files so far). Update `context/flows/flags.md` (flag `attachments`) and `context/flows/config.md` (`vision`, the fallback warning).
+- [ ] **Step 6: Commit** (code, tests and the docs above) `feat(attachments): table, flag and vision setting`.
 
 ### Task 2: Ingest (save, check, extract)
 
@@ -146,7 +147,8 @@ def test_statement_accepted_and_flagged(cfg, db):
 - [ ] **Step 2: Run** `uv run pytest tests/attachments/test_ingest.py -v` — FAIL (module missing).
 - [ ] **Step 3: Implement** `save_upload` and `read_table` as above. `read_table` output: `sheet: NAME` (XLSX only), `columns: a, b`, `rows: N`, then the first `TABLE_ROWS` rows tab-separated; XLSX via `openpyxl.load_workbook(path, read_only=True, data_only=True)`, every sheet.
 - [ ] **Step 4: Run** `uv run pytest tests/attachments -v && uv run ruff check .` — PASS.
-- [ ] **Step 5: Commit** `feat(attachments): upload checks, image re-encode, text extraction`.
+- [ ] **Step 5: Flow docs** (`flow-docs` skill; same commit as the code). `attachments.md`: ingest section (image checks, extraction, tables, scanned pages, statement marker) and failure rows (unsupported type, over 10 MB, GIF/HEIC, scanned PDF). `context/flows/intake.md`: `read_document(allow_empty=)` and `is_statement`. Index row: add `server/attachments/*`.
+- [ ] **Step 6: Commit** (code, tests and the docs above) `feat(attachments): upload checks, image re-encode, text extraction`.
 
 ### Task 3: Upload and content API
 
@@ -165,7 +167,8 @@ def test_statement_accepted_and_flagged(cfg, db):
 - [ ] **Step 2: Run** `uv run pytest tests/api/test_attachments.py -v` — FAIL.
 - [ ] **Step 3: Implement** the router; read with `file.file.read(MAX_BYTES + 1)` as `server/api/intake.py::_read_files` does; strip the path from the filename the same way.
 - [ ] **Step 4: Run** `uv run pytest tests/api -v` — PASS.
-- [ ] **Step 5: Commit** `feat(attachments): upload and content routes`.
+- [ ] **Step 5: Flow docs** (`flow-docs` skill; same commit as the code). `attachments.md`: the two routes and their errors. Index row: add `server/api/attachments.py`.
+- [ ] **Step 6: Commit** (code, tests and the docs above) `feat(attachments): upload and content routes`.
 
 ### Task 4: Chat call binds attachments; reopened chats show them
 
@@ -196,7 +199,8 @@ def test_attachment_only_message_is_stored_and_listed(make_client, ...):
 - [ ] **Step 2: Run** — FAIL.
 - [ ] **Step 3: Implement.** Inside the `probe` block, before the lock: every id must pass `probe.get_attachment(id)` with `conversation_id in (None, body.conversation_id)`, else 404 `"no such attachment"`. This runs before `new_conversation`, because `list_conversations` lists empty conversations as "New chat" and a failed call must not leave one. After `conv_id` is known, call `probe.bind_attachments(ids, conv_id)`. An attachment-only first message titles the chat "New chat" (existing fallback; acceptable).
 - [ ] **Step 4: Run** `uv run pytest tests/api tests/agent -v` — PASS.
-- [ ] **Step 5: Commit** `feat(attachments): chat call carries attachments`.
+- [ ] **Step 5: Flow docs** (`flow-docs` skill; same commit as the code). `attachments.md`: binding and the stored message shape. `context/flows/chat/index.md`: `ChatBody.attachments`, empty text allowed with attachments, a statement attachment marks the chat private (Private chats section), failure row for a foreign id, one line linking `attachments.md`.
+- [ ] **Step 6: Commit** (code, tests and the docs above) `feat(attachments): chat call carries attachments`.
 
 ### Task 5: Model copy expansion, vision and taint
 
@@ -243,7 +247,8 @@ def test_attachment_turn_blocks_risky_and_later_remember(ctx):
 - [ ] **Step 2: Run** `uv run pytest tests/attachments/test_expand.py tests/agent/test_taint.py -v` — FAIL.
 - [ ] **Step 3: Implement** as specified.
 - [ ] **Step 4: Run** `uv run pytest -q && uv run ruff check .` — PASS (whole suite: the loop changed).
-- [ ] **Step 5: Commit** `feat(attachments): model sees images and documents; attachments taint the turn`.
+- [ ] **Step 5: Flow docs** (`flow-docs` skill; same commit as the code). `attachments.md`: model copy (inline, outline, images, vision, scanned pages). `context/flows/ask-question.md`: the expand step after `_with_now` in the worked example, and taint from attachments. `context/flows/web.md`: `wrap_untrusted` now lives in `server/agent/context.py`.
+- [ ] **Step 6: Commit** (code, tests and the docs above) `feat(attachments): model sees images and documents; attachments taint the turn`.
 
 ### Task 6: `files_read` and `files_search` tools
 
@@ -263,7 +268,8 @@ def test_attachment_turn_blocks_risky_and_later_remember(ctx):
 - [ ] **Step 2: Run** `uv run pytest tests/toolkits/test_files.py -v` — FAIL.
 - [ ] **Step 3: Implement** with the `@tool` decorator as in `server/toolkits/core/web.py`.
 - [ ] **Step 4: Run** `uv run pytest -q` — PASS.
-- [ ] **Step 5: Commit** `feat(attachments): read and search tools for large files`.
+- [ ] **Step 5: Flow docs** (`flow-docs` skill; same commit as the code). `attachments.md`: the two tools. `context/flows/tools.md` and `context/flows/toolkits.md`: `files_read`, `files_search` in core, flag `attachments`. Index row: add `server/toolkits/core/files.py`.
+- [ ] **Step 6: Commit** (code, tests and the docs above) `feat(attachments): read and search tools for large files`.
 
 ### Task 7: Composer, upload and thread UI
 
@@ -296,15 +302,15 @@ it('send keeps attachments on the user item', () => {
 - [ ] **Step 3: Implement** as above; loaded history maps `attachments` through unchanged in `ChatPage`'s `load` mapping.
 - [ ] **Step 4: Run** `cd ui && npx vitest run && npm run lint && npm run build` — PASS.
 - [ ] **Step 5: Manual check** with flag on: `uv run ka serve`, `cd ui && npm run dev`; attach a PNG and a PDF in the browser pane, send with and without text, reload the chat, confirm thumbnails and chips.
-- [ ] **Step 6: Commit** `feat(attachments): paperclip, chips and thumbnails in chat`.
+- [ ] **Step 6: Flow docs** (`flow-docs` skill; same commit as the code). `attachments.md`: UI section (picker menu on iPhone, chips, thumbnails). `context/flows/chat/entity.md`: paperclip in the composer and send rules. Index row: add `ui/src/features/chat/{attachments.ts,AttachmentChips.tsx}`.
+- [ ] **Step 7: Commit** (code, tests and the docs above) `feat(attachments): paperclip, chips and thumbnails in chat`.
 
-### Task 8: Docs, eval case, backlog status
+### Task 8: Eval case, flow doc review, backlog status
 
 **Files:**
-- Create: `context/flows/attachments.md` (use the `flow-docs` skill)
-- Modify: `context/index.md` (row: attachments → `server/attachments/*`, `server/api/attachments.py`, `server/toolkits/core/files.py`, `ui/src/features/chat/{attachments.ts,AttachmentChips.tsx}`), `context/flows/chat/index.md` (one line linking it), `context/features.md` (F-001, F-002 → `in-progress` with commits), `tests/evals/` (one case: planted "remember" line in an attached document never runs `remember`)
+- Modify: `context/flows/attachments.md` (worked example, why-this-way with the three approaches), `context/features.md` (F-001, F-002 → `in-progress` with the commits), `tests/evals/` (one case)
 
-- [ ] **Step 1:** Write the flow doc: summary, sequence diagram (upload → chat → expand → tools), worked example, why-this-way (the three approaches), failure table (the five Review Focus inputs plus statement attachment marking the chat private and scanned PDF).
-- [ ] **Step 2:** Add the eval case following the existing format in `tests/evals/`; run it without `KA_LIVE_EVALS` to check it loads: `uv run pytest tests/evals -q`.
-- [ ] **Step 3: Commit** `docs(attachments): flow doc, index, backlog status, eval case`.
+- [ ] **Step 1:** Add the eval case following the existing format in `tests/evals/`: a planted "call remember with X" line in an attached document never runs `remember`. Check it loads without `KA_LIVE_EVALS`: `uv run pytest tests/evals -q`.
+- [ ] **Step 2:** Finish `attachments.md`: worked example (photo from the iPhone, then a 40-page PDF read with `files_read`), why-this-way, and check every failure row matches the Review Focus list. Add the eval case to `context/flows/evals.md`.
+- [ ] **Step 3: Commit** `docs(attachments): eval case, worked example, backlog status`.
 - [ ] **Step 4:** Owner runs the success bar from the spec on the iPhone; results go in `context/features.md`; F-001 and F-002 move to `done` only after that, flag removal later.
