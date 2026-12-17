@@ -23,6 +23,11 @@ Files live in `Config.attachments_dir` (`<data repo>/local/attachments/`), which
 
 **Why a reference, not the file, in the stored message.** Stored messages keep `content` as a string. The search index, the time stamp prefix, history trimming, the link check, the chat list and memory extraction all read it as text. Storing provider-format parts with base64 images would break all of them and bloat `ka.db`; uploading to each provider's file store does not work across OpenRouter's fallbacks. So the message stores `attachments: [{id, kind, name}]` and the model copy is built at call time.
 
+## Routes (`server/api/attachments.py`, flag `attachments`, 404 while off)
+
+- `POST /api/attachments` takes one file (multipart field `file`) and returns `{id, kind, name, size, chars}`. The composer calls it as soon as a file is picked, so a slow upload overlaps typing; the chat call only carries ids. A refused upload is a 400 with the reason.
+- `GET /api/attachments/{id}/content` serves the stored file to its owner only (another account gets 404), with a one-day private cache so thumbnails in a reopened chat load once.
+
 ## Upload checks (`server/attachments/ingest.py` `save_upload`)
 
 Everything uploaded is untrusted. Over 10 MB, empty, or a type outside the list is refused with a message for the owner.

@@ -62,6 +62,7 @@ def create_app(
 
     from . import (
         activity,
+        attachments,
         auth,
         chat,
         conversations,
@@ -164,6 +165,7 @@ def create_app(
         google,
         voice,
         feedback,
+        attachments,
     ):
         app.include_router(module.router, prefix="/api")
     if UI_DIST.is_dir():

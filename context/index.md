@@ -35,5 +35,5 @@
 | voice | `flows/voice/index.md` | `server/voice/*`, `server/api/voice.py`, `ui/src/features/voice/*`, `ui/src/features/chat/{Composer,ChatPage}.tsx`, `ui/src/features/chat/entityStyle.ts` |
 | flags | `flows/flags.md` | `server/flags.py`, `server/api/settings.py` |
 | config | `flows/config.md` | `server/config.py`, `server/env.py`, `server/usage.py`, `config.example.yaml`, `server/agent/{routing,local_detect}.py`, `server/agent/adapters/fallback.py` |
-| attachments | `flows/attachments.md` | `server/attachments/*`, `server/intake/readers.py`, `server/store/{db,migrations}.py` (`attachments` table), `server/config.py` (`attachments_dir`, `vision`) |
+| attachments | `flows/attachments.md` | `server/attachments/*`, `server/api/attachments.py`, `server/intake/readers.py`, `server/store/{db,migrations}.py` (`attachments` table), `server/config.py` (`attachments_dir`, `vision`) |
 | commit guard | `flows/commit-guard.md` | `scripts/commit_guard.py`, `scripts/hooks/pre-commit` |
