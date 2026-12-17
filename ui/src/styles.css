@@ -174,6 +174,7 @@ button:disabled { cursor: default; }
 .att-sent { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .att-sent img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; display: block; }
 .att-sent .att-doc { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--t1); text-decoration: none; font-size: 13px; }
+.chat[data-dropping="true"] { outline: 2px dashed var(--lapis-hi); outline-offset: -8px; border-radius: 12px; }
 
 /* the Ka entity, as in the design prototype: positioned inside the 720px chat area */
 .entity-stage { position: absolute; inset: 0 20px var(--dock-b); pointer-events: none; z-index: 1; } /* bottom inset here, not in each top: a resize starts no transition */

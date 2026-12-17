@@ -3,7 +3,7 @@ import { registerDraft, takeDraft } from '../auth/session'
 import { Icon } from '../../lib/icons'
 import type { Dictation } from '../voice/dictation'
 import { MicButton } from '../voice/MicButton'
-import { ACCEPT, type PendingAttachment } from './attachments'
+import { ACCEPT, filesFrom, type PendingAttachment } from './attachments'
 import { PendingChips } from './AttachmentChips'
 
 export type ComposerAttach = {
@@ -87,6 +87,14 @@ export function Composer({
         onFocus={() => onFocusChange(true)}
         onBlur={() => onFocusChange(text.trim() !== '')}
         onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && submit()}
+        onPaste={(e) => {
+          // a pasted screenshot attaches; pasted text still goes into the box
+          if (!attach || disabled) return
+          const picked = filesFrom(e.clipboardData)
+          if (!picked.length) return
+          e.preventDefault()
+          attach.onPick(picked)
+        }}
       />
       {attach && (
         <>

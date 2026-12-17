@@ -37,6 +37,17 @@ export async function resizeImage(file: File, maxSide = 2048): Promise<Blob> {
   return blob ?? file
 }
 
+/** Files in a paste or a drop; text and links in the same transfer are left to the input. */
+export function filesFrom(dt: DataTransfer | null): File[] {
+  if (!dt) return []
+  return Array.from(dt.items ?? [])
+    .filter((i) => i.kind === 'file')
+    .flatMap((i) => {
+      const f = i.getAsFile()
+      return f ? [f] : []
+    })
+}
+
 const jpegName = (name: string) => name.replace(/\.[^.]+$/, '') + '.jpg'
 
 /** A file picked in one chat must never post into another, so picks clear when the chat changes.

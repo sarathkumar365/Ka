@@ -27,7 +27,7 @@ export function SentAttachments({ items }: { items: AttachmentRef[] }) {
       {items.map((a) =>
         a.kind === 'image' ? (
           <a key={a.id} href={`/api/attachments/${a.id}/content`} target="_blank" rel="noreferrer">
-            <img src={`/api/attachments/${a.id}/content`} alt={a.name} loading="lazy" />
+            <img src={`/api/attachments/${a.id}/content`} alt={a.name} />
           </a>
         ) : (
           <a key={a.id} className="att-doc" href={`/api/attachments/${a.id}/content`} target="_blank" rel="noreferrer">

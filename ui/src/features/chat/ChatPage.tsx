@@ -5,7 +5,7 @@ import { api, keys } from '../../lib/api'
 import { streamChat } from '../../lib/stream'
 import { ApprovalCard } from './ApprovalCard'
 import { SentAttachments } from './AttachmentChips'
-import { MAX_ATTACHMENTS, useAttachments, useClearOnChatChange } from './attachments'
+import { filesFrom, MAX_ATTACHMENTS, useAttachments, useClearOnChatChange } from './attachments'
 import { Composer } from './Composer'
 import { followGrowth, nearBottom } from './follow'
 import { emptyState } from './emptyState'
@@ -188,6 +188,7 @@ export function ChatPage() {
   }
 
   const busy = state.phase !== 'idle' || loading
+  const [dropping, setDropping] = useState(false)
   const empty = state.items.length === 0
   const lastTool = state.items.findLast((i): i is Extract<ChatItem, { kind: 'tool' }> => i.kind === 'tool')?.name
   const lastAssistant = state.items.findLastIndex((i) => i.kind === 'assistant')
@@ -240,8 +241,37 @@ export function ChatPage() {
     }
   }
   return (
-    <div className="chat col" data-typing={typing}>
-      <Entity mode={entityMode(state.phase, !empty, typing, dictating && dictation.state.s !== 'failed')} />
+    <div
+      className="chat col"
+      data-typing={typing}
+      data-dropping={dropping}
+      // a file dragged anywhere on the chat attaches, like the paperclip; not while Ka answers
+      onDragOver={(e) => {
+        if (!attachOn || busy || !e.dataTransfer.types.includes('Files')) return
+        e.preventDefault()
+        setDropping(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDropping(false)
+      }}
+      onDrop={(e) => {
+        setDropping(false)
+        if (!attachOn || busy) return
+        const picked = filesFrom(e.dataTransfer)
+        if (!picked.length) return
+        e.preventDefault()
+        files.pick(picked)
+      }}
+    >
+      <Entity
+        mode={entityMode(
+          state.phase,
+          !empty,
+          typing,
+          dictating && dictation.state.s !== 'failed',
+          pendingReply(state.items, state.phase),
+        )}
+      />
       <div
         className="msgs"
         ref={scroller}

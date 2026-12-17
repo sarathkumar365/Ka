@@ -22,3 +22,9 @@ test('listening docks the entity as the bright waiting ring', () => {
   const { tr: _c, tr2: _d, ...wait } = entityStyle('waiting', 0, false)
   expect(listen).toEqual(wait)
 })
+
+test('while the thread shows the thinking ring, the composer shows no second one', () => {
+  expect(entityMode('thinking', true, false, false, true)).toBe('docked')
+  expect(entityMode('thinking', true, false, false, false)).toBe('thinking')
+  expect(entityMode('searching', true, false, false, true)).toBe('searching')
+})
