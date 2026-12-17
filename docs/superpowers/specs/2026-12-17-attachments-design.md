@@ -18,16 +18,18 @@ composer, and the chat model sees them with the message. Both features share one
   (small) or through two read tools (large).
 - A reopened chat still shows what was attached.
 - All attached content is untrusted: the existing taint guards apply.
+- Bank statements are ordinary attachments (owner decision 2026-12-17): read and asked about in
+  chat like any other document. Importing one into the finance records stays a separate step.
 
 ## Non-goals
 
-- Bank statements through chat. A statement upload is refused and pointed to statement import.
 - Attachments in nightly extraction, traces or the data repo's committed files.
 - Code execution on spreadsheets (F-004).
 
 ## Not in v1
 
-- OCR for scanned PDFs (the model is told the file has no text layer).
+- OCR for scanned PDFs. A scanned PDF's first 4 pages are sent as images instead (see
+  Documents); with a text-only model the model can only say the file has no text.
 - Deleting an attachment or a conversation from the UI; retention is "kept with the chat".
 - HEIC decoding on the server (Safari already sends JPEG; see below).
 - `.ods`, `.pptx`, `.xls`.
@@ -62,7 +64,7 @@ composer, and the chat model sees them with the message. Both features share one
   `<attachment_id>.txt` for extracted document text. `local/` holds `ka.db` and statements and is
   not committed. Table `attachments` (migration 6): id, user_id, conversation_id (null until the
   message is sent), kind (`image` | `document`), name, mime, size, path, chars, parts,
-  created_at.
+  page_images, statement (0/1), created_at.
 - **Upload flow:** the composer uploads each file to `POST /api/attachments` as soon as it is
   picked and gets an id back; `POST /api/chat` carries `attachments: [id, ...]`. The chat call
   binds unbound ids to the conversation. Ids of another user, or bound to another conversation,
@@ -71,12 +73,17 @@ composer, and the chat model sees them with the message. Both features share one
   iPhone decodes HEIC itself, so the server never sees HEIC from the phone. The server opens the
   image with Pillow, refuses anything that is not JPEG, PNG or WebP, re-encodes (this drops EXIF,
   GPS included) and caps at 10 MB before resize.
-- **Documents:** 10 MB cap; text extracted at upload in the sandbox with `read_document`
-  (`skip_statements=True`; a statement is refused with "This looks like a bank statement. Use
-  statement import instead."). CSV, TSV and XLSX (openpyxl, read-only) become a table summary:
-  sheet names, column names, row count, first 50 rows tab-separated. Empty text from a PDF is kept
-  with `chars = 0` and the model sees "no text layer (scanned?); ask the owner for photos of the
-  pages".
+- **Documents:** 10 MB cap; text extracted at upload in the sandbox with `read_document`.
+  Statements are read like any PDF; the upload only records `statement = 1` when the finance
+  parser recognises the file (same check as `skip_statements`). CSV, TSV and XLSX (openpyxl,
+  read-only) become a table summary: sheet names, column names, row count, first 50 rows
+  tab-separated.
+- **Scanned PDFs:** a PDF with no text layer has `chars = 0`. Its first 4 pages are rendered to
+  JPEG at upload (pypdfium2, already installed with pdfplumber; long side 2048 px) and stored as
+  `<attachment_id>-p<N>.jpg`, `page_images = N`. With vision they reach the model as images, so it
+  reads the pages itself. Without vision the model gets "file NAME has no text layer (scanned?)
+  and the current model cannot see images" so it tells the owner why it cannot read it, instead
+  of seeing an empty file and guessing.
 - **Model copy:** user messages with attachments become multi-part content. Documents with at most
   12,000 characters go in whole; larger ones go in as a map (name, characters, parts of 8,000
   characters, first 1,500 characters) and the model reads them with `files_read` and
@@ -99,8 +106,9 @@ composer, and the chat model sees them with the message. Both features share one
   with no text, as in other assistants: `ChatBody.text` may be empty when `attachments` is not.
   Send stays disabled while an upload is still in flight. User bubbles show image thumbnails
   (`GET /api/attachments/{id}/content`) and document chips.
-- **Private chats:** nothing new; an attachment does not mark a chat private (it may hold anything,
-  but finance data arrives through statements, which are refused).
+- **Private chats:** binding an attachment with `statement = 1` marks the conversation private
+  (`Db.mark_private`), as a finance tool does: amounts are now in the history, so traces carry no
+  content and nightly extraction drops numbers from it. Other attachments do not mark it.
 
 ## Left to the builder
 

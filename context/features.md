@@ -47,8 +47,11 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
   `search_file` (keyword), with size caps on each result. Scanned PDFs need OCR or are sent as
   images to a vision model.
 - **Notes:** file text is untrusted content. Spreadsheets need a table reader (first rows plus
-  column summary), not raw text. Bank statements keep going through the finance import, not
-  chat reading.
+  column summary), not raw text. Bank statements are ordinary attachments (owner decision
+  2026-12-17): read in chat like any file; one that the finance parser recognises marks the chat
+  private. Importing into the finance records stays a separate step.
+- **Design and plan:** `docs/superpowers/specs/2026-12-17-attachments-design.md`,
+  `docs/superpowers/plans/2026-12-17-attachments.md` (F-001 and F-002 together).
 
 ### F-003 Chat basics
 

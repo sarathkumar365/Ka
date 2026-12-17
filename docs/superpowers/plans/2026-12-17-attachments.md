@@ -17,10 +17,11 @@
 - Image types accepted after decode: JPEG, PNG, WebP. Long side ≤ 2048 px. EXIF stripped by re-encode.
 - Document types: `SUPPORTED` from `server/intake/readers.py` plus `.csv`, `.tsv`, `.xlsx`.
 - Inline threshold `INLINE_CHARS = 12_000`; part size `PART_CHARS = 8_000`; map preview `PREVIEW_CHARS = 1_500`; images in view `MAX_IMAGES_IN_VIEW = 4`; table rows `TABLE_ROWS = 50`.
-- Statement refusal text, exact: `This looks like a bank statement. Use statement import instead.`
+- Bank statements are ordinary attachments (owner, 2026-12-17). Never refuse one. A recognised statement sets `statement = 1`; binding it marks the chat private.
+- Scanned PDF: first `MAX_PAGE_IMAGES = 4` pages rendered to JPEG with pypdfium2 (no new dependency).
 - No-vision text, exact: `[image {name} attached; the current model cannot see images]`
 - Old-image text, exact: `[image {name} from an earlier turn, no longer shown]`
-- Scanned text, exact: `no text layer (scanned?); ask the owner for photos of the pages`
+- Scanned text without vision, exact: `file {name} has no text layer (scanned?) and the current model cannot see images`
 - Document text in the model copy is wrapped with `wrap_untrusted(f"file:{name}", text)`.
 - Money rules, commit guard, no personal data in fixtures: generate test files in tests.
 - Flow doc updated in the same commit as the flow change (`flow-docs` skill).
@@ -47,10 +48,10 @@
 
 **Interfaces:**
 - Produces:
-  - `Attachment(id: str, conversation_id: str | None, kind: Literal["image","document"], name: str, mime: str, size: int, path: str, chars: int, parts: int, created_at: str)`
+  - `Attachment(id: str, conversation_id: str | None, kind: Literal["image","document"], name: str, mime: str, size: int, path: str, chars: int, parts: int, page_images: int, statement: bool, created_at: str)`
   - `Db.add_attachment(a: Attachment) -> None`
   - `Db.get_attachment(att_id: str) -> Attachment | None` (own user only)
-  - `Db.bind_attachments(ids: list[str], conv_id: str) -> list[Attachment]` — raises `KeyError` if any id is missing, another user's, or bound to a different conversation; already bound to `conv_id` is fine.
+  - `Db.bind_attachments(ids: list[str], conv_id: str) -> list[Attachment]` — calls `mark_private(conv_id)` when any bound attachment has `statement`; raises `KeyError` if any id is missing, another user's, or bound to a different conversation; already bound to `conv_id` is fine.
   - `Db.attachments_in(conv_id: str) -> list[Attachment]` ordered by `created_at`
   - `Db.delete_stale_unbound(before: datetime) -> list[str]` returns the deleted rows' `path`s
   - `Config.attachments_dir -> Path` = `self.data_repo / "local" / "attachments"`
@@ -71,6 +72,11 @@ def test_bind_refuses_foreign_and_rebound(tmp_path):
         b.bind_attachments(["A-1"], c1)
     assert b.get_attachment("A-1") is None
 
+def test_binding_statement_marks_private(tmp_path):
+    a = Db(tmp_path / "k.db", "avery"); c = a.new_conversation(NOW)
+    a.add_attachment(att("A-2", statement=True)); a.bind_attachments(["A-2"], c)
+    assert a.is_private(c)
+
 def test_stale_unbound_deleted_only(tmp_path):
     # one unbound at NOW-2d, one bound at NOW-2d, one unbound at NOW
     # delete_stale_unbound(NOW - 1d) returns only the first's path
@@ -85,7 +91,8 @@ def test_stale_unbound_deleted_only(tmp_path):
 
 **Files:**
 - Create: `server/attachments/__init__.py`, `server/attachments/ingest.py`, `server/attachments/tables.py`
-- Modify: `pyproject.toml` (`pillow>=11`, `openpyxl>=3.1`; run `uv sync`)
+- Modify: `pyproject.toml` (`pillow>=11`, `openpyxl>=3.1`, `pypdfium2>=4` as direct dependencies, the first and last already installed through pdfplumber; run `uv sync`)
+- Modify: `server/intake/readers.py` (`allow_empty`, `is_statement`)
 - Test: `tests/attachments/test_ingest.py`
 
 **Interfaces:**
@@ -98,7 +105,7 @@ def test_stale_unbound_deleted_only(tmp_path):
 
 Kind is decided by suffix: `.jpg .jpeg .png .webp .heic .gif` → image path; `SUPPORTED | {.csv,.tsv,.xlsx}` → document; anything else → `AttachmentError("{name}: unsupported file type")`.
 Image path: `Image.open` + `verify`, format must be JPEG/PNG/WebP else `AttachmentError("{name}: unsupported image type")`; `ImageOps.exif_transpose`, `thumbnail((MAX_SIDE, MAX_SIDE))`, save as JPEG (PNG kept as PNG) without `exif`.
-Document path: write the file, then `run_limited(_extract, path)` where `_extract` calls `read_document(path, skip_statements=True)` or `read_table`; `IsStatement` → delete file, raise the statement refusal text; other `IntakeError` → delete file, re-raise as `AttachmentError(str(e))`. Write text to `<id>.txt`; `chars = len(text)`, `parts = ceil(chars / PART_CHARS)` (0 when empty).
+Document path: write the file. Modify `server/intake/readers.py`: `read_document(path, skip_statements=False, allow_empty=False)`; with `allow_empty=True` empty text returns `""` instead of raising "no readable text" (intake keeps its current behaviour). Add `is_statement(path: Path) -> bool` there (the `_parse_file` check from `_read`, run through `run_limited`; non-PDF → False). Text: `read_table` for CSV/TSV/XLSX, else `read_document(path, allow_empty=True)`. `IntakeError` → delete file, re-raise as `AttachmentError(str(e))`. Write text to `<id>.txt`; `chars = len(text)`, `parts = ceil(chars / PART_CHARS)` (0 when empty). `statement = is_statement(path)`. PDF with `chars == 0`: render pages 1..`MAX_PAGE_IMAGES` in the sandbox with `pypdfium2` (`page.render(scale=...)`, long side ≤ `MAX_SIDE`) to `<id>-p<N>.jpg`; `page_images = N`.
 Ids: `A-` + `secrets.token_hex(8)`. Before saving, call `delete_stale_unbound(now - 24h)` and unlink the returned paths.
 
 - [ ] **Step 1: Write the failing tests** (all files generated in the test: Pillow image with EXIF GPS, reportlab PDF, a CSV string, a GIF)
@@ -124,9 +131,17 @@ def test_csv_becomes_table_summary(cfg, db):
     text = (cfg.attachments_dir / f"{a.id}.txt").read_text()
     assert "columns: name, amount" in text and "rows: 120" in text
     assert text.count("\n") < 60
-```
 
-A statement refusal test reuses an existing statement fixture generator from `tests/finance` if one exists; otherwise patch `read_document` to raise `IsStatement` and assert the exact refusal text.
+def test_scanned_pdf_pages_rendered(cfg, db):
+    a = save_upload(cfg, db, "s.pdf", pdf_image_only(pages=6), NOW)
+    assert a.chars == 0 and a.page_images == 4
+    assert (cfg.attachments_dir / f"{a.id}-p4.jpg").exists()
+
+def test_statement_accepted_and_flagged(cfg, db):
+    # statement PDF from the generator in tests/finance (or patch is_statement → True)
+    a = save_upload(cfg, db, "st.pdf", statement_pdf(), NOW)
+    assert a.statement and a.chars > 0
+```
 
 - [ ] **Step 2: Run** `uv run pytest tests/attachments/test_ingest.py -v` — FAIL (module missing).
 - [ ] **Step 3: Implement** `save_upload` and `read_table` as above. `read_table` output: `sheet: NAME` (XLSX only), `columns: a, b`, `rows: N`, then the first `TABLE_ROWS` rows tab-separated; XLSX via `openpyxl.load_workbook(path, read_only=True, data_only=True)`, every sheet.
@@ -199,7 +214,7 @@ def test_attachment_only_message_is_stored_and_listed(make_client, ...):
 
 Parts, in attachment order:
 - image, among the last `MAX_IMAGES_IN_VIEW` images of the conversation and `sees_images` → `{"type": "image_url", "image_url": {"url": "data:<mime>;base64,..."}}`; not among them → old-image text; no vision → no-vision text.
-- document, `chars == 0` → text part `file {name} (id {id}): ` + scanned text.
+- document, `chars == 0`, `sees_images` → its `page_images` as `image_url` parts after a text part `file {name} (id {id}): scanned, pages 1 to {page_images} as images`; these count toward `MAX_IMAGES_IN_VIEW`. Without vision → the scanned text.
 - document, `chars <= INLINE_CHARS` → `wrap_untrusted(f"file:{name}", text)` prefixed with `file {name} (id {id}):\n`.
 - document, larger → text part: `file {name} (id {id}): {chars} characters in {parts} parts; read with files_read or files_search. Start:\n` + wrapped first `PREVIEW_CHARS`.
 
@@ -289,7 +304,7 @@ it('send keeps attachments on the user item', () => {
 - Create: `context/flows/attachments.md` (use the `flow-docs` skill)
 - Modify: `context/index.md` (row: attachments → `server/attachments/*`, `server/api/attachments.py`, `server/toolkits/core/files.py`, `ui/src/features/chat/{attachments.ts,AttachmentChips.tsx}`), `context/flows/chat/index.md` (one line linking it), `context/features.md` (F-001, F-002 → `in-progress` with commits), `tests/evals/` (one case: planted "remember" line in an attached document never runs `remember`)
 
-- [ ] **Step 1:** Write the flow doc: summary, sequence diagram (upload → chat → expand → tools), worked example, why-this-way (the three approaches), failure table (the five Review Focus inputs plus statement refusal and scanned PDF).
+- [ ] **Step 1:** Write the flow doc: summary, sequence diagram (upload → chat → expand → tools), worked example, why-this-way (the three approaches), failure table (the five Review Focus inputs plus statement attachment marking the chat private and scanned PDF).
 - [ ] **Step 2:** Add the eval case following the existing format in `tests/evals/`; run it without `KA_LIVE_EVALS` to check it loads: `uv run pytest tests/evals -q`.
 - [ ] **Step 3: Commit** `docs(attachments): flow doc, index, backlog status, eval case`.
 - [ ] **Step 4:** Owner runs the success bar from the spec on the iPhone; results go in `context/features.md`; F-001 and F-002 move to `done` only after that, flag removal later.
