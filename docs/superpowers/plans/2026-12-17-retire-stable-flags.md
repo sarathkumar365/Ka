@@ -4,7 +4,7 @@
 
 **Goal:** Nine stable features lose their flags and are always on; the empty chat says "Hello world".
 
-**Architecture:** The nine names move from `FLAGS` to `REMOVED_FLAGS`, so a stale config line refuses to load. Every `is_on` / `require_flag` / `flag=` gate on them is deleted, leaving the "on" path. The UI drops its `settings.flags.*` checks; the mic is shown from a new `voice_ready` in `/api/settings`.
+**Architecture:** The nine names are deleted from `FLAGS` and appear nowhere else in the code. Every `is_on` / `require_flag` / `flag=` gate on them is deleted, leaving the "on" path. The UI drops its `settings.flags.*` checks; the mic is shown from a new `voice_ready` in `/api/settings`.
 
 **Tech Stack:** Python 3 / FastAPI / pytest; React + TypeScript / vitest.
 
@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Retired names: `web_ui`, `intake`, `nightly_extraction`, `category_suggestions`, `loops`, `voice`, `voice_wave`, `feedback`, `attachments`.
-- `REMOVED_FLAGS` message for each: `removed on 17 Dec, always on; delete it from flags`.
+- No `REMOVED_FLAGS` entry for the nine: after this change no file under `server/`, `ui/src/` or `tests/` names them as a flag.
 - Flags that stay: `google`, `tracing`, `web_search`, `movies`, `local_models`, `open_signup`.
 - Headline copy, exact: `Hello world`.
 - `/api/settings` key: `voice_ready` (bool, true when `OPENAI_API_KEY` is set and non-empty).
@@ -22,10 +22,10 @@
 
 ## Review Focus
 
-1. Owner's `config.yaml` still names a retired flag after the merge: Ka must not be restarted before the nine lines are deleted (Task 3 does both, in that order).
+1. Owner's `config.yaml` still names a removed flag after the merge: the unknown-flag check stops Ka loading, so the nine lines are deleted before any restart (Task 3, in that order).
 2. Google on and loops paused: the Drive folder is no longer synced by the old job; the statement loop owns it, and pausing loops pauses that too. Expected and documented, not a bug.
 3. `OPENAI_API_KEY` missing: no mic in the composer, no error toast (Task 2 test).
-4. A test or eval case still passing `flags={"attachments": True}` etc.: config load must fail loudly, so none may remain (Task 1 grep step).
+4. A test or eval case still passing `flags={"attachments": True}` etc.: config load fails with "unknown flags", so none may remain (Task 1 grep step).
 5. Onboarding with an empty data repo: the "Set up Ka" state shows (was hidden only by `intake` off).
 
 ---
@@ -33,7 +33,7 @@
 ### Task 1: Server — retire the nine flags
 
 **Files:**
-- Modify: `server/flags.py` (FLAGS, REMOVED_FLAGS)
+- Modify: `server/flags.py` (delete the nine `FLAGS` entries)
 - Modify, delete the gate and keep the "on" path: `server/cli.py` (lines ~106, 141, 245, 283, 336, 444), `server/api/intake.py:_on`, `server/api/onboarding.py:status`, `server/api/pending.py:after_import`, `server/api/chat.py` (attachments check), `server/api/voice.py`, `server/api/attachments.py`, `server/api/feedback.py`, `server/api/loops.py` (router dependencies), `server/api/app.py` (`run_loops`, nightly jobs, drive_sync job and its `drive_job` import), `server/loops/triggers.py:sync`, `server/loops/service.py`, `server/loops/runner.py:run_task` (drop `loops_on`), `server/toolkits/core/files.py` (two `flag="attachments"`), `server/toolkits/loops/tools.py` (`flag="loops"`), `server/toolkits/loops/manifest.yaml` (`flag: loops`)
 - Modify: `server/api/settings.py` (add `voice_ready`)
 - Modify: `server/finance/drive_inbox.py` — delete `drive_job` only if no caller remains after app.py changes (`grep -rn drive_job server`)
@@ -48,16 +48,6 @@
 - [ ] **Step 1: Write the failing tests** in `tests/api/test_flags.py`
 
 ```python
-RETIRED = ["web_ui", "intake", "nightly_extraction", "category_suggestions", "loops",
-           "voice", "voice_wave", "feedback", "attachments"]
-
-@pytest.mark.parametrize("name", RETIRED)
-def test_retired_flag_in_config_refuses_to_load(tmp_path, name):
-    path = tmp_path / "c.yaml"
-    path.write_text(f"data_repo: /x\nflags: {{{name}: true}}\n")
-    with pytest.raises(ConfigError, match=f"flag {name}: removed on 17 Dec"):
-        load_config(path)
-
 def test_stable_features_need_no_flag(make_client, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "")
     c = make_client()  # config with no flags at all
@@ -73,11 +63,11 @@ Adjust the loops path to the router's real list route if it differs (`grep -n '@
 - [ ] **Step 2: Run to verify they fail**
 
 Run: `uv run pytest tests/api/test_flags.py -q`
-Expected: FAIL (configs load; settings lists 15 flags; no `voice_ready`).
+Expected: FAIL (settings lists 15 flags, no `voice_ready`, loops and feedback routes 404 with no flags).
 
 - [ ] **Step 3: Implement**
 
-Move the nine to `REMOVED_FLAGS` with the exact message; delete every gate listed under Files, keeping the code the gate protected. `voice_ready = bool(os.environ.get("OPENAI_API_KEY"))`. In `test_is_on_defaults_off_and_rejects_typos` swap `"loops"` for `"movies"`.
+Delete the nine `FLAGS` entries; delete every gate listed under Files, keeping the code the gate protected. `voice_ready = bool(os.environ.get("OPENAI_API_KEY"))`. In `test_is_on_defaults_off_and_rejects_typos` swap `"loops"` for `"movies"`.
 
 - [ ] **Step 4: Run the new tests**
 
@@ -94,7 +84,7 @@ Expected: no output.
 - [ ] **Step 6: Full suite and lint**
 
 Run: `uv run pytest -q && uv run ruff check .`
-Expected: all pass (≈517 minus the deleted off-path tests, plus 10 new), ruff clean.
+Expected: all pass (≈517 minus the deleted off-path tests, plus 1 new), ruff clean.
 
 - [ ] **Step 7: Docs**
 

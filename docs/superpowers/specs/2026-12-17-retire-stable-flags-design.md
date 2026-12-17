@@ -12,9 +12,9 @@ wants the empty chat's headline replaced with a generic "Hello world".
 ## Goals
 
 - Every check on the nine flags is gone; each feature behaves as it does today with its flag on.
-- The nine names move to `REMOVED_FLAGS` in `server/flags.py`, with the message
-  `removed on 17 Dec, always on; delete it from flags`. A config that still names one refuses to
-  load, as `private_routing` does today. The owner keeps them out of `config.yaml`.
+- The nine names are deleted from the code base entirely: no `FLAGS` entry, no `REMOVED_FLAGS`
+  entry, no `is_on` call. The features are wired straight in. A stale line in a config falls
+  under the existing unknown-flag check; the owner keeps them out of `config.yaml`.
 - The owner's private `config.yaml` and `config.example.yaml` lose the nine lines in the same step,
   so Ka still starts.
 - Loops: the old Drive job that ran only with `google` on and `loops` off is deleted, and so is
@@ -34,9 +34,9 @@ wants the empty chat's headline replaced with a generic "Hello world".
 
 ## Approaches
 
-1. **Retire to `REMOVED_FLAGS`, refuse to load** (picked by the owner: "it shouldn't be in config,
-   we will make sure of that"). Follows the `private_routing` precedent; a stale line is caught.
-2. Warn and ignore a stale name. Rejected by the owner.
+1. **Delete the names outright and wire the features straight in** (picked by the owner: "no need
+   for REMOVED_FLAGS, just remove them completely from code base and unwire the dependency").
+2. Retire to `REMOVED_FLAGS` with a message, as `private_routing` was. Rejected by the owner.
 3. Keep the flags, default them on. Rejected: leaves dead off-paths and tests, against `AGENTS.md`.
 
 ## Left to the builder
