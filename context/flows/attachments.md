@@ -23,6 +23,16 @@ Files live in `Config.attachments_dir` (`<data repo>/local/attachments/`), which
 
 **Why a reference, not the file, in the stored message.** Stored messages keep `content` as a string. The search index, the time stamp prefix, history trimming, the link check, the chat list and memory extraction all read it as text. Storing provider-format parts with base64 images would break all of them and bloat `ka.db`; uploading to each provider's file store does not work across OpenRouter's fallbacks. So the message stores `attachments: [{id, kind, name}]` and the model copy is built at call time.
 
+## Upload checks (`server/attachments/ingest.py` `save_upload`)
+
+Everything uploaded is untrusted. Over 10 MB, empty, or a type outside the list is refused with a message for the owner.
+
+- **Images.** The phone already resizes to 2048 px and sends JPEG (iPhone Safari decodes HEIC itself). The server still decodes with Pillow, accepts only JPEG, PNG and WebP, and saves a fresh copy at most 2048 px on the long side. Re-encoding drops EXIF, so GPS never reaches the model or the disk. HEIC and GIF from a desktop are refused: decoding HEIC would need `pillow-heif`, and a GIF is rarely a photo.
+- **Documents.** The intake readers do the work in the sandbox (`server/sandbox.py`: child process, 60 s, 1 GB), because a 6 KB PDF can expand to gigabytes. The text is saved as `<id>.txt`; `parts` is its length in 8,000-character pieces for `files_read`.
+- **Spreadsheets.** CSV, TSV and XLSX become a summary (`tables.py` `read_table`): sheet name, columns, row count and the first 50 rows tab-separated. Raw cell dumps waste tokens and hide the shape.
+- **Scanned PDFs.** No text layer means empty text. The first 4 pages are rendered to JPEG with pypdfium2 (installed with pdfplumber) as `<id>-p<N>.jpg`, so a model that takes images reads the pages itself. OCR was the alternative: a new engine to install for a case images already cover.
+- **Bank statements** are ordinary files. `is_statement` only sets the flag that later marks the chat private.
+
 ## Vision
 
 `ModelConfig.vision` (default false) says the chat model takes images. Images are sent only when it is true and `model_mode` is `vendor`; otherwise the model is told the image is attached but it cannot see it, so it says so instead of guessing.
@@ -34,5 +44,9 @@ Files live in `Config.attachments_dir` (`<data repo>/local/attachments/`), which
 | Attachment id of another account, or of another chat | the whole bind fails; nothing attached |
 | Upload never sent | row and file deleted after 24 hours |
 | Bank statement attached | read like any PDF; the chat is marked private |
+| GIF, HEIC from a desktop, or a renamed non-image | 400 "NAME: unsupported image type"; nothing saved |
+| Over 10 MB, empty, unknown type | refused with the reason |
+| Scanned PDF | first 4 pages kept as images; text length 0 |
+| Spreadsheet or PDF that breaks the reader | "could not be read (TypeName)"; nothing saved |
 
 Interview questions: none yet.

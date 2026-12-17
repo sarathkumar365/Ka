@@ -1,0 +1,105 @@
+import io
+from datetime import date, datetime
+from decimal import Decimal
+
+import pytest
+from PIL import Image
+from reportlab.pdfgen import canvas
+
+from server.attachments.ingest import AttachmentError, save_upload
+from server.store.db import Db
+from tests.fixtures.statement_pdf import SpecRow, StatementSpec, build_statement
+
+NOW = datetime(2031, 4, 5, 12, 0)
+
+
+@pytest.fixture
+def cfg(ctx):
+    return ctx.config
+
+
+@pytest.fixture
+def db(cfg):
+    return Db(cfg.db_path, cfg.user_id)
+
+
+def jpeg_with_gps(w: int, h: int) -> bytes:
+    img = Image.new("RGB", (w, h), "red")
+    exif = Image.Exif()
+    exif[0x8825] = {2: (1.0, 2.0, 3.0)}  # GPSInfo: latitude
+    out = io.BytesIO()
+    img.save(out, "JPEG", exif=exif)
+    return out.getvalue()
+
+
+def gif_bytes() -> bytes:
+    out = io.BytesIO()
+    Image.new("RGB", (10, 10)).save(out, "GIF")
+    return out.getvalue()
+
+
+def pdf_with_chars(n: int) -> bytes:
+    out = io.BytesIO()
+    c = canvas.Canvas(out)
+    line, written, y = "lorem ipsum dolor sit amet " * 3, 0, 800
+    while written < n:
+        c.drawString(20, y, line)
+        written += len(line)
+        y -= 12
+        if y < 40:
+            c.showPage()
+            y = 800
+    c.save()
+    return out.getvalue()
+
+
+def pdf_image_only(pages: int) -> bytes:
+    out = io.BytesIO()
+    c = canvas.Canvas(out, pagesize=(612, 792))
+    for _ in range(pages):
+        c.rect(50, 50, 200, 200)
+        c.showPage()
+    c.save()
+    return out.getvalue()
+
+
+def test_image_resized_and_exif_dropped(cfg, db):
+    a = save_upload(cfg, db, "p.jpg", jpeg_with_gps(4000, 3000), NOW)
+    img = Image.open(cfg.attachments_dir / a.path)
+    assert max(img.size) == 2048 and not img.getexif()
+    assert a.kind == "image" and db.get_attachment(a.id) == a
+
+
+def test_gif_refused_and_nothing_left(cfg, db):
+    with pytest.raises(AttachmentError, match="unsupported image type"):
+        save_upload(cfg, db, "x.gif", gif_bytes(), NOW)
+    with pytest.raises(AttachmentError, match="unsupported image type"):
+        save_upload(cfg, db, "fake.jpg", b"not an image at all", NOW)
+    assert not any(cfg.attachments_dir.glob("*"))
+
+
+def test_pdf_text_extracted_in_parts(cfg, db):
+    a = save_upload(cfg, db, "r.pdf", pdf_with_chars(20_000), NOW)
+    assert a.kind == "document" and a.chars >= 20_000 and a.parts == 3
+    assert not a.statement
+
+
+def test_csv_becomes_table_summary(cfg, db):
+    a = save_upload(cfg, db, "t.csv", b"name,amount\n" + b"x,1\n" * 120, NOW)
+    text = (cfg.attachments_dir / f"{a.id}.txt").read_text()
+    assert "columns: name, amount" in text and "rows: 120" in text
+    assert text.count("\n") < 60
+
+
+def test_scanned_pdf_pages_rendered(cfg, db):
+    a = save_upload(cfg, db, "s.pdf", pdf_image_only(pages=6), NOW)
+    assert a.chars == 0 and a.page_images == 4
+    assert (cfg.attachments_dir / f"{a.id}-p4.jpg").exists()
+
+
+def test_statement_accepted_and_flagged(cfg, db, tmp_path):
+    path = tmp_path / "st.pdf"
+    rows = [SpecRow(date(2031, 3, 25), "Point of sale purchase", "Apos Cafe", Decimal("-4.50"))]
+    build_statement(path, StatementSpec(rows=rows))
+    a = save_upload(cfg, db, "st.pdf", path.read_bytes(), NOW)
+    assert a.statement and a.chars > 0

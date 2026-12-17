@@ -151,9 +151,32 @@ def _read(path: Path, skip_statements: bool = False) -> str:
         raise IntakeError(f"{path.name}: could not be read ({type(e).__name__})") from None
 
 
-def read_document(path: Path, skip_statements: bool = False) -> str:
+def _is_statement(path: Path) -> bool:
+    from server.finance.parser import _parse_file
+
+    try:
+        _parse_file(path)
+    except Exception:  # noqa: BLE001  not a statement, or a broken PDF: either way not one
+        return False
+    return True
+
+
+def is_statement(path: Path) -> bool:
+    """The finance parser recognises this PDF as a bank statement (in the sandbox)."""
+    from server.sandbox import SandboxError, run_limited
+
+    if path.suffix.lower() != ".pdf":
+        return False
+    try:
+        return run_limited(_is_statement, path)
+    except SandboxError:
+        return False
+
+
+def read_document(path: Path, skip_statements: bool = False, allow_empty: bool = False) -> str:
     """Read in a child process with a time and memory cap: uploads come from anyone.
-    skip_statements: a statement PDF raises IsStatement instead of being read."""
+    skip_statements: a statement PDF raises IsStatement instead of being read.
+    allow_empty: a file with no text (a scanned PDF) returns "" instead of raising."""
     from server.sandbox import SandboxError, run_limited
 
     if path.suffix.lower() not in READERS:
@@ -165,6 +188,8 @@ def read_document(path: Path, skip_statements: bool = False) -> str:
     except SandboxError as e:
         raise IntakeError(f"{path.name}: {e}") from None
     if not text.strip():
+        if allow_empty:
+            return ""
         raise IntakeError(f"no readable text in {path.name}")
     return text
 
