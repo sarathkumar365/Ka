@@ -5,7 +5,7 @@ import { api, keys } from '../../lib/api'
 import { streamChat } from '../../lib/stream'
 import { ApprovalCard } from './ApprovalCard'
 import { SentAttachments } from './AttachmentChips'
-import { MAX_ATTACHMENTS, useAttachments } from './attachments'
+import { MAX_ATTACHMENTS, useAttachments, useClearOnChatChange } from './attachments'
 import { Composer } from './Composer'
 import { followGrowth, nearBottom } from './follow'
 import { emptyState } from './emptyState'
@@ -144,8 +144,7 @@ export function ChatPage() {
   )
   const files = useAttachments(tooMany)
   const { refs: readyRefs, clear: clearFiles } = files
-  // a file picked in one chat must never post into the next one
-  useEffect(() => clearFiles(), [id, clearFiles])
+  const adoptFiles = useClearOnChatChange(id, clearFiles)
 
   const send = useCallback(
     (text: string) => {
@@ -159,7 +158,10 @@ export function ChatPage() {
         { conversation_id: state.conversationId, text, ...(attachments.length ? { attachments: attachments.map((a) => a.id) } : {}) },
         (e) => {
           if (e.type === 'answer') live.current = true
-          if (e.type === 'conversation') loaded.current = e.id
+          if (e.type === 'conversation') {
+            loaded.current = e.id
+            adoptFiles(e.id)
+          }
           dispatch(e)
           if (e.type === 'conversation' && !state.conversationId) nav(`/chat/${e.id}`, { replace: true })
           if (e.type === 'done') qc.invalidateQueries({ queryKey: keys.conversations })
@@ -169,7 +171,7 @@ export function ChatPage() {
         if (!ctl.signal.aborted) dispatch({ type: 'error', message: err instanceof Error ? err.message : 'Connection lost.' })
       })
     },
-    [state.conversationId, nav, qc, readyRefs, clearFiles],
+    [state.conversationId, nav, qc, readyRefs, clearFiles, adoptFiles],
   )
 
   const dictation = useDictation(send, (message) => dispatch({ type: 'error', message }))

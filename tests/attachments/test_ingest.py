@@ -85,10 +85,11 @@ def test_pdf_text_extracted_in_parts(cfg, db):
 
 
 def test_csv_becomes_table_summary(cfg, db):
-    a = save_upload(cfg, db, "t.csv", b"name,amount\n" + b"x,1\n" * 120, NOW)
+    rows = "".join(f"r{i},{i}\n" for i in range(1, 121)).encode()
+    a = save_upload(cfg, db, "t.csv", b"name,amount\n" + rows, NOW)
     text = (cfg.attachments_dir / f"{a.id}.txt").read_text()
     assert "columns: name, amount" in text and "rows: 120" in text
-    assert text.count("\n") < 60
+    assert "r120\t120" in text  # every row is readable by files_read and files_search
 
 
 def test_scanned_pdf_pages_rendered(cfg, db):

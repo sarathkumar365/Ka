@@ -1,17 +1,18 @@
-"""Spreadsheets as a short summary the model can read: columns, row count, first rows."""
+"""Spreadsheets as text the model can read: a short header (sheet, columns, row count), then every
+row tab-separated. A short table goes to the model whole; a long one as an outline whose start is
+the header and first rows, and files_read / files_search reach the rest."""
 
 import csv
 from pathlib import Path
 
-TABLE_ROWS = 50
 MAX_CELL = 200  # characters kept from one cell
 
 
-def _summary(rows: list[list[str]], total: int, sheet: str | None = None) -> str:
+def _text(rows: list[list[str]], sheet: str | None = None) -> str:
     head = rows[0] if rows else []
     lines = [f"sheet: {sheet}"] if sheet else []
-    lines += [f"columns: {', '.join(head)}", f"rows: {total}"]
-    lines += ["\t".join(r) for r in rows[1 : TABLE_ROWS + 1]]
+    lines += [f"columns: {', '.join(head)}", f"rows: {max(len(rows) - 1, 0)}"]
+    lines += ["\t".join(r) for r in rows[1:]]
     return "\n".join(lines)
 
 
@@ -20,15 +21,8 @@ def _cells(row) -> list[str]:
 
 
 def _delimited(path: Path, delimiter: str) -> str:
-    rows: list[list[str]] = []
-    total = 0
     with path.open(newline="", encoding="utf-8", errors="replace") as f:
-        for i, row in enumerate(csv.reader(f, delimiter=delimiter)):
-            if i == 0 or i <= TABLE_ROWS:
-                rows.append(_cells(row))
-            if i > 0:
-                total += 1
-    return _summary(rows, total)
+        return _text([_cells(row) for row in csv.reader(f, delimiter=delimiter)])
 
 
 def _xlsx(path: Path) -> str:
@@ -36,23 +30,16 @@ def _xlsx(path: Path) -> str:
 
     book = load_workbook(path, read_only=True, data_only=True)
     try:
-        out = []
-        for sheet in book.worksheets:
-            rows: list[list[str]] = []
-            total = 0
-            for i, row in enumerate(sheet.iter_rows(values_only=True)):
-                if i == 0 or i <= TABLE_ROWS:
-                    rows.append(_cells(row))
-                if i > 0:
-                    total += 1
-            out.append(_summary(rows, total, sheet.title))
-        return "\n\n".join(out)
+        return "\n\n".join(
+            _text([_cells(row) for row in sheet.iter_rows(values_only=True)], sheet.title)
+            for sheet in book.worksheets
+        )
     finally:
         book.close()
 
 
 def read_table(path: Path) -> str:
-    """CSV, TSV or XLSX as: sheet (XLSX), columns, rows, then the first TABLE_ROWS rows."""
+    """CSV, TSV or XLSX as: sheet (XLSX), columns, rows, then every row."""
     suffix = path.suffix.lower()
     if suffix == ".xlsx":
         return _xlsx(path)

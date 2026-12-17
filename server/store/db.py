@@ -208,14 +208,29 @@ class Db:
         found = [self.get_attachment(i) for i in ids]
         if any(a is None or a.conversation_id not in (None, conv_id) for a in found):
             raise KeyError("no such attachment")
-        with self.conn:
-            self.conn.executemany(
-                "update attachments set conversation_id=? where id=? and user_id=?",
-                [(conv_id, i, self.user_id) for i in ids],
-            )
+        with self.conn:  # the where clause wins a race with another chat binding the same upload
+            for i in ids:
+                moved = self.conn.execute(
+                    "update attachments set conversation_id=? where id=? and user_id=?"
+                    " and (conversation_id is null or conversation_id=?)",
+                    (conv_id, i, self.user_id, conv_id),
+                ).rowcount
+                if not moved:
+                    raise KeyError("no such attachment")  # rolls back the ones already bound
         if any(a.statement for a in found if a is not None):
             self.mark_private(conv_id)  # amounts are in the history now, as after a finance tool
         return [a for i in ids if (a := self.get_attachment(i)) is not None]
+
+    def hides_content(self, conv_id: str) -> bool:
+        """Nothing from this chat leaves in traces, rating notes or search queries: a finance
+        chat, or one holding files the owner attached (payslips, IDs, unknown statements)."""
+        if self.is_private(conv_id):
+            return True
+        row = self.conn.execute(
+            "select 1 from attachments where conversation_id=? and user_id=? limit 1",
+            (conv_id, self.user_id),
+        ).fetchone()
+        return row is not None
 
     def attachments_in(self, conv_id: str) -> list[Attachment]:
         rows = self.conn.execute(
@@ -280,7 +295,7 @@ class Db:
         ).fetchone()
         if row is None:
             return None
-        return row[0], row[1], row[2], self.is_private(row[3])
+        return row[0], row[1], row[2], self.hides_content(row[3])
 
     def feedback_for(self, conv_id: str) -> dict[int, dict]:
         rows = self.conn.execute(

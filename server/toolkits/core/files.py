@@ -45,6 +45,8 @@ def _document(att_id: str, ctx: ToolContext) -> tuple[Attachment, str]:
 )
 def files_read(args: FilesReadArgs, ctx: ToolContext):
     a, text = _document(args.attachment_id, ctx)
+    if a.parts == 0:
+        raise ToolError("this file has no text (scanned); its pages were sent as images")
     if args.part > a.parts:
         raise ToolError(f"part must be 1 to {a.parts}")
     start = (args.part - 1) * PART_CHARS

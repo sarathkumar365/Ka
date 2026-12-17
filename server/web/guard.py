@@ -15,8 +15,13 @@ def _personal_terms(ctx: "ToolContext") -> list[str]:
 
 
 def refuse_personal(query: str, ctx: "ToolContext") -> None:
-    """In a finance chat nothing personal may leave in a query: it goes to an outside company."""
-    if ctx.db is None or ctx.conversation_id is None or not ctx.db.is_private(ctx.conversation_id):
+    """In a finance chat, or one with an attached file, nothing personal may leave in a query: it
+    goes to an outside company, and a planted line in a file could ask for it."""
+    if (
+        ctx.db is None
+        or ctx.conversation_id is None
+        or not ctx.db.hides_content(ctx.conversation_id)
+    ):
         return
     low = query.lower()
     if re.search(r"\d{4,}", query) or any(t in low for t in _personal_terms(ctx)):

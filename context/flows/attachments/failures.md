@@ -15,4 +15,6 @@ Part of [attachments](index.md).
 | Scanned PDF | first 4 pages kept as images; text length 0 |
 | `files_read` on another chat's file or an unsent upload | "no such file in this chat" |
 | `files_read` part out of range | "part must be 1 to N" |
+| `files_read` on a scanned PDF | "this file has no text (scanned); its pages were sent as images" |
+| Same upload sent from two tabs at once | the first chat keeps it; the second gets 404 (conditional update in `bind_attachments`) |
 | Spreadsheet or PDF that breaks the reader | "could not be read (TypeName)"; nothing saved |

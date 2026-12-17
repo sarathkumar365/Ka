@@ -12,7 +12,7 @@ Each model call rebuilds the user messages that carry attachments as multi-part 
 
 **Taint.** Attached text is outside text, like a web page. A turn whose message brings attachments starts tainted (risky tools blocked), and attachments from earlier turns block `remember`, so a planted line cannot save a memory without the owner's approval. A chat with an attachment also counts as having read outside text for `fetch_page`, so a link the owner never typed asks first: a short file goes in whole and leaves no tool result behind to mark the chat. File names are cleaned before the model sees them (`clean_name`: no `<>"`, backticks or line breaks), so a name cannot close the `<untrusted>` wrapper.
 
-**Traces.** A chat with any attachment is traced like a private chat (`_no_content` in `server/agent/loop.py`): counts and timings, no messages or tool results, because payslips, IDs and statements the parser does not know would otherwise reach Langfuse.
+**Traces.** A chat with any attachment is treated like a private chat for everything that leaves the machine (`Db.hides_content`): traces carry counts and timings only, a rating note is not sent, and web and job search queries with four or more digits or account names are refused (`refuse_personal`), because payslips, IDs and statements the parser does not know would otherwise reach Langfuse.
 
 ## Reading long files (`server/toolkits/core/files.py`)
 

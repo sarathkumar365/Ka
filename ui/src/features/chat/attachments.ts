@@ -39,6 +39,21 @@ export async function resizeImage(file: File, maxSide = 2048): Promise<Blob> {
 
 const jpegName = (name: string) => name.replace(/\.[^.]+$/, '') + '.jpg'
 
+/** A file picked in one chat must never post into another, so picks clear when the chat changes.
+ *  Not when the chat just started gets its id from the first answer: files picked while that
+ *  answer streams belong to it. Call the returned `adopt(id)` on that conversation event. */
+export function useClearOnChatChange(id: string | undefined, clear: () => void) {
+  const owner = useRef<string | null>(id ?? null)
+  useEffect(() => {
+    const now = id ?? null
+    if (now !== owner.current) clear()
+    owner.current = now
+  }, [id, clear])
+  return useCallback((newId: string) => {
+    owner.current = newId
+  }, [])
+}
+
 /** Picked files upload at once, so the upload overlaps typing; send carries only their ids. */
 export function useAttachments(onTooMany: () => void) {
   const [items, setItems] = useState<PendingAttachment[]>([])

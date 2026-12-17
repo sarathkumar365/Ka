@@ -50,3 +50,22 @@ def test_stale_unbound_deleted_only(tmp_path):
     assert a.delete_stale_unbound(NOW - timedelta(days=1)) == ["A-old.pdf"]
     assert a.get_attachment("A-old") is None
     assert a.get_attachment("A-bound") and a.get_attachment("A-new")
+
+
+def test_chat_with_attachment_hides_content_and_bind_does_not_steal(tmp_path):
+    a = Db(tmp_path / "k.db", "avery")
+    c1, c2 = a.new_conversation(NOW), a.new_conversation(NOW)
+    a.add_attachment(att("A-3"))
+    assert not a.hides_content(c1)
+    a.bind_attachments(["A-3"], c1)
+    assert a.hides_content(c1) and not a.is_private(c1)
+    mid = a.add_message(c1, {"role": "assistant", "content": "ok"}, NOW)
+    a.set_feedback(mid, "down", "net is 4100", NOW)
+    assert a.current_feedback(mid)[3] is True  # the rating note stays out of Langfuse
+    # a request that checked before c1 bound it must not move it to c2
+    real = a.get_attachment
+    a.get_attachment = lambda i: replace(real(i), conversation_id=None)
+    with pytest.raises(KeyError):
+        a.bind_attachments(["A-3"], c2)
+    a.get_attachment = real
+    assert a.get_attachment("A-3").conversation_id == c1

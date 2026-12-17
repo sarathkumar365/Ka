@@ -46,7 +46,7 @@ def _execute(
     if not isinstance(args, dict):
         return "invalid JSON arguments: expected an object"
     emit(Event("tool_call", {"name": call.name, "args": args}))
-    private = lambda: ctx.db is not None and _no_content(ctx.db, ctx.conversation_id)
+    private = lambda: ctx.db is not None and ctx.db.hides_content(ctx.conversation_id)
     with tool_span(call.name, args, private) as span:
         text = _run(call, args, ctx, approve, emit)
         span.result(text)
@@ -91,18 +91,12 @@ def run_turn(
 ) -> str:
     """queue_risky set means headless (a loop): no one can answer, so every risky call becomes a
     card for the owner instead of running, remember included, and nothing is blocked."""
-    private = lambda: _no_content(db, conv_id)
+    private = lambda: db.hides_content(conv_id)
     with turn_span("chat turn", db.user_id, conv_id, user_text, private) as trace_id:
         return _turn(
             user_text, conv_id, db, adapter, ctx, approve, on_event, now, queue_risky, hidden,
             trace_id, attachments or [],
         )  # fmt: skip
-
-
-def _no_content(db: Db, conv_id: str) -> bool:
-    """Traces carry counts and timings only: a private (finance) chat, or one holding files the
-    owner attached (payslips, IDs, statements the parser does not know)."""
-    return db.is_private(conv_id) or bool(db.attachments_in(conv_id))
 
 
 def _queue(c: ToolCall, ctx: ToolContext, queue_risky, tainted: bool) -> str:

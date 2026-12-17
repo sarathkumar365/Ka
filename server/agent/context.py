@@ -11,7 +11,7 @@ REMOVED = "[web results from an earlier turn removed]"
 
 def wrap_untrusted(source: str, payload: str) -> str:
     """Mark outside text as data. The payload cannot close the tag early."""
-    safe = payload.replace("</untrusted", "<\\/untrusted")
+    safe = re.sub(r"</(untrusted)", r"<\\/\1", payload, flags=re.IGNORECASE)
     return f'<untrusted source="{html.escape(source)}">{safe}</untrusted>'
 
 

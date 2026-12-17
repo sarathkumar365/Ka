@@ -48,6 +48,13 @@ def test_upload_then_content_only_for_owner(make_client, cfg):
     assert b.get(f"/api/attachments/{body['id']}/content").status_code == 404
 
 
+def test_uploaded_html_downloads_instead_of_rendering(make_client):
+    c = make_client()
+    att = upload(c, "invoice.html", b"<html><body><form>sign in</form></body></html>").json()["id"]
+    got = c.get(f"/api/attachments/{att}/content")
+    assert got.status_code == 200 and got.headers["content-disposition"].startswith("attachment")
+
+
 def test_bad_upload_is_400_with_reason(make_client):
     c = make_client()
     r = upload(c, "x.gif", b"GIF89a not really")

@@ -142,3 +142,17 @@ def test_limit_10_is_capped():
     from server.toolkits.core.web import WebSearchArgs
 
     assert WebSearchArgs(query="ab", limit=10).limit == 5
+
+
+def test_search_in_a_chat_with_an_attached_file_refuses_personal_terms(ctx, monkeypatch):
+    from server.agent.tools import ToolError, run_tool
+    from server.web import providers
+    from tests.store.test_attachments import att
+
+    monkeypatch.setattr(providers, "providers_from_env", lambda env: (_ for _ in ()).throw(AssertionError("sent")))
+    ctx.db = Db(":memory:", "avery")
+    ctx.conversation_id = ctx.db.new_conversation(NOW())
+    ctx.db.add_attachment(att("A-9"))
+    ctx.db.bind_attachments(["A-9"], ctx.conversation_id)
+    with pytest.raises(ToolError, match="looks personal"):
+        run_tool("jobs_find_postings", {"role": "developer net pay 4100"}, ctx)

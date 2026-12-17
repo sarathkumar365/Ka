@@ -40,6 +40,12 @@ def test_read_part_and_search(flagged):
         run_tool("files_read", {"attachment_id": "A-1", "part": 4}, flagged)
 
 
+def test_scanned_file_read_says_pages_went_as_images(flagged):
+    doc(flagged, "A-4", "", flagged.conversation_id)
+    with pytest.raises(ToolError, match="no text"):
+        run_tool("files_read", {"attachment_id": "A-4"}, flagged)
+
+
 def test_file_of_another_chat_is_refused(flagged):
     other = flagged.db.new_conversation(NOW)
     doc(flagged, "A-2", "secret", other)

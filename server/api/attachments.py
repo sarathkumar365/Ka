@@ -36,6 +36,7 @@ def content(att_id: str, request: Request, db: Db = Depends(get_db)):
     path = request.state.cfg.attachments_dir / a.path
     if not path.is_file():
         raise HTTPException(404, "no such attachment")
-    return FileResponse(
-        path, media_type=a.mime, headers={"Cache-Control": "private, max-age=86400"}
-    )
+    headers = {"Cache-Control": "private, max-age=86400"}
+    if a.mime == "text/html":  # an outside page must not render under Ka's own address
+        return FileResponse(path, media_type=a.mime, headers=headers, filename=a.name)
+    return FileResponse(path, media_type=a.mime, headers=headers)
