@@ -37,6 +37,13 @@ export async function resizeImage(file: File, maxSide = 2048): Promise<Blob> {
   return blob ?? file
 }
 
+/** A dictated message arriving while files upload: wait for them, then send, or put the words
+ *  in the box when one failed (send would drop that file, and the words must not be lost). */
+export function dictationAction(uploading: boolean, failed: boolean): 'send' | 'wait' | 'fill' {
+  if (uploading) return 'wait'
+  return failed ? 'fill' : 'send'
+}
+
 /** Files in a paste or a drop; text and links in the same transfer are left to the input. */
 export function filesFrom(dt: DataTransfer | null): File[] {
   if (!dt) return []

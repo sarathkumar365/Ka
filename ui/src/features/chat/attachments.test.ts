@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { renderHook } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { filesFrom, useClearOnChatChange } from './attachments'
+import { dictationAction, filesFrom, useClearOnChatChange } from './attachments'
 
 test('picked files survive the new chat getting its id, and clear on a real chat change', () => {
   const clear = vi.fn()
@@ -23,4 +23,10 @@ test('pasted or dropped files are picked; pasted text is not', () => {
   expect(filesFrom({ items: [textItem, fileItem] } as unknown as DataTransfer)).toEqual([img])
   expect(filesFrom({ items: [textItem] } as unknown as DataTransfer)).toEqual([])
   expect(filesFrom(null)).toEqual([])
+})
+
+test('a dictated message waits for uploads and never drops the words', () => {
+  expect(dictationAction(true, false)).toBe('wait')
+  expect(dictationAction(false, false)).toBe('send')
+  expect(dictationAction(false, true)).toBe('fill')
 })

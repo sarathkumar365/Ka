@@ -6,7 +6,7 @@ import { newClientId } from '../../lib/ids'
 import { streamChat } from '../../lib/stream'
 import { ApprovalCard } from './ApprovalCard'
 import { SentAttachments } from './AttachmentChips'
-import { filesFrom, MAX_ATTACHMENTS, useAttachments, useClearOnChatChange } from './attachments'
+import { dictationAction, filesFrom, MAX_ATTACHMENTS, useAttachments, useClearOnChatChange } from './attachments'
 import { Composer } from './Composer'
 import { followGrowth, nearBottom } from './follow'
 import { emptyState } from './emptyState'
@@ -180,7 +180,28 @@ export function ChatPage() {
     [state.conversationId, nav, qc, readyRefs, clearFiles, adoptFiles],
   )
 
-  const dictation = useDictation(send, (message) => dispatch({ type: 'error', message }))
+  // a dictated message waits for files still uploading (KA-052); a failed one keeps the words
+  const [fill, setFill] = useState<{ text: string; key: number }>()
+  const heard = useRef<string | null>(null)
+  const settle = useCallback(
+    (text: string) => {
+      const act = dictationAction(files.uploading, files.failed)
+      if (act === 'wait') heard.current = text
+      else if (act === 'send') send(text)
+      else {
+        setFill({ text, key: Date.now() })
+        dispatch({ type: 'error', message: "A file didn't upload. Your words are in the box." })
+      }
+    },
+    [files.uploading, files.failed, send],
+  )
+  useEffect(() => {
+    const text = heard.current
+    if (text === null || files.uploading) return
+    heard.current = null
+    settle(text)
+  }, [files.uploading, settle])
+  const dictation = useDictation(settle, (message) => dispatch({ type: 'error', message }))
   const { discard } = dictation
   // a clip from one chat must never post into the next one
   useEffect(() => discard(), [id, discard])
@@ -213,7 +234,7 @@ export function ChatPage() {
         return (
           <div className="user">
             <div>
-              {it.attachments?.length ? <SentAttachments items={it.attachments} /> : null}
+              {it.attachments?.length ? <SentAttachments items={it.attachments} canShow={attachOn} /> : null}
               {it.text}
             </div>
           </div>
@@ -339,6 +360,7 @@ export function ChatPage() {
         chrome={!empty || busy || dictating ? 'on' : typing ? 'off' : 'dim'}
         onFocusChange={setTyping}
         voice={voiceOn ? { state: dictation.state, onToggle: dictation.toggle, onDiscard: discard } : undefined}
+        fill={fill}
         attach={
           attachOn
             ? {

@@ -25,6 +25,7 @@ export function Composer({
   onFocusChange,
   voice,
   attach,
+  fill,
 }: {
   disabled: boolean
   onSend: (t: string) => void
@@ -37,8 +38,15 @@ export function Composer({
   voice?: { state: Dictation; onToggle: () => void; onDiscard: () => void }
   /** present only while flag attachments is on: paperclip, picker and chips */
   attach?: ComposerAttach
+  /** words to put in the box (a dictated message that could not be sent); a new key refills */
+  fill?: { text: string; key: number }
 }) {
   const [text, setText] = useState('')
+  const [filled, setFilled] = useState<number>()
+  if (fill && fill.key !== filled) {
+    setFilled(fill.key) // set during render, not in an effect: no extra paint with the old text
+    setText(fill.text)
+  }
   useEffect(() => {
     const d = takeDraft() // a message left unsent when the session ended
     if (d) setText(d)
