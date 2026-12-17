@@ -1,0 +1,120 @@
+"""The model copy of a conversation with its attachments filled in. Stored messages only carry
+references ({id, kind, name}); here they become text and image parts for one model call."""
+
+import base64
+
+from server.agent.context import wrap_untrusted
+from server.config import Config
+from server.store.db import Attachment, Db
+
+INLINE_CHARS = 12_000  # a document this short goes in whole
+PREVIEW_CHARS = 1_500  # start of a longer document, next to its outline
+MAX_IMAGES_IN_VIEW = 4  # images resent on every call; older ones become a line of text
+NO_VISION = "[image {name} attached; the current model cannot see images]"
+OLD_IMAGE = "[image {name} from an earlier turn, no longer shown]"
+SCANNED = "file {name} has no text layer (scanned?) and the current model cannot see images"
+MISSING = "[file {name} is no longer available]"
+
+
+def has_attachments(messages: list[dict]) -> bool:
+    return any(m.get("attachments") for m in messages)
+
+
+def sees_images(cfg: Config) -> bool:
+    """Images go out only to a vendor chat model marked vision; local models are text-only."""
+    routing = cfg._routing
+    mode = routing.mode if routing is not None else cfg.model_mode
+    chat = cfg.models.get("chat")
+    return bool(chat and chat.vision) and mode == "vendor"
+
+
+def _text(text: str) -> dict:
+    return {"type": "text", "text": text}
+
+
+def _image_part(cfg: Config, path: str, mime: str) -> dict | None:
+    try:
+        data = (cfg.attachments_dir / path).read_bytes()
+    except OSError:
+        return None
+    url = f"data:{mime};base64,{base64.b64encode(data).decode()}"
+    return {"type": "image_url", "image_url": {"url": url}}
+
+
+def _document(cfg: Config, a: Attachment, shown: set[str]) -> list[dict]:
+    head = f"file {a.name} (id {a.id})"
+    if a.chars == 0:
+        if a.page_images and sees_images(cfg):
+            pages = [
+                _image_part(cfg, f"{a.id}-p{n}.jpg", "image/jpeg")
+                for n in range(1, a.page_images + 1)
+                if f"{a.id}-p{n}" in shown
+            ]
+            pages = [p for p in pages if p is not None]
+            if pages:
+                return [_text(f"{head}: scanned, pages 1 to {len(pages)} as images"), *pages]
+        return [_text(SCANNED.format(name=a.name))]
+    try:
+        text = (cfg.attachments_dir / f"{a.id}.txt").read_text(encoding="utf-8")
+    except OSError:
+        return [_text(MISSING.format(name=a.name))]
+    source = f"file:{a.name}"
+    if a.chars <= INLINE_CHARS:
+        return [_text(f"{head}:\n{wrap_untrusted(source, text)}")]
+    outline = (
+        f"{head}: {a.chars} characters in {a.parts} parts; read with files_read or "
+        f"files_search. Start:\n{wrap_untrusted(source, text[:PREVIEW_CHARS])}"
+    )
+    return [_text(outline)]
+
+
+def _images_in_view(rows: dict[str, Attachment], messages: list[dict]) -> set[str]:
+    """Keys of the last MAX_IMAGES_IN_VIEW images in message order: photo ids and scanned pages."""
+    keys: list[str] = []
+    for m in messages:
+        for ref in m.get("attachments") or []:
+            a = rows.get(ref["id"])
+            if a is None:
+                continue
+            if a.kind == "image":
+                keys.append(a.id)
+            elif a.chars == 0:
+                keys += [f"{a.id}-p{n}" for n in range(1, a.page_images + 1)]
+    return set(keys[-MAX_IMAGES_IN_VIEW:])
+
+
+def expand(messages: list[dict], db: Db, cfg: Config) -> list[dict]:
+    """A new list: messages with attachments get multi-part content and lose the key, which
+    providers would refuse. Others are passed through as they are."""
+    if not has_attachments(messages):
+        return messages
+    rows = {
+        r["id"]: a
+        for m in messages
+        for r in m.get("attachments") or []
+        if (a := db.get_attachment(r["id"])) is not None
+    }
+    shown = _images_in_view(rows, messages)
+    vision = sees_images(cfg)
+    out = []
+    for m in messages:
+        refs = m.get("attachments")
+        if not refs:
+            out.append(m)
+            continue
+        parts = [_text(m.get("content") or "")]
+        for ref in refs:
+            a = rows.get(ref["id"])
+            if a is None:
+                parts.append(_text(MISSING.format(name=ref.get("name", "file"))))
+            elif a.kind == "document":
+                parts += _document(cfg, a, shown)
+            elif not vision:
+                parts.append(_text(NO_VISION.format(name=a.name)))
+            elif a.id not in shown:
+                parts.append(_text(OLD_IMAGE.format(name=a.name)))
+            else:
+                part = _image_part(cfg, a.path, a.mime)
+                parts.append(part or _text(MISSING.format(name=a.name)))
+        out.append({k: v for k, v in m.items() if k != "attachments"} | {"content": parts})
+    return out

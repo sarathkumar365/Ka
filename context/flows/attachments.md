@@ -38,6 +38,16 @@ Everything uploaded is untrusted. Over 10 MB, empty, or a type outside the list 
 - **Scanned PDFs.** No text layer means empty text. The first 4 pages are rendered to JPEG with pypdfium2 (installed with pdfplumber) as `<id>-p<N>.jpg`, so a model that takes images reads the pages itself. OCR was the alternative: a new engine to install for a case images already cover.
 - **Bank statements** are ordinary files. `is_statement` only sets the flag that later marks the chat private.
 
+## Model copy (`server/attachments/expand.py` `expand`)
+
+Each model call rebuilds the user messages that carry attachments as multi-part content and drops the `attachments` key, which providers refuse. It runs whenever references exist, flag on or off, so turning the flag off never breaks an old chat.
+
+- A document up to 12,000 characters goes in whole, inside `<untrusted source="file:NAME">`. A longer one goes in as an outline (size, number of 8,000-character parts, first 1,500 characters) and the model reads on with `files_read` or `files_search`. Sending everything would resend the whole file on every tool step and every later message.
+- Images go in as `data:` URLs, read from disk each call. The model remembers nothing between calls, so they are resent each time; only the last 4 images in the chat (photos and scanned pages together) are shown, older ones become a line of text, to cap the cost.
+- A missing file becomes "[file NAME is no longer available]" instead of failing the call.
+
+**Taint.** Attached text is outside text, like a web page. A turn whose message brings attachments starts tainted (risky tools blocked), and attachments from earlier turns block `remember`, so a planted line cannot save a memory without the owner's approval.
+
 ## Vision
 
 `ModelConfig.vision` (default false) says the chat model takes images. Images are sent only when it is true and `model_mode` is `vendor`; otherwise the model is told the image is attached but it cannot see it, so it says so instead of guessing.

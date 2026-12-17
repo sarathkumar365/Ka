@@ -7,12 +7,18 @@ from datetime import datetime
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from server.attachments.expand import expand, has_attachments
 from server.store.db import Db
 from server.toolkits.base import available, visible_tools
 from server.tracing import tool_span, turn_span
 
 from .adapters import Adapter, ToolCall, tool_specs
-from .context import REMOVED, compact_history, conversation_read_untrusted
+from .context import (  # wrap_untrusted re-exported: tests import it from here
+    REMOVED,
+    compact_history,
+    conversation_read_untrusted,
+    wrap_untrusted,
+)
 from .prompt import build_system_prompt
 from .tools import REGISTRY, PendingWrite, ToolContext, ToolError, run_tool
 
@@ -22,12 +28,6 @@ REMEMBER_BLOCKED = (
     "blocked: outside text from earlier in this conversation is still in view; "
     "use propose_memory so the owner approves it"
 )
-
-
-def wrap_untrusted(tool_name: str, payload: str) -> str:
-    """Mark outside text as data. The payload cannot close the tag early."""
-    safe = payload.replace("</untrusted", "<\\/untrusted")
-    return f'<untrusted source="{tool_name}">{safe}</untrusted>'
 
 
 @dataclass
@@ -157,7 +157,9 @@ def _turn(
     db.add_message(conv_id, user, now())
     stamp = _now_stamp(now(), ctx.data)
     used = 0
-    tainted = False  # per turn: the next owner message starts clean
+    # per turn: the next owner message starts clean. Attached files are outside text, like a
+    # web page, so a turn that brings one starts tainted.
+    tainted = bool(attachments)
     last = ""
     while True:
         visible = [  # load_toolkit adds more; a loop run hides some
@@ -165,10 +167,14 @@ def _turn(
         ]
         names = {t.name for t in visible}
         history = compact_history(db.messages(conv_id), start)
-        reply = adapter.complete([system, *_with_now(history, start, stamp)], tool_specs(visible))
+        # expand runs whenever refs exist, flag on or off: an unknown message key fails the call
+        model_copy = expand(_with_now(history, start, stamp), db, ctx.config)
+        reply = adapter.complete([system, *model_copy], tool_specs(visible))
         # Statement text and movie data from earlier turns stay in the model input (only web
         # results are compacted), so a planted line could still steer remember a turn later.
-        in_view = conversation_read_untrusted([m for m in history if m.get("content") != REMOVED])
+        in_view = conversation_read_untrusted(
+            [m for m in history if m.get("content") != REMOVED]
+        ) or has_attachments(history[:start])  # files from earlier turns are still in the input
         text = reply.text if reply.tool_calls else (reply.text or "(no answer)")
         message: dict = {"role": "assistant", "content": text}
         if reply.tool_calls:

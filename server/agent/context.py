@@ -8,6 +8,12 @@ WEB_TOOLS = SEARCH_TOOLS | {"fetch_page"}
 REMOVED = "[web results from an earlier turn removed]"
 
 
+def wrap_untrusted(source: str, payload: str) -> str:
+    """Mark outside text as data. The payload cannot close the tag early."""
+    safe = payload.replace("</untrusted", "<\\/untrusted")
+    return f'<untrusted source="{source}">{safe}</untrusted>'
+
+
 def compact_history(messages: list[dict], current_turn_start: int) -> list[dict]:
     """Drop web results from earlier turns: they were used then and cost tokens every step now.
 
