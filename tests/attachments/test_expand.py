@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 
 import pytest
@@ -119,3 +120,23 @@ def test_file_name_cannot_break_out_of_the_untrusted_wrapper(cfg):
 def test_has_attachments():
     assert has_attachments([{"role": "user", "content": "", "attachments": [{"id": "A"}]}])
     assert not has_attachments([{"role": "user", "content": "hi"}])
+
+
+def test_whole_documents_share_one_budget(cfg):
+    db = Db(cfg.db_path, cfg.user_id)
+    refs = [add_doc(cfg, db, f"A-d{i}", f"{i}" * 12_000) for i in range(4)]  # oldest first
+    msgs = [{"role": "user", "content": "", "attachments": [r]} for r in refs]
+    out = expand(msgs, db, cfg)
+    whole = [i for i, m in enumerate(out) if f"{i}" * 12_000 in json.dumps(m)]
+    assert whole == [1, 2, 3]  # the newest three fit 40k; the oldest goes as an outline
+    assert "files_read" in json.dumps(out[0])
+
+
+def test_an_image_is_read_once_per_turn(cfg):
+    db = Db(cfg.db_path, cfg.user_id)
+    vcfg = with_vision(cfg, True)
+    msgs = [{"role": "user", "content": "", "attachments": [add_image(cfg, db, "A-p", NOW.isoformat())]}]
+    cache: dict = {}
+    first = expand(msgs, db, vcfg, cache)
+    (cfg.attachments_dir / "A-p.jpg").unlink()
+    assert expand(msgs, db, vcfg, cache) == first

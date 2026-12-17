@@ -166,6 +166,7 @@ def _turn(
     # per turn: the next owner message starts clean. Attached files are outside text, like a
     # web page, so a turn that brings one starts tainted.
     tainted = bool(attachments)
+    image_cache: dict[str, dict] = {}  # every model call of this turn resends the same images
     last = ""
     while True:
         visible = [  # load_toolkit adds more; a loop run hides some
@@ -174,7 +175,7 @@ def _turn(
         names = {t.name for t in visible}
         history = compact_history(db.messages(conv_id), start)
         # expand runs whenever refs exist, flag on or off: an unknown message key fails the call
-        model_copy = expand(_with_now(history, start, stamp), db, ctx.config)
+        model_copy = expand(_with_now(history, start, stamp), db, ctx.config, image_cache)
         reply = adapter.complete([system, *model_copy], tool_specs(visible))
         # Statement text and movie data from earlier turns stay in the model input (only web
         # results are compacted), so a planted line could still steer remember a turn later.

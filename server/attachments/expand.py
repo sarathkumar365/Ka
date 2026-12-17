@@ -8,6 +8,7 @@ from server.config import Config
 from server.store.db import Attachment, Db
 
 INLINE_CHARS = 12_000  # a document this short goes in whole
+INLINE_BUDGET = 40_000  # all whole documents of one model call together, newest first
 PREVIEW_CHARS = 1_500  # start of a longer document, next to its outline
 MAX_IMAGES_IN_VIEW = 4  # images resent on every call; older ones become a line of text
 NO_VISION = "[image {name} attached; the current model cannot see images]"
@@ -39,21 +40,27 @@ def _text(text: str) -> dict:
     return {"type": "text", "text": text}
 
 
-def _image_part(cfg: Config, path: str, mime: str) -> dict | None:
+def _image_part(cfg: Config, path: str, mime: str, cache: dict[str, dict]) -> dict | None:
+    """Read and encoded once per turn: every model call of a turn resends the same images."""
+    if path in cache:
+        return cache[path]
     try:
         data = (cfg.attachments_dir / path).read_bytes()
     except OSError:
         return None
     url = f"data:{mime};base64,{base64.b64encode(data).decode()}"
-    return {"type": "image_url", "image_url": {"url": url}}
+    cache[path] = {"type": "image_url", "image_url": {"url": url}}
+    return cache[path]
 
 
-def _document(cfg: Config, a: Attachment, shown: set[str]) -> list[dict]:
+def _document(
+    cfg: Config, a: Attachment, shown: set[str], whole: set[str], cache: dict[str, dict]
+) -> list[dict]:
     head = f"file {clean_name(a.name)} (id {a.id})"
     if a.chars == 0:
         if a.page_images and sees_images(cfg):
             pages = [
-                _image_part(cfg, f"{a.id}-p{n}.jpg", "image/jpeg")
+                _image_part(cfg, f"{a.id}-p{n}.jpg", "image/jpeg", cache)
                 for n in range(1, a.page_images + 1)
                 if f"{a.id}-p{n}" in shown
             ]
@@ -66,7 +73,7 @@ def _document(cfg: Config, a: Attachment, shown: set[str]) -> list[dict]:
     except OSError:
         return [_text(MISSING.format(name=clean_name(a.name)))]
     source = f"file:{clean_name(a.name)}"
-    if a.chars <= INLINE_CHARS:
+    if a.id in whole:
         return [_text(f"{head}:\n{wrap_untrusted(source, text)}")]
     outline = (
         f"{head}: {a.chars} characters in {a.parts} parts; read with files_read or "
@@ -90,9 +97,29 @@ def _images_in_view(rows: dict[str, Attachment], messages: list[dict]) -> set[st
     return set(keys[-MAX_IMAGES_IN_VIEW:])
 
 
-def expand(messages: list[dict], db: Db, cfg: Config) -> list[dict]:
+def _whole_documents(rows: dict[str, Attachment], messages: list[dict]) -> set[str]:
+    """Ids of documents that go in whole: short ones, newest first, while INLINE_BUDGET lasts.
+    Older or longer ones go as an outline the model reads with files_read."""
+    whole: set[str] = set()
+    left = INLINE_BUDGET
+    for m in reversed(messages):
+        for ref in reversed(m.get("attachments") or []):
+            a = rows.get(ref["id"])
+            if a is None or a.kind != "document" or a.id in whole or not a.chars:
+                continue
+            if a.chars <= INLINE_CHARS and a.chars <= left:
+                whole.add(a.id)
+                left -= a.chars
+    return whole
+
+
+def expand(
+    messages: list[dict], db: Db, cfg: Config, cache: dict[str, dict] | None = None
+) -> list[dict]:
     """A new list: messages with attachments get multi-part content and lose the key, which
-    providers would refuse. Others are passed through as they are."""
+    providers would refuse. Others are passed through as they are. `cache` holds image parts
+    across the model calls of one turn."""
+    cache = {} if cache is None else cache
     if not has_attachments(messages):
         return messages
     rows = {
@@ -102,6 +129,7 @@ def expand(messages: list[dict], db: Db, cfg: Config) -> list[dict]:
         if (a := db.get_attachment(r["id"])) is not None
     }
     shown = _images_in_view(rows, messages)
+    whole = _whole_documents(rows, messages)
     vision = sees_images(cfg)
     out = []
     for m in messages:
@@ -115,13 +143,13 @@ def expand(messages: list[dict], db: Db, cfg: Config) -> list[dict]:
             if a is None:
                 parts.append(_text(MISSING.format(name=clean_name(ref.get("name", "file")))))
             elif a.kind == "document":
-                parts += _document(cfg, a, shown)
+                parts += _document(cfg, a, shown, whole, cache)
             elif not vision:
                 parts.append(_text(NO_VISION.format(name=clean_name(a.name))))
             elif a.id not in shown:
                 parts.append(_text(OLD_IMAGE.format(name=clean_name(a.name))))
             else:
-                part = _image_part(cfg, a.path, a.mime)
+                part = _image_part(cfg, a.path, a.mime, cache)
                 parts.append(part or _text(MISSING.format(name=clean_name(a.name))))
         out.append({k: v for k, v in m.items() if k != "attachments"} | {"content": parts})
     return out
