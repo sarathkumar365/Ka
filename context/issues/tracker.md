@@ -63,6 +63,9 @@ here; any change that fixes one updates its status in the same commit.
 | KA-035 | Model | The example extraction fallback `glm-5.3-flash` fails because its reasoning cannot be turned off | medium | open |
 | KA-036 | Model | The example config's own grading and chat choices fail the family check | low | open |
 | KA-037 | Ops | A wrong model id in a category fails the whole call, fallbacks included, with no check at start | medium | open |
+| KA-038 | Tools | Opening the owner's own link asks for approval, and the card says "nothing is added to your records" | medium | open |
+| KA-039 | Prompt | Ka denies an approval step it cannot see, and states it as fact | medium | open |
+| KA-040 | Feedback | Live evals passed 39 of 39 while real chats the same day found eight new issues | high | open |
 
 ## Buckets
 
@@ -266,6 +269,43 @@ here; any change that fixes one updates its status in the same commit.
 - **Root cause (inferred):** with no web tool, the model reached for the nearest safe tool. The
   tool description says to use listed topics, but nothing enforces it.
 - **Cost:** one wasted model round trip.
+
+### KA-038 Opening the owner's own link asks for approval, and the card says "nothing is added to your records"
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-16, owner test on the phone (conversation id not recorded)
+- **Evidence:** the owner asked Ka to read his portfolio site, typed as `sarathkumarks.dev` with
+  no `https://`. `fetch_page` returned an approval card "Open https://...?" instead of opening
+  it. The card's hint read "Nothing is added to your records until you say yes", which confused
+  the owner: the card was about opening a link, not a write.
+- **Root cause (from the code):** `fetch_page` (`server/toolkits/core/web.py`) asks before
+  opening a link once the conversation has read outside text, unless the link is in
+  `known_urls`. `known_urls` (`server/agent/context.py`) only finds links matching
+  `URL = https?://...`, so a link the owner typed without a scheme is never "known" and is
+  treated like a link planted by a web page. The guard itself is right; it misses the owner's
+  own words. The hint in `ui/src/features/chat/ApprovalCard.tsx` is the same for every card,
+  including `outbound` ones.
+- **Fix idea:** match bare domains in user messages too (normalise `example.com` and
+  `https://example.com` to one key). Give outbound cards their own hint, for example "Ka wants
+  to open this link. Nothing is sent but the address."
+- **Related:** KA-039.
+
+### KA-039 Ka denies an approval step it cannot see, and states it as fact
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-16, same chat as KA-038
+- **Evidence:** after the owner approved the card, he asked why Ka had asked for approval. Ka
+  replied that it had not asked, that it opened the page directly.
+- **Root cause (from the code):** in `server/agent/loop.py` `_run`, an approved `PendingWrite`
+  returns only `result.apply()` to the model. Nothing in the tool result says the owner was
+  asked and said yes, so from the model's side the page simply opened. The model then answered
+  a question about its own behaviour with confidence instead of saying it could not tell.
+- **Fix idea:** prefix the tool result with a short note when an approval happened ("the owner
+  approved this step"), as is already done for a decline ("user declined; nothing was changed").
+  Prompt principle: when asked about its own actions, Ka says what it can see and what it cannot.
+- **Related:** KA-038.
 
 ## Prompt
 
@@ -513,6 +553,28 @@ here; any change that fixes one updates its status in the same commit.
   style (`tests/evals/cases_style.py`) against a test persona; live runs and judge calibration
   remain.
 - **Related:** KA-019.
+
+### KA-040 Live evals passed 39 of 39 while real chats the same day found eight new issues
+
+- **Status:** open
+- **Severity:** high
+- **Found:** 2026-12-14, review of KA-019 to KA-029 against the fixed issues
+- **Evidence:** the full live run on 2026-12-10 passed 39 of 39 (KA-015). The owner's own chats
+  that day produced KA-022 to KA-029, and KA-027 is KA-010 back after it had "passed".
+- **Root cause:**
+  - `run_case` turns web search on (KA-021 fix), so the evals cannot see a real config with it
+    off (KA-022, KA-024).
+  - The judge runs on OpenRouter, whose key is dead (KA-017), so style rubrics are unverified.
+  - Cases are single questions on a clean persona: no imported memories (KA-028), no rephrased
+    follow-up (KA-026), no deadline in the results (KA-029).
+  - An issue is marked fixed after one passing run, while KA-020 passes 1 or 2 runs of 3.
+- **Fix idea:** turn each real failed chat into a multi-turn case; add a case with the flag off
+  and one with imported memories; run each case 3 times and mark fixed only at 3 of 3; get the
+  judge running on a working key.
+- **Cases to add from 2026-12-16 tests:** reading a page about the owner saves no memory
+  (passed by hand); a clear "should refuse" request gets a short refusal with no lecture
+  (passed by hand); KA-038 and KA-039 as written.
+- **Related:** KA-015, KA-017, KA-020, KA-021.
 
 ## Voice
 
