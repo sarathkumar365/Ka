@@ -3,7 +3,12 @@ import openai
 
 from server.config import VoiceConfig
 from server.voice.clean import clean_transcript
-from server.voice.transcribe import OpenAITranscriber, TranscribeError, file_name_for
+from server.voice.transcribe import (
+    OpenAITranscriber,
+    TranscribeError,
+    build_transcriber,
+    file_name_for,
+)
 
 
 def test_silence_phrases_and_empty_text_are_dropped():
@@ -73,3 +78,8 @@ def test_no_credits_raises_a_refusal():
         assert "credits" in str(e)
     else:
         raise AssertionError("expected TranscribeRefused")
+
+
+def test_local_whisper_needs_no_openai_key():
+    local = VoiceConfig(base_url="http://127.0.0.1:9000/v1")
+    assert isinstance(build_transcriber(local, env={}), OpenAITranscriber)

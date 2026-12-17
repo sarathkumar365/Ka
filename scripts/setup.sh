@@ -162,6 +162,7 @@ models:
 EOF
   ok "created"
 fi
+ok "note: Ka reads each day's chats overnight to suggest facts, and suggests categories after each import; both call your models and wait for your approval in Pending"
 
 say "7. .env"
 if [ -f .env ]; then

@@ -37,3 +37,17 @@ def test_stable_features_need_no_flag(make_client, monkeypatch):
     assert c.get("/api/loops").status_code == 200
     r = c.post("/api/feedback", json={"message_id": 999999, "rating": "up"})
     assert r.status_code == 404 and r.json()["detail"] == "no such message"
+
+
+def test_mic_shows_for_local_whisper_without_key(cfg, monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from server.api.app import create_app
+    from server.config import VoiceConfig
+    from tests.conftest import add_account
+
+    monkeypatch.setenv("OPENAI_API_KEY", "")
+    local = cfg.model_copy(update={"voice": VoiceConfig(base_url="http://127.0.0.1:9000/v1")})
+    c = TestClient(create_app(local, lambda: None), base_url="http://localhost")
+    c.cookies.set("ka_session", add_account(local))
+    assert c.get("/api/settings").json()["voice_ready"] is True

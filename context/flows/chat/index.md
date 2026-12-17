@@ -27,7 +27,7 @@ One element, the Ka entity, changes shape per phase: a blob on the empty home, t
 
 An empty chat shows one line, `HEADLINE` in `emptyState.ts` ("Hello world", 17 Dec), or the Set up card while onboarding is needed.
 
-When `voice_ready` is true in `/api/settings` (an `OPENAI_API_KEY` is set), the mic takes the send button's place in an empty box; a spoken message is transcribed first and then sent through this flow unchanged ([voice flow](../voice/index.md)).
+When `voice_ready` is true in `/api/settings` (an `OPENAI_API_KEY` or a local `voice.base_url` is set), the mic takes the send button's place in an empty box; a spoken message is transcribed first and then sent through this flow unchanged ([voice flow](../voice/index.md)).
 
 The body may also carry `attachments: [id, ...]` (up to 4, uploaded first through `POST /api/attachments`), and `text` may be empty when it does. The ids are checked before a conversation is created, then bound to it; the stored user message keeps its text and gains `attachments: [{id, kind, name}]`, which the conversation view returns on the user item ([attachments](../attachments/index.md)).
 
