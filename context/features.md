@@ -15,6 +15,7 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 | F-004 | Code execution (maths, data, charts) | needs-design | 3 |
 | F-005 | Calendar and reminders | needs-design | 3 |
 | F-006 | Spoken replies (text to speech) | todo | 4 |
+| F-007 | Reasoning with tools, kept across the tool loop, with the thinking shown live | todo | 1 |
 
 ---
 
@@ -78,3 +79,31 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 - **Status:** todo, after F-001 to F-003
 - **What:** read replies aloud. Dictation already exists (`server/voice/*`).
 - **Notes:** a native iOS app was discussed and parked until Ka is in daily use.
+
+### F-007 Reasoning with tools, kept across the tool loop, with the thinking shown live
+
+- **Status:** todo
+- **Why:** chat runs with reasoning off (KA-034), so the model never thinks before it answers or
+  picks a tool. Normal assistants think, call a tool, read the result, think again, and show a
+  short summary of that thinking while they work.
+- **How the big providers do it (checked 2026-12-17; verify against current docs when building):**
+  - Each model call is one request and one response. The loop is the app calling the model again
+    with everything so far, after each tool call. The model remembers nothing between calls.
+  - The reasoning is returned with each response in a protected form and must be sent back
+    unchanged in the next request of the same loop, or the model loses its earlier thinking.
+    OpenAI: reasoning items (encrypted content) in the Responses API. Anthropic: thinking blocks
+    with a `signature`. Gemini: thought signatures on function calls (a missing one can return 400).
+  - The readable summary of the reasoning is streamed for display; it is not what is sent back.
+  - Reasoning items only work with the model that made them: when a fallback model takes over
+    mid-loop, drop them rather than send them to another provider.
+- **Build:**
+  1. A Responses API adapter for the `openai` provider (the KA-034 fix idea), with a thin
+     translation layer so the agent loop keeps one message format.
+  2. Keep each response's reasoning item with the turn in `server/store/db.py` and send it back on
+     every call in the same tool loop. Do not store or replay it across providers.
+  3. Stream the reasoning summary to the UI as its own event kind and show it in the thinking
+     area (`ChatPage.tsx` phase `thinking`, `ToolLine.tsx` already shows tool steps).
+  4. Reasoning effort per model category in `config.yaml` (chat medium; deep reasoning high).
+- **Check:** rerun the KA-026 and KA-029 chats with reasoning off and on, several runs each, and
+  compare before marking done.
+- **Related:** KA-034, KA-026, KA-029.
