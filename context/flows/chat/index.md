@@ -7,7 +7,8 @@ sequenceDiagram
     participant B as Browser
     participant A as server/api/chat.py
     participant L as run_turn (thread)
-    B->>A: POST /api/chat {conversation_id?, text}
+    B->>A: POST /api/chat {conversation_id?, text, client_id}
+    A->>A: Db.start_turn: chat + user message + files + turns row, one transaction
     A->>L: start thread
     L-->>B: conversation, tool_call, tool_result
     L-->>B: approval {approval_id, summary, diff}
@@ -42,11 +43,12 @@ iPhone home-screen check (owner, not yet run). Log any failure in `context/issue
 
 - **Loop unchanged.** The loop's `approve` callback is synchronous, so the web layer blocks a worker thread instead of changing the loop. Cost: one thread per running turn.
 - **Answer arrives whole.** Adapters do not stream tokens. The UI types the answer out; reduced-motion users get it instantly.
-- **No retry on stream errors.** A retry would send the message twice.
+- **Message saved first, in one transaction.** `Db.start_turn` (`begin immediate`) creates the chat if new, saves the user message with the browser's `client_id`, links its files and adds a `turns` row; any refusal rolls all of it back. The worker only adds the reply and deletes the row in `finally` (`end_turn`). Before 17 Dec (KA-049) these were separate steps: a refused file left an empty chat, a failure left files with no message, and the busy check lived in server memory, lost on restart. This is the pattern of idempotency keys (Stripe), client message ids (Slack, Matrix) and chat apps that store the message on arrival. A turn queue with workers was rejected: one process is the deployment, and it overlaps streaming (F-007).
+- **No retry on stream errors yet.** `client_id` makes a resend safe (the server refuses a repeat), but no retry UI exists.
 
 ## Private chats
 
-Every tool registered with `private=True` (finance tools and `import_statement`) marks the conversation private in `ka.db` (`private_conversations`) the moment it runs. Tools whose result only sometimes holds finance data mark it themselves through `ctx.mark_private()`: `profile_search` when a hit is in `accounts.yaml` or `rules/merchants.yaml`, `profile_search_conversations` when a snippet comes from a private chat, and `profile_propose_change` on accounts, merchant rules or type rules. Loading the finance toolkit, or reading its memory, marks the chat only when that memory has entries (`private_toolkit`: its tools are `private`), since that memory goes into the history. An attached file the finance parser recognises as a bank statement marks the chat private when it is bound ([attachments](../attachments/index.md)). The model does not change: since 22 Nov (KA-014) every chat uses `models.chat`, and the separate private chain is gone. The marker still decides what leaves Ka: traces carry no content from a private chat (see [tracing](../tracing.md)), web search refuses personal details in its queries, and nightly extraction drops any item with a number from it.
+Every tool registered with `private=True` (finance tools and `import_statement`) marks the conversation private in `ka.db` (`private_conversations`) the moment it runs. Tools whose result only sometimes holds finance data mark it themselves through `ctx.mark_private()`: `profile_search` when a hit is in `accounts.yaml` or `rules/merchants.yaml`, `profile_search_conversations` when a snippet comes from a private chat, and `profile_propose_change` on accounts, merchant rules or type rules. Loading the finance toolkit, or reading its memory, marks the chat only when that memory has entries (`private_toolkit`: its tools are `private`), since that memory goes into the history. An attached file the finance parser recognises as a bank statement marks the chat private in the turn claim ([attachments](../attachments/index.md)). The model does not change: since 22 Nov (KA-014) every chat uses `models.chat`, and the separate private chain is gone. The marker still decides what leaves Ka: traces carry no content from a private chat (see [tracing](../tracing.md)), web search refuses personal details in its queries, and nightly extraction drops any item with a number from it.
 
 - **Why per conversation, not per call.** Once amounts are in the history, every later call resends them, so the whole chat is treated as finance.
 - **Why the private route went.** It doubled the model setup and failed whole chats when its one provider was down, while the chat model already runs on providers chosen per task. Per-category models replace it.
@@ -58,9 +60,11 @@ Every tool registered with `private=True` (finance tools and `import_statement`)
 | Third chat turn of one account while two are running | 429 "Another chat is still answering. Try again in a moment."; other accounts unaffected |
 | Approval never answered (tab closed) | declined after `approval_timeout` (600 s) or when the stream closes; nothing written |
 | Approval answered twice | second call gets 404; change applied once |
-| Provider error (no credits, timeout) | `error` frame with the readable message; user message stays saved |
-| Second turn in a running conversation | 409 |
-| Attachment id of another account or another chat | 404 before any conversation is created |
+| Provider error (no credits, timeout) | `error` frame with the readable message; user message and its files stay saved |
+| Second turn in a running conversation (another tab) | 409 "a turn is already running in this conversation"; nothing saved |
+| Same `client_id` sent again | 409 "This message was already sent."; one turn ran |
+| Server restarted mid-turn | `turns` rows cleared at start; the chat takes a new message |
+| Attachment id of another account or another chat | 404; the claim rolls back, no conversation is created |
 | No text and no attachment | 422 |
 | Web search off | the system prompt says so; the model answers that web search is off instead of offering to look things up |
 | Unexpected exception | `error` frame "Something went wrong."; details stay in the server log |

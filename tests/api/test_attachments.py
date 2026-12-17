@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
+from server.agent.adapters import AdapterError
 from server.agent.adapters.base import Reply
 from server.agent.adapters.fake import FakeAdapter
 from server.api.app import create_app
@@ -97,3 +98,21 @@ def test_attachment_only_message_is_stored_and_listed(make_client, db):
         "kind": "user", "text": "", "attachments": [{"id": att, "kind": "image", "name": "p.png"}]
     }
     assert db.get_attachment(att).conversation_id == cid
+
+
+class _Down:
+    def complete(self, messages, tools):
+        raise AdapterError("down")
+
+
+def test_failed_reply_keeps_message_and_files(make_client):
+    """The turn claim saves the message before the model runs; a repeated client_id is refused."""
+    c = make_client(factory=lambda: _Down())
+    att = upload(c).json()["id"]
+    ev = frames(c, {"text": "what is this", "attachments": [att], "client_id": "c-0001abcd"})
+    assert ("error", {"message": "down"}) in ev
+    cid = next(d["id"] for e, d in ev if e == "conversation")
+    items = c.get(f"/api/conversations/{cid}").json()["items"]
+    assert items[0]["text"] == "what is this" and items[0]["attachments"][0]["id"] == att
+    r = c.post("/api/chat", json={"text": "x", "client_id": "c-0001abcd"})
+    assert (r.status_code, r.json()["detail"]) == (409, "This message was already sent.")

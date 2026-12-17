@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, keys } from '../../lib/api'
+import { newClientId } from '../../lib/ids'
 import { streamChat } from '../../lib/stream'
 import { ApprovalCard } from './ApprovalCard'
 import { SentAttachments } from './AttachmentChips'
@@ -155,7 +156,12 @@ export function ChatPage() {
       const ctl = new AbortController()
       abort.current = ctl
       streamChat(
-        { conversation_id: state.conversationId, text, ...(attachments.length ? { attachments: attachments.map((a) => a.id) } : {}) },
+        {
+          conversation_id: state.conversationId,
+          text,
+          client_id: newClientId(),
+          ...(attachments.length ? { attachments: attachments.map((a) => a.id) } : {}),
+        },
         (e) => {
           if (e.type === 'answer') live.current = true
           if (e.type === 'conversation') {

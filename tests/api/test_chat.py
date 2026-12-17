@@ -105,17 +105,21 @@ def test_provider_error_becomes_error_event_and_chat_stays_usable(make_client, d
     assert ev2[-1][0] == "done"
 
 
-def test_unknown_conversation_404_and_running_conversation_409(make_client, db):
+def test_running_turn_409_and_a_restart_frees_it(make_client, db):
     client = make_client()
     assert (
         client.post("/api/chat", json={"conversation_id": "C-nope", "text": "x"}).status_code == 404
     )
-    cid = db.new_conversation(__import__("datetime").datetime.now())
-    client.app_state.running.add(cid)
-    assert client.post("/api/chat", json={"conversation_id": cid, "text": "x"}).status_code == 409
+    now = __import__("datetime").datetime.now()
+    cid, _ = db.start_turn(None, {"role": "user", "content": "x"}, None, [], now, 2)
+    r = client.post("/api/chat", json={"conversation_id": cid, "text": "y"})
+    assert (r.status_code, r.json()["detail"]) == (409, "a turn is already running in this conversation")
+    restarted = make_client([Reply(text="ok")])  # a new app: the cut-off turn is cleared
+    ev = frames(restarted, {"conversation_id": cid, "text": "y"})
+    assert ev[-1][0] == "done"
 
 
-def test_closing_the_stream_mid_approval_frees_the_conversation_quickly(make_client):
+def test_closing_the_stream_mid_approval_frees_the_conversation_quickly(make_client, db):
     """Disconnect must cancel the waiting approval, not wait out the 600 s timeout."""
     import asyncio
 
@@ -123,8 +127,11 @@ def test_closing_the_stream_mid_approval_frees_the_conversation_quickly(make_cli
         [LOAD, Reply(tool_calls=[ToolCall("1", "profile_propose_change", PATCH)]), Reply(text="ok")],
         approval_timeout=30,
     )
-    app, state = client.app, client.app_state
+    app = client.app
     body = json.dumps({"text": "relabel"}).encode()
+
+    def running() -> int:
+        return db.conn.execute("select count(*) from turns").fetchone()[0]
 
     async def scenario():
         seen, gone = asyncio.Event(), asyncio.Event()
@@ -164,10 +171,10 @@ def test_closing_the_stream_mid_approval_frees_the_conversation_quickly(make_cli
         await asyncio.wait_for(seen.wait(), 5)
         gone.set()
         for _ in range(40):  # up to 4 s, far below the 30 s approval timeout
-            if not state.running:
+            if not running():
                 break
             await asyncio.sleep(0.1)
         await asyncio.wait_for(task, 5)
-        return not state.running
+        return not running()
 
     assert asyncio.run(scenario())

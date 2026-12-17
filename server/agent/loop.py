@@ -88,14 +88,17 @@ def run_turn(
     queue_risky: Callable[[str, dict, PendingWrite | None, bool], str] | None = None,
     hidden: frozenset[str] = frozenset(),
     attachments: list[dict] | None = None,
+    message_saved: bool = False,
 ) -> str:
-    """queue_risky set means headless (a loop): no one can answer, so every risky call becomes a
+    """message_saved: the web chat saved the user message in its turn claim (Db.start_turn);
+    the terminal chat and loops leave it to this function.
+    queue_risky set means headless (a loop): no one can answer, so every risky call becomes a
     card for the owner instead of running, remember included, and nothing is blocked."""
     private = lambda: db.hides_content(conv_id)
     with turn_span("chat turn", db.user_id, conv_id, user_text, private) as trace_id:
         return _turn(
             user_text, conv_id, db, adapter, ctx, approve, on_event, now, queue_risky, hidden,
-            trace_id, attachments or [],
+            trace_id, attachments or [], message_saved,
         )  # fmt: skip
 
 
@@ -140,7 +143,7 @@ def _with_now(messages: list[dict], index: int, stamp: str) -> list[dict]:
 
 def _turn(
     user_text, conv_id, db, adapter, ctx, approve, on_event, now, queue_risky, hidden=frozenset(),
-    trace_id=None, attachments=(),
+    trace_id=None, attachments=(), message_saved=False,
 ) -> str:
     ctx.db, ctx.conversation_id = db, conv_id
     system = {
@@ -151,10 +154,13 @@ def _turn(
         ),
     }
     start = len(db.messages(conv_id))  # this turn's user message lands at this index
-    user: dict = {"role": "user", "content": user_text}
-    if attachments:  # references only; the model copy adds the files (server/attachments)
-        user["attachments"] = list(attachments)
-    db.add_message(conv_id, user, now())
+    if message_saved:
+        start -= 1  # already stored, last: the chat is claimed, nothing came after it
+    else:
+        user: dict = {"role": "user", "content": user_text}
+        if attachments:  # references only; the model copy adds the files (server/attachments)
+            user["attachments"] = list(attachments)
+        db.add_message(conv_id, user, now())
     stamp = _now_stamp(now(), ctx.data)
     used = 0
     # per turn: the next owner message starts clean. Attached files are outside text, like a

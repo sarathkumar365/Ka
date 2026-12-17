@@ -16,7 +16,7 @@ from server.agent.loop import Event, run_turn
 from server.agent.tools import PendingWrite, ToolContext
 from server.finance.store import CsvFinanceStore
 from server.flags import is_on
-from server.store.db import Db
+from server.store.db import Db, DuplicateMessage, TooManyTurns, TurnBusy
 from server.usage import limited
 
 from .describe import describe_call
@@ -31,6 +31,8 @@ class ChatBody(BaseModel):
     conversation_id: str | None = None
     text: str = Field(default="", max_length=8000)
     attachments: list[str] = Field(default=[], max_length=4)  # ids from POST /api/attachments
+    # made by the browser per message; a repeat is refused, so a resend never runs twice
+    client_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{8,64}$")
 
     @model_validator(mode="after")
     def _something_to_send(self):
@@ -57,16 +59,6 @@ def _outcome(result: str) -> str:
     return " You approved it."
 
 
-def _release(state, conv_id: str, user_id: str) -> None:
-    with state.lock:
-        state.running.discard(conv_id)
-        left = state.turns_by_user.get(user_id, 1) - 1
-        if left > 0:
-            state.turns_by_user[user_id] = left
-        else:
-            state.turns_by_user.pop(user_id, None)
-
-
 @router.post("/chat")
 def chat(body: ChatBody, request: Request):
     state = request.app.state
@@ -85,20 +77,25 @@ def chat(body: ChatBody, request: Request):
                 if a is None or a.conversation_id not in (None, body.conversation_id):
                     raise HTTPException(404, "no such attachment")
                 refs.append({"id": a.id, "kind": a.kind, "name": a.name})
-        with state.lock:
-            if body.conversation_id in state.running:
-                raise HTTPException(409, "a turn is already running in this conversation")
-            if state.turns_by_user.get(cfg.user_id, 0) >= MAX_TURNS:
-                raise HTTPException(429, "Another chat is still answering. Try again in a moment.")
-            conv_id = body.conversation_id or probe.new_conversation(datetime.now())
-            state.running.add(conv_id)
-            state.turns_by_user[cfg.user_id] = state.turns_by_user.get(cfg.user_id, 0) + 1
-        if refs:
-            try:
-                probe.bind_attachments(body.attachments, conv_id)
-            except KeyError:  # bound elsewhere between the check and now
-                _release(state, conv_id, cfg.user_id)
-                raise HTTPException(404, "no such attachment") from None
+        user: dict = {"role": "user", "content": body.text}
+        if refs:  # references only; the model copy adds the files (server/attachments)
+            user["attachments"] = refs
+        # one transaction: chat, message, file links and the running-turn row, or nothing
+        try:
+            conv_id, _ = probe.start_turn(
+                body.conversation_id, user, body.client_id, body.attachments, datetime.now(),
+                MAX_TURNS,
+            )  # fmt: skip
+        except TurnBusy:
+            raise HTTPException(409, "a turn is already running in this conversation") from None
+        except DuplicateMessage:
+            raise HTTPException(409, "This message was already sent.") from None
+        except TooManyTurns:
+            raise HTTPException(
+                429, "Another chat is still answering. Try again in a moment."
+            ) from None
+        except KeyError:  # claimed by another chat between the check and now
+            raise HTTPException(404, "no such attachment") from None
     finally:
         probe.conn.close()
 
@@ -152,6 +149,7 @@ def chat(body: ChatBody, request: Request):
                 approve=approve,
                 on_event=on_event,
                 attachments=refs,
+                message_saved=True,
             )
         except AdapterError as e:
             if db:
@@ -163,9 +161,11 @@ def chat(body: ChatBody, request: Request):
             log.exception("chat turn failed")
             out.put(("error", {"message": GENERIC_ERROR}))
         finally:
-            _release(state, conv_id, cfg.user_id)
-            if db:
-                db.conn.close()
+            closer = db or Db(cfg.db_path, cfg.user_id, init_schema=False)
+            try:
+                closer.end_turn(conv_id)
+            finally:
+                closer.conn.close()
             out.put(("done", {}))
             out.put(None)
 

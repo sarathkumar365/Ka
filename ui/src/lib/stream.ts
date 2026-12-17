@@ -2,7 +2,7 @@ import { fetchEventSource } from '@microsoft/fetch-event-source'
 import { onUnauthorized } from '../features/auth/session'
 import type { ChatEvent } from '../features/chat/state'
 
-type ChatRequest = { conversation_id: string | null; text: string; attachments?: string[] }
+type ChatRequest = { conversation_id: string | null; text: string; attachments?: string[]; client_id?: string }
 
 class Fatal extends Error {}
 

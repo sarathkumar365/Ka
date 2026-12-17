@@ -1,6 +1,5 @@
 """FastAPI app: JSON endpoints over the core, SSE chat, and the built UI."""
 
-import threading
 from collections.abc import Callable
 from pathlib import Path
 
@@ -137,6 +136,7 @@ def create_app(
 
     boot = Db.system(cfg.db_path)  # create the schema once; request connections skip it
     boot.fail_interrupted_intake_jobs()  # a restart killed any running job's thread
+    boot.clear_turns()  # and every chat turn's thread: those chats take a message again
     if boot.conn.execute("select 1 from users limit 1").fetchone():
         boot.set_state("signup_closed", "1")  # installs from before the marker existed
     boot.conn.close()
@@ -148,9 +148,6 @@ def create_app(
     app.state.transcriber_factory = transcriber_factory or (lambda c: build_transcriber(c.voice))
     app.state.broker = ApprovalBroker()
     app.state.approval_timeout = approval_timeout
-    app.state.running = set()
-    app.state.lock = threading.Lock()  # guards the running-turns set and counts
-    app.state.turns_by_user = {}  # user id -> chat turns running now
     app.state.google_auths = {}  # user_id -> GoogleAuth, see api/google.py
     app.state.limits = {}  # sign-up and login limiters, see api/auth.py
     app.state.on_user_created = lambda user_id: None  # loops add their built-in tasks here
