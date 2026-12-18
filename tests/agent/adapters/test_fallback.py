@@ -37,21 +37,22 @@ def test_build_adapter_passes_max_tries():
     assert build_adapter(cfg, {}).max_tries == 3
 
 
-def test_model_names_who_answered():  # traces and the loop cost cap read it after the call
+def test_model_is_the_one_asked_first_and_the_reply_names_who_answered():
     from server.loops.runner import BudgetAdapter
     from server.tracing import TracedAdapter
 
-    vendor = FakeAdapter([Reply(text="v"), Reply(text="v")])
-    vendor.model = "acme/big"
     charged = []
 
     class Budget:
         check = staticmethod(lambda: None)
         charge_model = staticmethod(lambda usage, model: charged.append(model))
 
+    vendor = FakeAdapter([Reply(text="v", model="acme/big")])
     traced = TracedAdapter(FallbackAdapter(Boom(), vendor, lambda r: None), "chat")
-    BudgetAdapter(traced, Budget()).complete([], [])
-    assert charged == ["acme/big"] and traced.model == "acme/big"
+    budget = BudgetAdapter(traced, Budget())
+    reply = budget.complete([], [])
+    assert reply.model == "acme/big" and charged == ["acme/big"]  # who answered: the reply
+    assert traced.model == budget.model == "qwen3:8b"  # asked first, even after a fallback
 
 
 def test_unreadable_local_reply_falls_back():

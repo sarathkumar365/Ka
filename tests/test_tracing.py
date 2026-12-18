@@ -5,7 +5,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 
 from server import tracing
 from server.agent.adapters import FakeAdapter, Reply, ToolCall
-from server.agent.adapters.base import Usage
+from server.agent.adapters.base import AdapterError, Usage
 from server.agent.loop import run_turn
 from server.store.db import Db
 
@@ -113,3 +113,21 @@ def test_model_span_input_carries_no_thinking(memory_exporter):
     tracing.TracedAdapter(FakeAdapter([Reply(text="ok")]), task="chat").complete(history, [])
     model = next(s for s in memory_exporter.get_finished_spans() if s.name == "model")
     assert "secret plan" not in model.attributes["langfuse.observation.input"]
+
+
+def test_model_span_names_the_answering_model(memory_exporter):
+    from server.agent.adapters.fallback import FallbackAdapter
+
+    class Down:
+        model = "local"
+
+        def complete(self, messages, tools):
+            raise AdapterError("down")
+
+    vendor = FakeAdapter([Reply(text="ok", model="vendor")])
+    traced = tracing.TracedAdapter(FallbackAdapter(Down(), vendor, lambda r: None), task="chat")
+    traced.complete([], [])
+    model = next(s for s in memory_exporter.get_finished_spans() if s.name == "model")
+    assert traced.model == "local"
+    assert model.attributes["gen_ai.request.model"] == "local"
+    assert model.attributes["gen_ai.response.model"] == "vendor"

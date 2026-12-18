@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from server.agent.adapters import FakeAdapter, Reply, ToolCall
+from server.agent.adapters import AdapterError, FakeAdapter, Reply, ToolCall
 from server.agent.context import thinking_for
 from server.agent.loop import run_turn
 from server.store.db import Db
@@ -77,3 +77,29 @@ def test_thinking_stored_on_message(ctx):
     first, final = [m for m in ctx.db.messages(cid) if m["role"] == "assistant"]
     assert first["model"] == "m1" and first["reasoning_details"] == [{"t": 1}]
     assert final["model"] == "m1" and "reasoning_details" not in final
+
+
+def test_local_first_backup_thinking_never_goes_to_the_primary(ctx):
+    from server.agent.adapters import FallbackAdapter
+
+    class Local:
+        model = "local"
+        calls = 0
+
+        def complete(self, messages, tools):
+            Local.calls += 1
+            if Local.calls == 1:
+                raise AdapterError("down")
+            self.seen = messages
+            return Reply(text="done", model="local")
+
+    backup = FakeAdapter([Reply(tool_calls=[tool("a")], model="vendor", reasoning_details=[{"t": 1}])])
+    backup.model = "vendor"
+    local = Local()
+    ctx.db = Db(":memory:", "avery")
+    cid = ctx.db.new_conversation(NOW())
+    ctx.db.add_toolkit(cid, "profile", NOW())
+    adapter = FallbackAdapter(local, backup, lambda r: None)
+    run_turn("hi", conv_id=cid, db=ctx.db, adapter=adapter, ctx=ctx, approve=lambda p: True, now=NOW)
+    assert adapter.model == "local"
+    assert [d for d in details_sent(local.seen) if d] == []

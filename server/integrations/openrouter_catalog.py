@@ -46,6 +46,7 @@ class Capabilities:
     can_turn_off: bool
     zdr_ok: bool
     max_completion_tokens: int | None
+    canonical_slug: str | None = None  # the dated name a provider may answer under
 
 
 def configured_openrouter_ids(cfg: Config) -> list[str]:
@@ -139,4 +140,5 @@ class Catalog:
             can_turn_off=bool(reasoning) and not reasoning.get("mandatory") and "none" in efforts,
             zdr_ok=bool(zdr_tools),
             max_completion_tokens=max(limits) if limits else fallback,
+            canonical_slug=rec.get("canonical_slug") or None,
         )

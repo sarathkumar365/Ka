@@ -1,5 +1,6 @@
 """One class for OpenAI, OpenRouter and Ollama: all speak the OpenAI chat API; base_url and a few fields differ."""
 
+import logging
 import os
 import time
 from collections.abc import Callable, Mapping
@@ -12,6 +13,8 @@ from server.config import ModelConfig
 from server.integrations.openrouter_catalog import Capabilities
 
 from .base import AdapterError, Reply, ToolCall, Usage
+
+log = logging.getLogger(__name__)
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
 LOOPBACK = {"localhost", "127.0.0.1", "::1"}
@@ -210,10 +213,24 @@ class OpenAICompatAdapter:
         details = getattr(msg, "reasoning_details", None)
         if details is None:
             details = (getattr(msg, "model_extra", None) or {}).get("reasoning_details")
+        asked = [self.model, *fallbacks]
         return Reply(
             text=msg.content, tool_calls=calls, usage=usage,
-            model=getattr(resp, "model", "") or "", reasoning_details=details or None,
+            model=self._requested_id(getattr(resp, "model", "") or "", asked),
+            reasoning_details=details or None,
         )  # fmt: skip
+
+    def _requested_id(self, answered: str, asked: list[str]) -> str:
+        """The id from this request that `answered` names. Providers may answer under the dated
+        `canonical_slug`; stored thinking is matched by the id Ka asked for."""
+        if not answered or answered in asked:
+            return answered
+        for model_id in asked:
+            caps = self.capabilities(model_id)
+            if caps and caps.canonical_slug == answered:
+                return model_id
+        log.warning("model answered under a name not in the request: %s", answered)
+        return answered
 
 
 def _field_name(param) -> bool:

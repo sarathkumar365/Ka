@@ -13,10 +13,12 @@ class FallbackAdapter:
         self, primary: Adapter, backup: Adapter, on_fallback: Callable[[str], None]
     ) -> None:
         self.primary, self.backup, self.on_fallback = primary, backup, on_fallback
-        self.model = _name(primary)  # who answered the last call: traces and the cost cap read it
+
+    @property
+    def model(self) -> str:  # the model asked first; who answered is `Reply.model`
+        return getattr(self.primary, "model", "unknown")
 
     def complete(self, messages: list[dict], tools: list[dict]) -> Reply:
-        self.model = _name(self.primary)
         try:
             reply = self.primary.complete(messages, tools)
             if reply.tool_calls or (reply.text or "").strip():
@@ -28,9 +30,4 @@ class FallbackAdapter:
             log.warning("local model reply unreadable: %s", type(e).__name__)
             reason = "local model reply unreadable"
         self.on_fallback(reason)
-        self.model = _name(self.backup)
         return self.backup.complete(messages, tools)
-
-
-def _name(adapter: Adapter) -> str:
-    return getattr(adapter, "model", "unknown")

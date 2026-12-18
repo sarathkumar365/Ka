@@ -47,6 +47,7 @@ def test_capabilities_match_live_table(path):
         assert cap.vision is vision and cap.tools and cap.zdr_ok
         assert cap.max_completion_tokens and cap.name
     assert cat.capabilities("openai/gpt-6.1-terra").default_effort == "medium"
+    assert cat.capabilities("openai/gpt-6.1-terra").canonical_slug == "openai/gpt-6.1-terra-20261026"
     assert cat.capabilities("moonshotai/kimi-k3.1-pro").max_completion_tokens == 1048575
 
 

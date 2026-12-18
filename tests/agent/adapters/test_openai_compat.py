@@ -215,7 +215,7 @@ def test_openai_model_that_refuses_reasoning_effort_is_called_without_it():
 def caps(**kw):
     kw = {"id": "m", "name": "m", "vision": False, "tools": True, "efforts": (),
           "default_effort": None, "can_turn_off": False, "zdr_ok": True,
-          "max_completion_tokens": None} | kw  # fmt: skip
+          "max_completion_tokens": None, "canonical_slug": None} | kw  # fmt: skip
     return Capabilities(**kw)
 
 
@@ -319,3 +319,24 @@ def test_none_only_when_allowed():
     fake = FakeClient([good()])
     or_adapter(fake, reasoning="none", capabilities=lambda _id: free).complete([], [])
     assert fake.last["extra_body"]["reasoning"] == {"effort": "none"}
+
+
+def test_reply_model_is_the_requested_id_when_provider_names_a_dated_slug(caplog):
+    terra = caps(id="z-ai/glm-5.3", canonical_slug="z-ai/glm-5.3-20260816")
+    other = caps(id="acme/b", canonical_slug="acme/b-1")
+    table = {c.id: c for c in (terra, other)}
+
+    def run(answered):
+        resp = good()
+        resp.model = answered
+        a = or_adapter(FakeClient([resp]), fallbacks=["acme/b"], capabilities=table.get)
+        return a.complete([], []).model
+
+    assert run("z-ai/glm-5.3-20260816") == "z-ai/glm-5.3"  # the chosen model, dated
+    assert run("acme/b-1") == "acme/b"  # a fallback sent in this call
+    assert run("acme/b") == "acme/b"  # exact
+    with caplog.at_level("WARNING"):
+        assert run("elsewhere/x-9") == "elsewhere/x-9"  # not ours: kept, one warning
+    assert [r.getMessage() for r in caplog.records].count(
+        "model answered under a name not in the request: elsewhere/x-9"
+    ) == 1
