@@ -241,4 +241,7 @@ def test_choice_without_tools_or_zdr_is_not_offered(cfg, make_client, catalog, c
 
 
 def test_model_id_over_200_characters_422(client):
-    assert send(client, model="m" * 201).status_code == 422
+    r = send(client, model="m" * 201)
+    assert r.status_code == 422
+    detail = r.json()["detail"]
+    assert isinstance(detail, list) and detail[0]["loc"][-1] == "model"  # the schema, not a lookup

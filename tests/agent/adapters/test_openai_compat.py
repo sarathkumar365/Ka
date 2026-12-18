@@ -279,6 +279,21 @@ def test_fallback_without_effort_left_out():
     assert "models" not in text_only.last.get("extra_body", {})  # sonnet here has no vision
 
 
+def test_no_effort_chosen_sends_no_reasoning_and_keeps_fallbacks():
+    primary = caps(id="z-ai/glm-5.3", default_effort="medium", efforts=("high", "medium", "low"))
+    glm = caps(id="acme/glm", efforts=("max", "high", "low"))
+    sonnet = caps(id="anthropic/claude-sonnet-5.5", efforts=("high", "medium", "low"))
+    table = {c.id: c for c in (primary, glm, sonnet)}
+    fake = FakeClient([good()])
+    or_adapter(
+        fake, reasoning=None, capabilities=table.get,
+        fallbacks=["acme/glm", "anthropic/claude-sonnet-5.5"],
+    ).complete([], [])  # fmt: skip
+    extra = fake.last["extra_body"]
+    assert "reasoning" not in extra and "reasoning_effort" not in fake.last
+    assert extra["models"] == ["z-ai/glm-5.3", "acme/glm", "anthropic/claude-sonnet-5.5"]
+
+
 def test_retry_without_thinking_once():
     class Strict(FakeClient):
         def _create(self, **kwargs):
@@ -319,6 +334,18 @@ def test_none_only_when_allowed():
     fake = FakeClient([good()])
     or_adapter(fake, reasoning="none", capabilities=lambda _id: free).complete([], [])
     assert fake.last["extra_body"]["reasoning"] == {"effort": "none"}
+
+
+def test_unmatched_dated_name_warns_once_per_name(caplog, monkeypatch):
+    monkeypatch.setattr("server.agent.adapters.openai_compat._WARNED", set())
+    for _ in range(3):
+        resp = good()
+        resp.model = "elsewhere/x-9"
+        with caplog.at_level("WARNING"):
+            or_adapter(FakeClient([resp])).complete([], [])
+    assert [r.getMessage() for r in caplog.records].count(
+        "model answered under a name not in the request: elsewhere/x-9"
+    ) == 1
 
 
 def test_reply_model_is_the_requested_id_when_provider_names_a_dated_slug(caplog):

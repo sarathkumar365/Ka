@@ -617,15 +617,16 @@ here; any change that fixes one updates its status in the same commit.
   `reasoning_tokens` 0 and no `reasoning_details`, so nothing could be sent back. The catalogue
   lists terra with `default_effort` medium, and the picker chip shows `Thinking: medium`. Per the
   task's rule the live checks stopped there (the long-answer check at effort `high` was not run).
-- **Part fixed in `ac87fe6` (2026-12-18):** Ka now asks for the model's catalogue
-  `default_effort` by name when no effort is chosen or configured, so what the chip shows is what
-  is asked (the design said so; leaving the field out was our bug).
-- **Re-run after `ac87fe6`, same setup and message** (conversation `C-20261218-66c7cfeabecfee58`
-  in the scratch `ka.db`): all three requests carried `reasoning: {effort: medium}` and
-  `max_tokens` 16000; replies again had `reasoning_tokens` 0 and no `reasoning_details`
-  (`finish_reason` `tool_calls`, `tool_calls`, `stop`; 18 output tokens each). Stopped there per
-  the rule: the send-back and the long-answer check at `high` are still not seen live.
-- **Root cause:** not known. Ruled out: a missing `reasoning` field. Left: the model skips
+- **Tried and reverted (`ac87fe6`, reverted 2026-12-18):** Ka asked for the model's catalogue
+  `default_effort` by name when no effort was chosen. Re-run, same setup and message
+  (conversation `C-20261218-66c7cfeabecfee58` in the scratch `ka.db`): all three requests carried
+  `reasoning: {effort: medium}` and `max_tokens` 16000; replies again had `reasoning_tokens` 0 and
+  no `reasoning_details`. It gave no thinking, and the implicit word fed the fallback filter
+  (`usable_fallbacks`), dropping fallbacks that do not list it (e.g. `z-ai/glm-5.3`) from every
+  default chat call. Reverted: with no effort chosen nothing is sent and fallbacks stay; the chip
+  shows the catalogue default because the provider applies it by itself. The send-back and the
+  long-answer check at `high` are still not seen live.
+- **Root cause:** not known. Ruled out: a missing `reasoning` field (an explicit one changed nothing). Left: the model skips
   thinking on trivial steps, or the ZDR endpoint OpenRouter routes to returns none.
 - **Fix idea:** owner check in real use on a harder multi-step question (or effort `high`), and
   one request without `zdr` to see whether the endpoint matters. Send-back needs a reply that

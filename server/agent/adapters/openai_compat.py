@@ -15,6 +15,7 @@ from server.integrations.openrouter_catalog import Capabilities
 from .base import AdapterError, Reply, ToolCall, Usage
 
 log = logging.getLogger(__name__)
+_WARNED: set[str] = set()  # answering names already warned about: every call would repeat it
 
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
 LOOPBACK = {"localhost", "127.0.0.1", "::1"}
@@ -238,7 +239,9 @@ class OpenAICompatAdapter:
             caps = self.capabilities(model_id)
             if caps and caps.canonical_slug == answered:
                 return model_id
-        log.warning("model answered under a name not in the request: %s", answered)
+        if answered not in _WARNED:
+            _WARNED.add(answered)
+            log.warning("model answered under a name not in the request: %s", answered)
         return answered
 
 
