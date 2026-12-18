@@ -44,10 +44,11 @@ class DailyLimitAdapter:
 
     def complete(self, messages: list[dict], tools: list[dict]):
         if not take_call(self.cfg):
-            raise AdapterError(
+            text = (
                 f"daily limit of {self.cfg.daily_model_calls} model calls reached; "
                 "it resets tomorrow"
             )
+            raise AdapterError(text, user=text)
         return self.inner.complete(messages, tools)
 
 

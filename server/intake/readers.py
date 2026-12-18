@@ -1,5 +1,6 @@
 """Turn an uploaded document into plain text. No model involved."""
 
+import logging
 import zipfile
 from html.parser import HTMLParser
 from pathlib import Path
@@ -21,6 +22,8 @@ SUPPORTED = {
     ".txt": "Text",
     ".md": "Markdown",
 }
+
+log = logging.getLogger(__name__)
 
 
 class IntakeError(Exception):
@@ -147,8 +150,9 @@ def _read(path: Path, skip_statements: bool = False) -> str:
         return READERS[path.suffix.lower()](path)[:MAX_TEXT]
     except IntakeError:
         raise
-    except Exception as e:  # noqa: BLE001  parsers raise many types for broken files
-        raise IntakeError(f"{path.name}: could not be read ({type(e).__name__})") from None
+    except Exception:
+        log.warning("could not read %s", path.suffix, exc_info=True)
+        raise IntakeError(f"{path.name}: could not be read") from None
 
 
 def _is_statement(path: Path) -> bool:
@@ -192,4 +196,3 @@ def read_document(path: Path, skip_statements: bool = False, allow_empty: bool =
             return ""
         raise IntakeError(f"no readable text in {path.name}")
     return text
-

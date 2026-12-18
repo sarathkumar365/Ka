@@ -164,7 +164,10 @@ class OpenAICompatAdapter:
                     getattr(e, "code", None) in NO_CREDITS
                     or getattr(e, "type", None) == "insufficient_quota"
                 ):
-                    raise AdapterError("provider reports no credits remaining") from None
+                    raise AdapterError(
+                        "provider reports no credits remaining",
+                        user="The model provider has no credits left.",
+                    ) from None
                 param = getattr(e, "param", None)
                 if param == "reasoning_effort" and "reasoning_effort" in kwargs:
                     # a model without reasoning, or one that refuses "none": call it without the
@@ -197,7 +200,10 @@ class OpenAICompatAdapter:
                     field = f" (field {param})" if _field_name(param) else ""
                     raise AdapterError(f"model call failed: {type(e).__name__}{field}") from None
                 if attempt == self.max_tries - 1:
-                    raise AdapterError("model unavailable after retries") from None
+                    raise AdapterError(
+                        "model unavailable after retries",
+                        user="The model is not answering right now. Try again later.",
+                    ) from None
                 self.sleep(0.5 * 2**attempt)
         if not getattr(resp, "choices", None):
             raise AdapterError("model returned no choices")
@@ -205,7 +211,10 @@ class OpenAICompatAdapter:
         msg = choice.message
         if getattr(choice, "finish_reason", None) == "length":
             # cut off at max_output_tokens: half a JSON draft or answer is worse than an error
-            raise AdapterError("the model's reply was cut off at the output limit")
+            raise AdapterError(
+                "the model's reply was cut off at the output limit",
+                user="The reply was cut off at the output limit.",
+            )
         calls = [
             ToolCall(c.id, c.function.name, c.function.arguments) for c in (msg.tool_calls or [])
         ]
@@ -235,8 +244,10 @@ class OpenAICompatAdapter:
 
 def _field_name(param) -> bool:
     """A request field name like reasoning_effort or messages[2].content, never free text."""
-    return isinstance(param, str) and 0 < len(param) <= 64 and all(
-        c.isalnum() or c in "_.[]" for c in param
+    return (
+        isinstance(param, str)
+        and 0 < len(param) <= 64
+        and all(c.isalnum() or c in "_.[]" for c in param)
     )
 
 
@@ -271,7 +282,10 @@ def build_adapter(
     if cfg.provider == "openai":
         key = env.get("OPENAI_API_KEY")
         if not key:
-            raise AdapterError("OPENAI_API_KEY not set")
+            raise AdapterError(
+                "OPENAI_API_KEY not set",
+                user="The chat model is not set up. Check the server settings.",
+            )
         return OpenAICompatAdapter(
             cfg.model, cfg.base_url, key, max_tries=max_tries, reasoning=cfg.reasoning,
             max_output_tokens=cfg.max_output_tokens,
@@ -279,7 +293,10 @@ def build_adapter(
     if cfg.provider == "openrouter":
         key = env.get("OPENROUTER_API_KEY")
         if not key:
-            raise AdapterError("OPENROUTER_API_KEY not set")
+            raise AdapterError(
+                "OPENROUTER_API_KEY not set",
+                user="The chat model is not set up. Check the server settings.",
+            )
         return OpenAICompatAdapter(
             cfg.model, cfg.base_url or OPENROUTER_URL, key, zdr=cfg.zdr, only=cfg.only,
             fallbacks=cfg.fallbacks, cache=cfg.cache, reasoning=cfg.reasoning, max_tries=max_tries,

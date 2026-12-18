@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, GENERIC, api, detailText, errorText } from './api'
+import { ApiError, GENERIC, NetworkError, api, detailText, errorText } from './api'
 import { streamChat } from './stream'
 
 const reply = (status: number, body: string, type = 'application/json') =>
@@ -27,8 +27,14 @@ describe('errorText', () => {
     expect(errorText(e)).toBe(GENERIC)
   })
 
-  it('says the connection was lost when fetch itself fails', () => {
-    expect(errorText(new TypeError('Failed to fetch'))).toBe('Connection lost.')
+  it('says the connection was lost only when fetch itself failed', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => Promise.reject(new TypeError('Failed to fetch'))))
+    const e = await api.conversations().catch((x) => x)
+    expect(e).toBeInstanceOf(NetworkError)
+    expect(errorText(e)).toBe('Connection lost.')
+    const s = await streamChat({ conversation_id: null, text: 'x' }, vi.fn(), new AbortController().signal).catch((x) => x)
+    expect(errorText(s)).toBe('Connection lost.')
+    expect(errorText(new TypeError("Cannot read properties of undefined (reading 'x')"))).toBe(GENERIC)
   })
 
   it('never shows anything else: strings, plain objects, browser errors', () => {

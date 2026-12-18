@@ -76,8 +76,9 @@ Every tool registered with `private=True` (finance tools and `import_statement`)
 | Text over 8000 characters | 422, first `msg` is the too-long copy; the thread shows it without the `Value error, ` prefix |
 | Model not offered, or effort the model does not list | 422 `That model is not offered.` / `That model does not take this thinking level.`; nothing saved |
 | Web search off | the system prompt says so; the model answers that web search is off instead of offering to look things up |
-| Unexpected exception | `error` frame "Something went wrong."; details stay in the server log |
-| Any failure before the stream opens (`errorText` in `ui/src/lib/api.ts`) | 4xx: the server's text; 5xx or anything unknown: "Something went wrong. Try again."; fetch itself failed: "Connection lost."; never a stack, raw JSON or a browser error message |
+| Unexpected exception | `error` frame "Something went wrong. Try again."; details stay in the server log |
+| `AdapterError` | `error` frame carries only its `user` copy (no credits, model not answering, no key, daily cap, cut off), else "Something went wrong. Try again."; the detail (type and field names) goes to the log and never to the browser or the activity log |
+| Any failure before the stream opens (`errorText` in `ui/src/lib/api.ts`) | 4xx: the server's text; 5xx or anything unknown: "Something went wrong. Try again."; fetch itself failed (`NetworkError`, set in `send`): "Connection lost."; any other `TypeError` is generic; never a stack, raw JSON or a browser error message |
 
 Source: `server/api/{chat,approvals,describe,conversations,models}.py`, `ui/src/features/chat/*`, `ui/src/app/Sidebar.tsx`, `ui/src/lib/stream.ts`
 

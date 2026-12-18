@@ -79,7 +79,7 @@ def extract_resume(
         try:
             reply = adapter.complete(messages, [])
         except AdapterError as e:
-            raise IntakeError(f"the model could not read the document: {e}") from e
+            raise IntakeError(f"the model could not read the document: {e.user_text}") from e
         obj = _json_object(reply.text or "")
         if obj is None:
             continue

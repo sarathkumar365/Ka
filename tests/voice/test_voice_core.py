@@ -12,8 +12,16 @@ from server.voice.transcribe import (
 
 
 def test_silence_phrases_and_empty_text_are_dropped():
-    for text in ["", "  ", "...", "Thank you.", "thanks for watching!", "Thank you for watching",
-                 "Please subscribe.", " you "]:
+    for text in [
+        "",
+        "  ",
+        "...",
+        "Thank you.",
+        "thanks for watching!",
+        "Thank you for watching",
+        "Please subscribe.",
+        " you ",
+    ]:
         assert clean_transcript(text) is None, text
     assert clean_transcript("  How much did I spend on food?  ") == "How much did I spend on food?"
     assert clean_transcript("Thank you, now add milk to my list.") == (
@@ -68,7 +76,8 @@ def test_no_credits_raises_a_refusal():
     from server.voice.transcribe import TranscribeRefused
 
     err = openai.RateLimitError(
-        "quota", response=httpx.Response(429, request=httpx.Request("POST", "https://x")),
+        "quota",
+        response=httpx.Response(429, request=httpx.Request("POST", "https://x")),
         body={"code": "insufficient_quota"},  # the SDK passes the inner error object
     )
     t = OpenAITranscriber(VoiceConfig(), "k", client=FakeClient(error=err))
@@ -83,3 +92,12 @@ def test_no_credits_raises_a_refusal():
 def test_local_whisper_needs_no_openai_key():
     local = VoiceConfig(base_url="http://127.0.0.1:9000/v1")
     assert isinstance(build_transcriber(local, env={}), OpenAITranscriber)
+
+
+def test_missing_key_refusal_is_user_copy():
+    import pytest
+
+    from server.voice.transcribe import TranscribeRefused
+
+    with pytest.raises(TranscribeRefused, match="isn't set up"):
+        build_transcriber(VoiceConfig(), env={})

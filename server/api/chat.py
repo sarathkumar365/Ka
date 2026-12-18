@@ -13,6 +13,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from server.agent.adapters import AdapterError
+from server.agent.adapters.base import SOMETHING_WENT_WRONG
 from server.agent.loop import Event, run_turn
 from server.agent.tools import PendingWrite, ToolContext
 from server.config import Effort, ModelChoice
@@ -26,7 +27,7 @@ from .models import effective_choice, requested_choice
 router = APIRouter()
 MAX_TURNS = 2  # chat turns one account may run at once; each holds a worker thread
 log = logging.getLogger(__name__)
-GENERIC_ERROR = "Something went wrong."
+GENERIC_ERROR = SOMETHING_WENT_WRONG
 MAX_TEXT = 8000
 TOO_LONG = "That message is too long (8,000 characters at most). Attach it as a file instead."
 
@@ -191,11 +192,12 @@ def chat(body: ChatBody, request: Request):
                 message_saved=True,
             )
         except AdapterError as e:
+            log.warning("chat turn failed: %s", e)  # the detail stays here, never in the browser
             if db:
                 db.add_activity(
-                    "error", f"The model could not answer: {e}", datetime.now(), conv_id
+                    "error", f"The model could not answer: {e.user_text}", datetime.now(), conv_id
                 )
-            out.put(("error", {"message": str(e)}))
+            out.put(("error", {"message": e.user_text}))
         except Exception:  # never leak internals to the browser
             log.exception("chat turn failed")
             out.put(("error", {"message": GENERIC_ERROR}))

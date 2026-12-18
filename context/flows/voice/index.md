@@ -46,7 +46,7 @@ In the car the owner taps the mic. `useDictation.toggle` calls `startRecording` 
 | Unsupported type, under 1 KB | 400, clip dropped |
 | Over 10 MB | 413 "The recording is too long." |
 | 31st clip in 10 minutes | 429 "Too many voice messages. Wait a few minutes." |
-| `OPENAI_API_KEY` missing, or OpenAI out of credits | 503 with the reason shown; clip dropped, since a retry cannot help |
+| `OPENAI_API_KEY` missing ("Voice isn't set up on this server."), or OpenAI out of credits | 503 with that reason shown; clip dropped, since a retry cannot help |
 | Upload lost, no answer within 90 s, or provider error (502) | clip kept; placeholder "Couldn't send the recording. Tap the mic to try again."; typing instead drops it |
 | Chat switched while transcribing | upload aborted, nothing sent |
 | Tap while the mic is still opening | cancels; a late mic is released |

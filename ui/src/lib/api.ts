@@ -1,6 +1,9 @@
 import { onUnauthorized, rememberUser } from '../features/auth/session'
 import type { AttachmentRef } from '../features/chat/state'
 
+/** fetch itself failed: no response at all (offline, server down, connection dropped). */
+export class NetworkError extends Error {}
+
 export class ApiError extends Error {
   status: number
   detail: string
@@ -36,12 +39,22 @@ export const GENERIC = 'Something went wrong. Try again.'
  *  line for a lost connection, and the generic line for everything else. Never a developer message. */
 export function errorText(err: unknown): string {
   if (err instanceof ApiError) return err.status < 500 ? err.detail : GENERIC
-  if (err instanceof TypeError) return 'Connection lost.'
+  if (err instanceof NetworkError) return 'Connection lost.'
   return GENERIC
 }
 
+/** fetch, but a failure to get any response is a NetworkError; a caller's own abort passes through. */
+export async function send(url: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(url, init)
+  } catch (e) {
+    if (e instanceof TypeError) throw new NetworkError(e.message)
+    throw e
+  }
+}
+
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api${path}`, {
+  const res = await send(`/api${path}`, {
     ...init,
     headers: init?.body ? { 'content-type': 'application/json' } : undefined,
   })
@@ -251,7 +264,7 @@ export const api = {
   onboardingStatus: () => call<OnboardingStatus>('/onboarding/status'),
   intakeJob: (id: string) => call<IntakeJob>(`/intake/${id}`),
   async sendOnboarding(form: FormData): Promise<{ job_id: string }> {
-    const res = await fetch('/api/intake/onboarding', { method: 'POST', body: form })
+    const res = await send('/api/intake/onboarding', { method: 'POST', body: form })
     if (res.status === 401) onUnauthorized()
     if (!res.ok) {
       throw new ApiError(res.status, await readDetail(res))
@@ -263,7 +276,7 @@ export const api = {
     const ext = blob.type.includes('webm') ? 'webm' : 'mp4'
     const form = new FormData()
     form.append('audio', blob, `voice.${ext}`)
-    const res = await fetch('/api/voice/transcribe', { method: 'POST', body: form, signal })
+    const res = await send('/api/voice/transcribe', { method: 'POST', body: form, signal })
     if (res.status === 401) onUnauthorized()
     if (!res.ok) {
       throw new ApiError(res.status, await readDetail(res))
@@ -274,7 +287,7 @@ export const api = {
   async uploadAttachment(file: Blob, name: string): Promise<AttachmentRef> {
     const form = new FormData()
     form.append('file', file, name)
-    const res = await fetch('/api/attachments', { method: 'POST', body: form })
+    const res = await send('/api/attachments', { method: 'POST', body: form })
     if (res.status === 401) onUnauthorized()
     if (!res.ok) {
       throw new ApiError(res.status, await readDetail(res))

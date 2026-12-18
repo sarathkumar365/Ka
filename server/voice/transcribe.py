@@ -78,6 +78,6 @@ class OpenAITranscriber:
 def build_transcriber(cfg: VoiceConfig, env: Mapping[str, str] = os.environ) -> Transcriber:
     key = env.get("OPENAI_API_KEY")
     if not key and not cfg.base_url:
-        raise TranscribeRefused("OPENAI_API_KEY not set")
+        raise TranscribeRefused("Voice isn't set up on this server.")
     # a local OpenAI-compatible server (base_url) takes any key; the client refuses none
     return OpenAITranscriber(cfg, key or "local")

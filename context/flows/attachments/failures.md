@@ -19,4 +19,4 @@ Part of [attachments](index.md).
 | `files_read` part out of range | "part must be 1 to N" |
 | `files_read` on a scanned PDF | "this file has no text (scanned); its pages were sent as images" |
 | Same upload sent from two tabs at once | the first chat keeps it; the second gets 404 (conditional update in `_link_attachments`, inside the claim's transaction) |
-| Spreadsheet or PDF that breaks the reader | "could not be read (TypeName)"; nothing saved |
+| Spreadsheet or PDF that breaks the reader | "NAME: could not be read" (the exception type goes to the log); nothing saved |

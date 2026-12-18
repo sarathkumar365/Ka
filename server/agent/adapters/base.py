@@ -4,9 +4,20 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Protocol
 
+SOMETHING_WENT_WRONG = "Something went wrong. Try again."
+
 
 class AdapterError(Exception):
-    """Safe to show the owner: never contains keys or raw provider messages."""
+    """`detail` is for the log and may name a type or a field. `user` is the only text a person
+    sees, and only where we wrote it for them; with none, they see the generic line."""
+
+    def __init__(self, detail: str, user: str | None = None) -> None:
+        super().__init__(detail)
+        self.user = user
+
+    @property
+    def user_text(self) -> str:
+        return self.user or SOMETHING_WENT_WRONG
 
 
 @dataclass

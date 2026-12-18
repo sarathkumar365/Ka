@@ -26,7 +26,7 @@ def test_push_failure_keeps_csv_and_records_error(tmp_path):
     db = Db(":memory:", "avery")
     assert push_sheet(FakeSheets(fail=OSError("sheet gone")), "S", store, db, NOW) is False
     assert len(store.transactions()) == 1
-    assert "sheet gone" in db.get_state("sheet_status")
+    assert "sheet gone" not in db.get_state("sheet_status")
 
 
 def test_copies_do_not_overlap(ctx, tmp_path, monkeypatch):
@@ -55,3 +55,16 @@ def test_copies_do_not_overlap(ctx, tmp_path, monkeypatch):
     for t in ts:
         t.join()
     assert peak[0] == 1
+
+
+def test_failure_reason_is_plain_copy_and_reconnect_survives(tmp_path):
+    from server.integrations.google.oauth import GoogleAuthError
+
+    store = CsvFinanceStore(tmp_path / "fin")
+    db = Db(":memory:", "avery")
+    push_sheet(FakeSheets(fail=OSError("sheet gone")), "S", store, db, NOW)
+    assert "Something went wrong. Try again." in db.get_state("sheet_status")
+    push_sheet(
+        FakeSheets(fail=GoogleAuthError("Reconnect Google: not signed in.")), "S", store, db, NOW
+    )
+    assert "Reconnect Google" in db.get_state("sheet_status")

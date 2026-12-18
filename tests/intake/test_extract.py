@@ -59,7 +59,10 @@ def test_invalid_json_is_retried_once_then_fails_readably():
 def test_provider_error_is_readable():
     class Down:
         def complete(self, messages, tools):
-            raise AdapterError("provider reports no credits remaining")
+            raise AdapterError(
+                "provider reports no credits remaining",
+                user="The model provider has no credits left.",
+            )
 
     with pytest.raises(IntakeError, match="no credits"):
         extract_resume(SOURCE, Down(), [])
@@ -127,3 +130,13 @@ def test_odd_types_and_dates_from_the_model_do_not_crash():
     draft, _ = extract_resume(SOURCE, FakeAdapter([Reply(text=json.dumps(j))]), [])
     assert draft.jobs[0].start == "2019-01" and draft.jobs[0].end is None
     assert draft.education[0].end == "2019-12"
+
+
+def test_adapter_detail_never_reaches_the_job_message():
+    class Bad:
+        def complete(self, messages, tools):
+            raise AdapterError("model call failed: BadRequestError (field x)")
+
+    with pytest.raises(IntakeError) as e:
+        extract_resume(SOURCE, Bad(), [])
+    assert "BadRequestError" not in str(e.value)

@@ -63,7 +63,7 @@ def test_unexpected_error_is_generic_and_does_not_stick(setup):
     job = start(db)
     run_documents_job(job, [resume], cfg, Boom(), lambda: NOW)
     got = db.get_intake_job(job)
-    assert got.status == "failed" and got.message == "Something went wrong."
+    assert got.status == "failed" and got.message == "Something went wrong. Try again."
     assert db.running_intake_job() is None
 
 

@@ -32,8 +32,11 @@ def push_sheet(
         ):
             header, rows = _table(model, items)
             sheets.replace_tab(sheet_id, tab, header, rows)
-    except Exception as e:  # noqa: BLE001  any API or network failure: record it, never raise
-        reason = str(e).splitlines()[0][:200] if str(e) else type(e).__name__
+    except Exception as e:
+        from server.integrations.google.oauth import failure_reason
+
+        log.exception("sheet copy failed")
+        reason = failure_reason(e)
         db.set_state(STATUS, json.dumps({"at": now.isoformat(), "error": reason}))
         db.add_activity("sheet", f"Sheet copy failed: {reason}", now)
         return False
@@ -52,7 +55,12 @@ def push_from_config(cfg: Config) -> bool:
 
 
 def _push_locked(cfg: Config) -> bool:
-    from server.integrations.google.oauth import GoogleAuthError, auth_for, require_sheet
+    from server.integrations.google.oauth import (
+        GoogleAuthError,
+        auth_for,
+        failure_reason,
+        require_sheet,
+    )
     from server.integrations.google.sheets import ApiSheets
 
     from .store import CsvFinanceStore
@@ -63,7 +71,9 @@ def _push_locked(cfg: Config) -> bool:
             sheet_id = require_sheet(cfg)
             sheets = ApiSheets(auth_for(cfg).credentials())
         except GoogleAuthError as e:
-            db.set_state(STATUS, json.dumps({"at": datetime.now().isoformat(), "error": str(e)}))
+            db.set_state(
+                STATUS, json.dumps({"at": datetime.now().isoformat(), "error": failure_reason(e)})
+            )
             return False
         return push_sheet(
             sheets, sheet_id, CsvFinanceStore(cfg.finance_dir, cfg.user_id), db, datetime.now()

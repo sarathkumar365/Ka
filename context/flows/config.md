@@ -64,7 +64,7 @@ Example: Ollama runs with `qwen3:8b`, mode `local_first`. Each job gets a `Fallb
 | OpenAI model with `reasoning` other than `off` | `ConfigError`: "provider openai takes reasoning: off only; use OpenRouter for more" |
 | `models.grading` from the same family as `models.chat` | `ConfigError`: different family needed |
 | A job needs `grading` and none is set | `ConfigError: no models.grading in config.yaml` |
-| API key missing when a model is called | `AdapterError: OPENAI_API_KEY not set`; the turn fails with that message |
+| API key missing when a model is called | `AdapterError: OPENAI_API_KEY not set` goes to the log; the chat shows "The chat model is not set up. Check the server settings." |
 | `.env` missing | ignored; keys must then be exported in the shell |
 
 Source: `server/config.py`, `server/env.py`, `config.example.yaml`

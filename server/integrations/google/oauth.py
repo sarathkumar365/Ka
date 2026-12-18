@@ -1,5 +1,6 @@
 """Google sign-in: installed-app OAuth with a stored refresh token. Secrets never leave local/."""
 
+import logging
 import os
 import secrets
 import tempfile
@@ -12,6 +13,7 @@ from google.auth.transport.requests import AuthorizedSession, Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import Flow, InstalledAppFlow
 
+from server.agent.adapters.base import SOMETHING_WENT_WRONG
 from server.config import GoogleConfig
 
 SCOPES = [
@@ -24,6 +26,8 @@ USERINFO = "https://openidconnect.googleapis.com/v1/userinfo"
 # Google echoes scopes in its own order and adds openid; oauthlib would call that a change.
 os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 
+log = logging.getLogger(__name__)
+
 
 class GoogleAuthError(Exception):
     """Safe to show: never contains tokens or secrets."""
@@ -33,7 +37,14 @@ class GoogleSetupMissing(GoogleAuthError):
     """This account has not set its own Drive folder or Sheet; never fall back to anyone's."""
 
 
-DRIVE_MISSING = "Your Google Drive folder is not set up yet. Add it in Settings to import statements."
+def failure_reason(e: Exception) -> str:
+    """What Settings shows for a failed Drive or Sheet job: our own words, or the generic line."""
+    return str(e) if isinstance(e, GoogleAuthError) else SOMETHING_WENT_WRONG
+
+
+DRIVE_MISSING = (
+    "Your Google Drive folder is not set up yet. Add it in Settings to import statements."
+)
 SHEET_MISSING = "Your Google Sheet is not set up yet. Add it in Settings to keep a Sheet copy."
 
 
@@ -68,7 +79,7 @@ class GoogleAuth:
 
     def credentials(self) -> Credentials:
         if not self.token_path.is_file():
-            raise GoogleAuthError("reconnect Google: not signed in")
+            raise GoogleAuthError("Reconnect Google: not signed in.")
         try:
             creds = Credentials.from_authorized_user_file(str(self.token_path), SCOPES)
             if not creds.valid:
@@ -77,7 +88,8 @@ class GoogleAuth:
         except TransportError:
             raise GoogleUnreachable("Google unreachable; try again later") from None
         except (_LibAuthError, ValueError, KeyError) as e:
-            raise GoogleAuthError(f"reconnect Google: {type(e).__name__}") from None
+            log.warning("Google refresh failed: %s", type(e).__name__)
+            raise GoogleAuthError("Reconnect Google: the sign-in expired.") from None
         return creds
 
     def connected(self) -> bool:
@@ -145,7 +157,8 @@ class GoogleAuth:
         try:
             flow.fetch_token(code=code)
         except Exception as e:  # noqa: BLE001  oauthlib raises many types; none are safe to echo
-            raise GoogleAuthError(f"Google sign-in failed: {type(e).__name__}") from None
+            log.warning("Google sign-in failed: %s", type(e).__name__)
+            raise GoogleAuthError("Google sign-in failed. Try again.") from None
         self.save(flow.credentials)
 
 

@@ -1,5 +1,5 @@
 import { fetchEventSource } from '@microsoft/fetch-event-source'
-import { ApiError, readDetail } from './api'
+import { ApiError, readDetail, send } from './api'
 import { onUnauthorized } from '../features/auth/session'
 import type { ChatEvent } from '../features/chat/state'
 
@@ -38,6 +38,7 @@ export async function streamChat(
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
     signal,
+    fetch: send,
     openWhenHidden: true,
     async onopen(res) {
       if (res.status === 401) onUnauthorized(body.text)

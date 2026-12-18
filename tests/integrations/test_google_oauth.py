@@ -31,7 +31,7 @@ def gcfg(tmp_path):
 
 def test_missing_or_unrefreshable_token_raises_reconnect(tmp_path, monkeypatch):
     auth = GoogleAuth(gcfg(tmp_path), tmp_path / "google" / "token.json")
-    with pytest.raises(GoogleAuthError, match="reconnect Google"):
+    with pytest.raises(GoogleAuthError, match="Reconnect Google"):
         auth.credentials()
     (tmp_path / "google").mkdir()
     (tmp_path / "google" / "token.json").write_text(
@@ -53,7 +53,7 @@ def test_missing_or_unrefreshable_token_raises_reconnect(tmp_path, monkeypatch):
         raise RefreshError("invalid_grant")
 
     monkeypatch.setattr(Credentials, "refresh", refuse)
-    with pytest.raises(GoogleAuthError, match="reconnect Google"):
+    with pytest.raises(GoogleAuthError, match="Reconnect Google"):
         auth.credentials()
 
 
@@ -159,7 +159,10 @@ def test_redirect_follows_the_proxy_origin(ctx, tmp_path):
     c.cookies.set("ka_session", add_account(base))
     headers = {"x-forwarded-proto": "https", "x-forwarded-host": "ka.example.ts.net"}
     r = c.get("/api/google/login", headers=headers, follow_redirects=False)
-    assert "redirect_uri=https%3A%2F%2Fka.example.ts.net%2Fapi%2Fgoogle%2Fcallback" in r.headers["location"]
+    assert (
+        "redirect_uri=https%3A%2F%2Fka.example.ts.net%2Fapi%2Fgoogle%2Fcallback"
+        in r.headers["location"]
+    )
 
 
 def test_drive_and_sheet_come_only_from_the_account(ctx, tmp_path):
@@ -178,7 +181,10 @@ def test_account_saves_its_own_google_ids(make_client_google):
     c = make_client_google()
     r = c.put("/api/google/settings", json={"drive_folder_id": "folder-1", "sheet_id": "sheet-1"})
     assert r.status_code == 200
-    assert c.get("/api/settings").json()["google"] == {"drive_folder_id": "folder-1", "sheet_id": "sheet-1"}
+    assert c.get("/api/settings").json()["google"] == {
+        "drive_folder_id": "folder-1",
+        "sheet_id": "sheet-1",
+    }
 
 
 def test_saving_the_same_ids_again_is_fine(make_client_google, ctx):

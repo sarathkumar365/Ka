@@ -46,7 +46,7 @@ def import_memory(
     try:
         reply = adapter.complete(messages, [])
     except AdapterError as e:
-        raise IntakeError(f"the model could not read the text: {e}") from e
+        raise IntakeError(f"the model could not read the text: {e.user_text}") from e
     queued = 0
     for item in parse_items(reply.text or ""):
         kind = item.get("type") if item.get("type") in TYPES else "fact"

@@ -17,7 +17,7 @@ from .queue import KIND, queue_basics, queue_draft
 from .readers import IntakeError, IsStatement, read_document
 
 log = logging.getLogger(__name__)
-GENERIC = "Something went wrong."
+GENERIC = "Something went wrong. Try again."
 
 
 def _delete(paths: list[Path]) -> None:

@@ -51,9 +51,7 @@ def test_picked_image_preview_allowed_and_huge_upload_refused_early(make_client)
     c = make_client()
     csp = c.get("/api/auth/status").headers["content-security-policy"]
     assert "img-src 'self' data: blob:" in csp  # local previews of picked photos
-    r = c.post(
-        "/api/attachments", content=b"x", headers={"content-length": str(20 * 1024 * 1024)}
-    )
+    r = c.post("/api/attachments", content=b"x", headers={"content-length": str(20 * 1024 * 1024)})
     assert r.status_code == 413
 
 
@@ -78,14 +76,16 @@ def test_attachment_only_message_is_stored_and_listed(make_client, db):
     cid = next(d["id"] for e, d in events if e == "conversation")
     items = c.get(f"/api/conversations/{cid}").json()["items"]
     assert items[0] == {
-        "kind": "user", "text": "", "attachments": [{"id": att, "kind": "image", "name": "p.png"}]
+        "kind": "user",
+        "text": "",
+        "attachments": [{"id": att, "kind": "image", "name": "p.png"}],
     }
     assert db.get_attachment(att).conversation_id == cid
 
 
 class _Down:
     def complete(self, messages, tools):
-        raise AdapterError("down")
+        raise AdapterError("down", user="The model is down.")
 
 
 def test_failed_reply_keeps_message_and_files(make_client):
@@ -93,7 +93,7 @@ def test_failed_reply_keeps_message_and_files(make_client):
     c = make_client(factory=lambda: _Down())
     att = upload(c).json()["id"]
     ev = frames(c, {"text": "what is this", "attachments": [att], "client_id": "c-0001abcd"})
-    assert ("error", {"message": "down"}) in ev
+    assert ("error", {"message": "The model is down."}) in ev
     cid = next(d["id"] for e, d in ev if e == "conversation")
     items = c.get(f"/api/conversations/{cid}").json()["items"]
     assert items[0]["text"] == "what is this" and items[0]["attachments"][0]["id"] == att

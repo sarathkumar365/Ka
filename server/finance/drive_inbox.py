@@ -1,6 +1,7 @@
 """Drive statement inbox: new PDFs become import cards in Pending; nothing is written unapproved."""
 
 import json
+import logging
 import re
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -17,6 +18,8 @@ from server.store.db import Db
 from .importer import ImportFailed, commit_import, prepare_import
 from .parser import StatementFormatError
 from .store import FinanceStore
+
+log = logging.getLogger(__name__)
 
 KIND = "statement"
 SEEN = "drive_seen"
@@ -124,13 +127,14 @@ def reject_statement(item_id: int, db: Db) -> None:
 def run_sync(cfg: Config, now: datetime) -> SyncResult:
     """Sign in, sync, and record any failure in drive_sync so Settings can show it."""
     from server.integrations.google.drive import ApiDrive
-    from server.integrations.google.oauth import auth_for
+    from server.integrations.google.oauth import auth_for, failure_reason
 
     db = Db(cfg.db_path, cfg.user_id)
     try:
         return sync_drive(ApiDrive(auth_for(cfg).credentials()), cfg, db, now)
     except Exception as e:
-        reason = str(e).splitlines()[0][:200] if str(e) else type(e).__name__
+        log.exception("drive sync failed")
+        reason = failure_reason(e)
         db.set_state(LAST_SYNC, json.dumps({"at": now.isoformat(), "error": reason}))
         raise
     finally:
