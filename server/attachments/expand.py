@@ -5,6 +5,7 @@ import base64
 
 from server.agent.context import wrap_untrusted
 from server.config import Config
+from server.integrations.openrouter_catalog import Catalog
 from server.store.db import Attachment, Db
 
 INLINE_CHARS = 12_000  # a document this short goes in whole
@@ -28,9 +29,11 @@ def has_attachments(messages: list[dict]) -> bool:
     return any(m.get("attachments") for m in messages)
 
 
-def sees_images(cfg: Config) -> bool:
-    """Images are held back until the catalogue says the chat model takes them."""
-    return False
+def sees_images(model: str, catalog: Catalog | None) -> bool:
+    """Only when the catalogue says the model the turn asks first takes images. A local model,
+    a direct OpenAI one or any id the catalogue lacks gets the "cannot see images" line."""
+    caps = catalog.capabilities(model) if catalog is not None else None
+    return bool(caps and caps.vision)
 
 
 def _text(text: str) -> dict:
@@ -51,11 +54,12 @@ def _image_part(cfg: Config, path: str, mime: str, cache: dict[str, dict]) -> di
 
 
 def _document(
-    cfg: Config, a: Attachment, shown: set[str], whole: set[str], cache: dict[str, dict]
-) -> list[dict]:
+    cfg: Config, a: Attachment, shown: set[str], whole: set[str], vision: bool,
+    cache: dict[str, dict],
+) -> list[dict]:  # fmt: skip
     head = f"file {clean_name(a.name)} (id {a.id})"
     if a.chars == 0:
-        if a.page_images and sees_images(cfg):
+        if a.page_images and vision:
             pages = [
                 _image_part(cfg, f"{a.id}-p{n}.jpg", "image/jpeg", cache)
                 for n in range(1, a.page_images + 1)
@@ -111,11 +115,16 @@ def _whole_documents(rows: dict[str, Attachment], messages: list[dict]) -> set[s
 
 
 def expand(
-    messages: list[dict], db: Db, cfg: Config, cache: dict[str, dict] | None = None
+    messages: list[dict],
+    db: Db,
+    cfg: Config,
+    model: str,
+    catalog: Catalog | None,
+    cache: dict[str, dict] | None = None,
 ) -> list[dict]:
     """A new list: messages with attachments get multi-part content and lose the key, which
-    providers would refuse. Others are passed through as they are. `cache` holds image parts
-    across the model calls of one turn."""
+    providers would refuse. Others are passed through as they are. Images go only to a `model`
+    the catalogue says takes them. `cache` holds image parts across the model calls of one turn."""
     cache = {} if cache is None else cache
     if not has_attachments(messages):
         return messages
@@ -127,7 +136,7 @@ def expand(
     }
     shown = _images_in_view(rows, messages)
     whole = _whole_documents(rows, messages)
-    vision = sees_images(cfg)
+    vision = sees_images(model, catalog)
     out = []
     for m in messages:
         refs = m.get("attachments")
@@ -140,7 +149,7 @@ def expand(
             if a is None:
                 parts.append(_text(MISSING.format(name=clean_name(ref.get("name", "file")))))
             elif a.kind == "document":
-                parts += _document(cfg, a, shown, whole, cache)
+                parts += _document(cfg, a, shown, whole, vision, cache)
             elif not vision:
                 parts.append(_text(NO_VISION.format(name=clean_name(a.name))))
             elif a.id not in shown:

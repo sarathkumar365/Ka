@@ -186,6 +186,10 @@ class TracedAdapter:
         with _tracer().start_as_current_span("model") as span:
             _tag(span, "generation")
             span.set_attribute("gen_ai.request.model", self.model)
+            span.set_attribute("ka.requested_model", self.model)
+            effort = getattr(self.inner, "reasoning", None)  # the effort word, if the adapter has one
+            if effort:
+                span.set_attribute("ka.effort", effort)
             span.set_attribute("langfuse.trace.metadata.task", self.task)
             reply = self.inner.complete(messages, tools)
             if reply.model:  # a fallback changes who answered
@@ -201,6 +205,7 @@ class TracedAdapter:
             u = reply.usage
             span.set_attribute("gen_ai.usage.input_tokens", u.prompt_tokens)
             span.set_attribute("gen_ai.usage.output_tokens", u.completion_tokens)
+            span.set_attribute("gen_ai.usage.reasoning_tokens", u.reasoning_tokens)
             cached = getattr(u, "cached_tokens", 0)
             if cached:
                 span.set_attribute("gen_ai.usage.cache_read_input_tokens", cached)
@@ -211,7 +216,8 @@ class TracedAdapter:
 
 
 def traced_factory(cfg: Config, factory, task: str):
-    """Adapter factory that wraps each adapter when tracing is on."""
+    """Adapter factory that wraps each adapter when tracing is on. Arguments (the chat's
+    `choice`) go through to the factory."""
     if factory is None or not is_on(cfg, "tracing"):
         return factory
-    return lambda: TracedAdapter(factory(), task)
+    return lambda **kw: TracedAdapter(factory(**kw), task)

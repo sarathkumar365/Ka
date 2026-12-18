@@ -1,6 +1,9 @@
 """FastAPI app: JSON endpoints over the core, SSE chat, and the built UI."""
 
+import asyncio
+import logging
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI
@@ -12,7 +15,7 @@ from starlette.responses import JSONResponse
 from server.agent.adapters import Adapter
 from server.agent.routing import RoutingStatus
 from server.config import Config
-from server.integrations.openrouter_catalog import Catalog
+from server.integrations.openrouter_catalog import Catalog, configured_openrouter_ids
 from server.jobs import account_ids, for_each_account
 from server.store.db import Db
 from server.voice.transcribe import Transcriber, build_transcriber
@@ -45,6 +48,8 @@ SECURITY_HEADERS = {
     "Referrer-Policy": "same-origin",
 }
 UI_DIST = Path(__file__).resolve().parents[2] / "ui" / "dist"
+REFRESH_EVERY = timedelta(hours=24).total_seconds()  # the model catalogue's refresh
+log = logging.getLogger(__name__)
 
 
 def create_app(
@@ -93,7 +98,12 @@ def create_app(
 
         jobs.append(ScheduledJob("loop_watchdog", {"trigger": "interval", "minutes": 15},
                                  for_each_account(cfg, _watch, "loop_watchdog")))  # fmt: skip
-    lifespan = _lifespan(cfg, jobs, loop_factory if start_scheduler else None)
+    if catalog is None:  # the copy on disk; nothing fetched here
+        catalog = Catalog(cfg.model_catalog_path)
+        catalog.load()
+    lifespan = _lifespan(
+        cfg, jobs, loop_factory if start_scheduler else None, catalog if start_scheduler else None
+    )
     app = FastAPI(title="Ka", docs_url=None, redoc_url=None, lifespan=lifespan)
     allowed = {"127.0.0.1", "localhost", *cfg.ui_hosts}
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=sorted(allowed))
@@ -143,9 +153,6 @@ def create_app(
     boot.conn.close()
     app.state.cfg = cfg
     app.state.routing = routing
-    if catalog is None:  # the copy on disk; nothing fetched here
-        catalog = Catalog(cfg.model_catalog_path)
-        catalog.load()
     app.state.catalog = catalog
     app.state.adapter_factory = adapter_factory
     app.state.loop_factory = loop_factory
@@ -203,8 +210,6 @@ def _jobs(cfg: Config, adapter_factory) -> list:
 
 
 def _purge_sessions(cfg: Config) -> None:
-    from datetime import datetime
-
     from server.auth.sessions import purge_expired
 
     db = Db.system(cfg.db_path)
@@ -222,8 +227,6 @@ def _watch(ucfg: Config) -> None:
 
 def _start_loops(app, scheduler, cfg: Config, loop_factory) -> None:
     """Schedule every user's tasks and keep them in sync while the server runs."""
-    from datetime import datetime
-
     from server.loops import triggers
     from server.loops.builtin import ensure_builtin_tasks
     from server.loops.service import scheduled
@@ -248,8 +251,22 @@ def _start_loops(app, scheduler, cfg: Config, loop_factory) -> None:
     app.state.loops = loops
 
 
-def _lifespan(cfg: Config, jobs: list, loop_factory=None):
-    from contextlib import asynccontextmanager
+async def _refresh_catalog(catalog: Catalog, model_ids: list[str]) -> None:
+    """Fetch the catalogue when it is over a day old, at start and then once a day. One task for
+    the server: the catalogue is shared by every account. A failure keeps the old copy."""
+    while True:
+        if catalog.is_stale(datetime.now().astimezone()):
+            try:
+                await asyncio.to_thread(catalog.refresh, model_ids)
+            except Exception as e:  # noqa: BLE001  a disk error must not end the daily refresh
+                log.warning(
+                    "model catalogue refresh failed, keeping the old copy: %s", type(e).__name__
+                )
+        await asyncio.sleep(REFRESH_EVERY)
+
+
+def _lifespan(cfg: Config, jobs: list, loop_factory=None, catalog: Catalog | None = None):
+    from contextlib import asynccontextmanager, suppress
 
     from server.scheduler import start_scheduler
     from server.tracing import setup_tracing, shutdown_tracing
@@ -260,12 +277,20 @@ def _lifespan(cfg: Config, jobs: list, loop_factory=None):
         scheduler = start_scheduler(jobs) if jobs else None
         if scheduler is not None and loop_factory is not None:
             _start_loops(_app, scheduler, cfg, loop_factory)
+        model_ids = configured_openrouter_ids(cfg)
+        refresh = None
+        if catalog is not None and model_ids:
+            refresh = asyncio.create_task(_refresh_catalog(catalog, model_ids))
         try:
             yield
         finally:
             from server.loops import triggers
 
             triggers.ACTIVE = None
+            if refresh is not None:
+                refresh.cancel()
+                with suppress(asyncio.CancelledError):
+                    await refresh
             if scheduler is not None:
                 scheduler.shutdown(wait=False)
             if traced:

@@ -131,3 +131,13 @@ def test_model_span_names_the_answering_model(memory_exporter):
     assert traced.model == "local"
     assert model.attributes["gen_ai.request.model"] == "local"
     assert model.attributes["gen_ai.response.model"] == "vendor"
+
+
+def test_span_records_reasoning_tokens(memory_exporter):
+    inner = FakeAdapter([Reply(text="ok", model="z-ai/glm-5.3", usage=Usage(reasoning_tokens=120))])
+    inner.model, inner.reasoning = "z-ai/glm-5.3", "high"
+    tracing.TracedAdapter(inner, task="chat").complete([], [])
+    model = next(s for s in memory_exporter.get_finished_spans() if s.name == "model")
+    assert model.attributes["ka.requested_model"] == "z-ai/glm-5.3"
+    assert model.attributes["ka.effort"] == "high"
+    assert model.attributes["gen_ai.usage.reasoning_tokens"] == 120

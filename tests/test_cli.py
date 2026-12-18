@@ -22,10 +22,13 @@ def test_statement_cards_are_listed_but_decided_in_the_app(ctx, monkeypatch, cap
 def test_check_on_a_fresh_install_says_sign_up(tmp_path, monkeypatch, capsys):
     from server.config import Config
 
-    monkeypatch.setattr(cli, "load_config", lambda: Config(data_repo=tmp_path))
+    chat = {"provider": "openrouter", "model": "acme/big"}
+    monkeypatch.setattr(cli, "load_config", lambda: Config(data_repo=tmp_path, models={"chat": chat}))
     monkeypatch.setattr(cli, "_USER", None)
     assert cli._check(argparse.Namespace()) == 0
-    assert "sign up in the app" in capsys.readouterr().out
+    out = capsys.readouterr().out
+    assert "sign up in the app" in out
+    assert "warning: not in the model catalogue (ka serve fetches it): acme/big" in out
 
 
 def test_check_validates_every_account(ctx, monkeypatch, capsys):

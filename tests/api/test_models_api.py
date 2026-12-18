@@ -1,11 +1,13 @@
+import time
 from datetime import datetime
 
 import pytest
 
-from server.agent.adapters import Reply
+from server.agent.adapters import FakeAdapter, Reply
 from server.agent.routing import RoutingStatus
-from server.config import ModelConfig
+from server.config import ModelChoice, ModelConfig
 from server.integrations.openrouter_catalog import Catalog
+from server.store.db import Db
 from tests.openrouter_fixtures import recorded
 
 TERRA, KIMI, GLM, SONNET = (
@@ -95,6 +97,47 @@ def test_local_mode_ignores_choice(cfg, make_client, catalog):
     assert send(client, model="example/not-offered", effort="max").status_code == 200
     got = conversation(client)
     assert (got["model"], got["effort"]) == (None, None)
+    db = Db(cfg.db_path, cfg.user_id)
+    db.conn.execute("update conversations set model=?, effort='high' where id=?", (KIMI, got["id"]))
+    db.conn.commit()  # a choice stored while the picker was on reads as none, as the turn uses it
+    assert (conversation(client)["model"], conversation(client)["effort"]) == (None, None)
+
+
+def test_turn_uses_the_effective_choice(make_client, catalog, db):
+    asked: list[dict] = []
+
+    def factory(**kw):
+        asked.append(kw)
+        return FakeAdapter([Reply(text="ok")])
+
+    client = make_client(factory=factory, catalog=catalog)
+    assert send(client).status_code == 200
+    assert asked == [{}]  # no choice: the factory's own default
+    [cid] = [c.id for c in db.list_conversations()]
+    assert send(client, conversation_id=cid, model=KIMI, effort="none").status_code == 200
+    assert asked[-1] == {"choice": ModelChoice(KIMI, "none")}
+    db.conn.execute("update conversations set model=? where id=?", ("example/retired", cid))
+    db.conn.commit()
+    assert send(client, conversation_id=cid).status_code == 200
+    assert asked[-1] == {"choice": ModelChoice(None, "none")}  # default model; terra takes none
+
+
+def test_refresh_task_runs_when_stale(cfg, make_client, tmp_path, caplog):
+    calls: list[list[str]] = []
+
+    class Counting(Catalog):
+        def refresh(self, model_ids):
+            calls.append(model_ids)
+            raise OSError("disk full")  # a failed write must not end the task or the app
+
+    stale = Counting(tmp_path / "stale.json", fetch=recorded)
+    with make_client(login=False, start_scheduler=True, catalog=stale):
+        for _ in range(50):
+            if calls:
+                break
+            time.sleep(0.02)
+    assert calls == [[TERRA, KIMI, GLM, SONNET]]
+    assert "catalogue refresh failed" in caplog.text
 
 
 def test_models_list_off_only_when_allowed(client):

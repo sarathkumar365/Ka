@@ -55,8 +55,10 @@ def offered_models(cfg: Config, catalog: Catalog) -> list[Capabilities]:
 
 
 def effective_choice(cfg: Config, catalog: Catalog, stored: ModelChoice) -> ModelChoice:
-    """A stored model that is no longer offered, or an effort its model does not list, is the
-    default again."""
+    """What the turn uses: a stored model that is no longer offered, or an effort its model does
+    not list, is the default again. With the picker off nothing stored applies."""
+    if not picker_enabled(cfg):
+        return ModelChoice(None, None)
     offered = {c.id: c for c in offered_models(cfg, catalog)}
     model = stored.model if stored.model in offered else None
     default = default_model(cfg, catalog)

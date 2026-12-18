@@ -37,16 +37,32 @@ def _cfg():
         db.conn.close()
 
 
+def _catalog(cfg):
+    """The model catalogue as last saved by ka serve; nothing is fetched."""
+    from server.integrations.openrouter_catalog import Catalog
+
+    catalog = Catalog(cfg.model_catalog_path)
+    catalog.load()
+    return catalog
+
+
 def _check(_args: argparse.Namespace) -> int:
-    """With --user, that account's data; without it, every account's, one line each."""
+    """With --user, that account's data; without it, every account's, one line each. Configured
+    OpenRouter models the saved catalogue lacks are a warning: they run with no thinking control,
+    no image support and no fallback filtering."""
+    from server.integrations.openrouter_catalog import configured_openrouter_ids
     from server.store.db import Db
     from server.users import user_config
 
+    base = load_config()
+    catalog = _catalog(base)
+    missing = [m for m in configured_openrouter_ids(base) if catalog.raw(m) is None]
+    if missing:
+        print(f"warning: not in the model catalogue (ka serve fetches it): {', '.join(missing)}")
     if _USER:
         load_data(_cfg().data_repo)
         print("ok: 11 files")
         return 0
-    base = load_config()
     db = Db.system(base.db_path)
     try:
         accounts = db.conn.execute("select id, username from users order by username").fetchall()
@@ -213,7 +229,7 @@ def _chat(args: argparse.Namespace) -> int:
         return 2
     from server.tracing import TracedAdapter, setup_tracing, shutdown_tracing
 
-    adapter = build_adapter(cfg.models[which])
+    adapter = build_adapter(cfg.models[which], capabilities=_catalog(cfg).capabilities)
     if setup_tracing(cfg):
         adapter = TracedAdapter(adapter, "chat")
     try:
@@ -245,7 +261,10 @@ def _serve(args: argparse.Namespace) -> int:
     if mode != "local_only" and "chat" not in cfg.models:
         print("error: no models.chat in config.yaml")
         return 2
-    factories, routing, cfg = build_job_factories(cfg, mode, args.port)
+    catalog = _catalog(cfg)
+    factories, routing, cfg = build_job_factories(
+        cfg, mode, args.port, capabilities=catalog.capabilities
+    )
     local = routing.as_dict()["local"]
     print(f"models: {mode}" + (f"; local: {local['model']} at {local['base_url']}" if local else ""))
     app = create_app(
@@ -256,6 +275,7 @@ def _serve(args: argparse.Namespace) -> int:
         loop_factory=factories["loops"],
         classification_factory=factories["category_suggestions"],
         routing=routing,
+        catalog=catalog,
     )
     # One place reads X-Forwarded-For: uvicorn, trusting only the local tailnet proxy. It takes the
     # proxy's own (last) entry, so a client cannot pick its address; client_ip then sees that address.
@@ -419,9 +439,10 @@ def _loops(args: argparse.Namespace) -> int:
         from server.loops.service import execute
 
         load_env()
+        lookup = _catalog(cfg).capabilities
         execute(
             load_config(), cfg.user_id, args.id,
-            lambda: build_adapter(cfg.model_for(JOB_CATEGORY["loops"])),
+            lambda: build_adapter(cfg.model_for(JOB_CATEGORY["loops"]), capabilities=lookup),
         )  # fmt: skip
         run = store.runs(args.id, 1)[0]
         print(f"{run.status} {run.reason} {run.result}")

@@ -9,7 +9,9 @@ flowchart LR
     R -->|GET /model/id, GET /endpoints/zdr| O[OpenRouter]
     R --> F[(local/model_catalog.json)]
     F -->|load at start| M[Catalog in memory]
+    T[ka serve refresh task, daily] -->|stale| R
     M --> K[capabilities id]
+    K --> U[adapter, picker, images]
 ```
 
 ## Catalogue (`server/integrations/openrouter_catalog.py`)
@@ -32,18 +34,23 @@ Derived by `Catalog.capabilities`:
 
 ## Worked example
 
-`z-ai/glm-5.3` is the chat model. `Catalog.refresh(["z-ai/glm-5.3"])` fetches `https://openrouter.ai/api/v1/model/z-ai/glm-5.3` through `http_get_json` (httpx, 20 s timeout, 404 becomes `None`) and the ZDR list, keeps the ZDR entries whose `model_id` matches, and writes the file via a temp file and `os.replace`, so a crash never leaves half a file. Its record says `reasoning: {mandatory: true, supported_efforts: [max, high, low], default_effort: max}` and input modalities `[text]`. `capabilities` returns `efforts=("max","high","low")`, `can_turn_off=False` (mandatory), `vision=False`, `tools=True`, and `max_completion_tokens` as the largest ZDR endpoint limit. After a restart, `load()` reads the file; `is_stale(now)` is true once `fetched_at` is over 24 hours old, which is when the later refresh task fetches again.
+`z-ai/glm-5.3` is the chat model. `Catalog.refresh(["z-ai/glm-5.3"])` fetches `https://openrouter.ai/api/v1/model/z-ai/glm-5.3` through `http_get_json` (httpx, 20 s timeout, 404 becomes `None`) and the ZDR list, keeps the ZDR entries whose `model_id` matches, and writes the file via a temp file and `os.replace`, so a crash never leaves half a file. Its record says `reasoning: {mandatory: true, supported_efforts: [max, high, low], default_effort: max}` and input modalities `[text]`. `capabilities` returns `efforts=("max","high","low")`, `can_turn_off=False` (mandatory), `vision=False`, `tools=True`, and `max_completion_tokens` as the largest ZDR endpoint limit. After a restart, `load()` reads the file; `is_stale(now)` is true once `fetched_at` is over 24 hours old.
+
+## Refresh (`server/api/app.py` `_refresh_catalog`)
+
+`ka serve` starts one asyncio task in the app lifespan (only with the scheduler on, and only when config names an OpenRouter model). It refreshes when the copy is stale, in a worker thread (`asyncio.to_thread`) so the fetches never block requests, then sleeps 24 hours and checks again; shutdown cancels it. One task for the server, not a per-account job, because every account shares the catalogue. It updates the same `Catalog` the routing and the picker read, so new records apply from the next turn without a restart. `ka check` reads the saved file (no network) and prints `warning: not in the model catalogue (ka serve fetches it): ...` for each configured id it lacks.
 
 ## Failure cases
 
 | Case | Result |
 |---|---|
 | Network error, bad status, malformed body, ZDR list 404, or no model record fetched | One warning, old file and memory untouched |
+| Disk write fails during refresh, or anything else the refresh raises | One warning naming the error type; the task keeps running and tries again the next day |
 | Corrupt or partial file at load | One warning, empty catalogue |
 | OpenRouter 404 for one id | That id is skipped with one warning; the others are stored |
 | No file, no network | Empty catalogue: `capabilities` is `None`, `is_stale` is true |
 | Model has no `reasoning` object | `efforts` empty, `can_turn_off` false: no thinking control offered |
-| Model not in the catalogue | `capabilities` is `None`; later tasks treat it as usable with no controls |
+| Model not in the catalogue | `capabilities` is `None`: usable, with no thinking control, no images and no fallback filtering; `ka check` names it |
 
 Recorded API shapes used by the tests live in `tests/fixtures/openrouter/` (six model records and a ZDR list trimmed to those ids, fetched 2026-12-18).
 

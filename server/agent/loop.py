@@ -175,9 +175,11 @@ def _turn(
         ]
         names = {t.name for t in visible}
         history = compact_history(db.messages(conv_id), start)
+        asked = getattr(adapter, "model", "")  # the model asked first: images and thinking follow it
         # expand runs whenever refs exist, flag on or off: an unknown message key fails the call
-        model_copy = expand(_with_now(history, start, stamp), db, ctx.config, image_cache)
-        asked = getattr(adapter, "model", "")  # read before the call: a fallback changes it after
+        model_copy = expand(
+            _with_now(history, start, stamp), db, ctx.config, asked, ctx.catalog, image_cache
+        )
         reply = adapter.complete([system, *thinking_for(model_copy, asked)], tool_specs(visible))
         # Statement text and movie data from earlier turns stay in the model input (only web
         # results are compacted), so a planted line could still steer remember a turn later.

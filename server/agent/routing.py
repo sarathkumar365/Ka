@@ -5,7 +5,8 @@ import os
 import threading
 from collections.abc import Callable, Mapping
 
-from server.config import JOB_CATEGORY, Config, ConfigError, ModelConfig, ModelMode
+from server.config import JOB_CATEGORY, Config, ConfigError, ModelChoice, ModelConfig, ModelMode
+from server.integrations.openrouter_catalog import Capabilities
 
 from .adapters import Adapter, FallbackAdapter, build_adapter
 from .local_detect import LocalServer, detect_local
@@ -59,16 +60,41 @@ def _first_chat_model(detected: list[LocalServer]) -> ModelConfig | None:
     return None
 
 
-def adapter_for(cfg: Config, job: str, env: Mapping[str, str] = os.environ) -> Adapter:
-    """The model for one job. Without a booted status (every CLI command) it is the vendor one."""
+Lookup = Callable[[str], Capabilities | None]
+
+
+def _chosen(model: ModelConfig, choice: ModelChoice | None) -> ModelConfig:
+    """The chat model with the chat's choice applied. A chosen model with no effort thinks at
+    its own default, not at the configured model's; it is never its own fallback."""
+    if choice is None:
+        return model
+    chosen = choice.model or model.model
+    if choice.effort is not None:
+        effort = choice.effort
+    else:
+        effort = model.reasoning if chosen == model.model else None
+    fallbacks = [f for f in model.fallbacks if f != chosen]
+    return model.model_copy(update={"model": chosen, "reasoning": effort, "fallbacks": fallbacks})
+
+
+def adapter_for(
+    cfg: Config,
+    job: str,
+    env: Mapping[str, str] = os.environ,
+    capabilities: Lookup = lambda _id: None,
+    choice: ModelChoice | None = None,
+) -> Adapter:
+    """The model for one job. Without a booted status (every CLI command) it is the vendor one.
+    `choice` (a chat's picker choice) applies only on the vendor route: local modes ignore it."""
     status: RoutingStatus | None = cfg._routing
     if status and status.mode == "local_only":
         return build_adapter(status.local, env)
-    vendor = lambda: build_adapter(cfg.model_for(JOB_CATEGORY[job]), env)
     if status is None or status.mode == "vendor" or status.local is None:
-        return vendor()
+        vendor = _chosen(cfg.model_for(JOB_CATEGORY[job]), choice)
+        return build_adapter(vendor, env, capabilities=capabilities)
+    vendor = build_adapter(cfg.model_for(JOB_CATEGORY[job]), env, capabilities=capabilities)
     local = build_adapter(status.local, env, max_tries=1)  # a dead server falls back fast
-    return FallbackAdapter(local, vendor(), lambda reason: status.record_fallback(job, reason))
+    return FallbackAdapter(local, vendor, lambda reason: status.record_fallback(job, reason))
 
 
 def build_job_factories(
@@ -77,8 +103,10 @@ def build_job_factories(
     port: int,
     detect: Callable[..., list[LocalServer]] = detect_local,
     env: Mapping[str, str] = os.environ,
-) -> tuple[dict[str, Callable[[], Adapter]], RoutingStatus, Config]:
-    """One adapter factory per job, the status for Settings, and a Config that carries it."""
+    capabilities: Lookup = lambda _id: None,
+) -> tuple[dict[str, Callable[..., Adapter]], RoutingStatus, Config]:
+    """One adapter factory per job, the status for Settings, and a Config that carries it.
+    Each factory takes an optional `choice` (only the chat passes one)."""
     local, detected = None, []
     if mode != "vendor":
         local = cfg.models.get("local")
@@ -96,7 +124,10 @@ def build_job_factories(
     status = RoutingStatus(mode, local, detected)
     booted = cfg.model_copy()
     booted._routing = status  # user_config copies keep it, so tools see the same route
-    factories = {job: (lambda job=job: adapter_for(booted, job, env)) for job in SERVE_JOBS}
+    factories = {
+        job: (lambda choice=None, job=job: adapter_for(booted, job, env, capabilities, choice))
+        for job in SERVE_JOBS
+    }
     for factory in factories.values():
         factory()  # fail now, not on the first message, if a key is missing
     return factories, status, booted

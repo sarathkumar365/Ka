@@ -11,6 +11,7 @@ from server.config import Config
 from server.finance.store import FinanceStore
 from server.integrations.data_repo.loader import KaData, load_data
 from server.integrations.data_repo.schemas.common import KaModel
+from server.integrations.openrouter_catalog import Catalog
 from server.store.db import Db
 
 
@@ -35,6 +36,8 @@ class ToolContext:
     conversation_id: str | None = None
     # A loop run wraps every adapter a tool builds (the page summariser), so its limits see them.
     wrap_adapter: Callable[[Any], Any] | None = None
+    # What each model can do (the web app's catalogue); images go only to models it says see them.
+    catalog: Catalog | None = None
 
     def __post_init__(self) -> None:
         if self.today is None:

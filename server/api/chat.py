@@ -15,13 +15,13 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from server.agent.adapters import AdapterError
 from server.agent.loop import Event, run_turn
 from server.agent.tools import PendingWrite, ToolContext
-from server.config import Effort
+from server.config import Effort, ModelChoice
 from server.finance.store import CsvFinanceStore
 from server.store.db import Db, DuplicateMessage, TooManyTurns, TurnBusy
 from server.usage import limited
 
 from .describe import describe_call
-from .models import requested_choice
+from .models import effective_choice, requested_choice
 
 router = APIRouter()
 MAX_TURNS = 2  # chat turns one account may run at once; each holds a worker thread
@@ -169,10 +169,15 @@ def chat(body: ChatBody, request: Request):
 
         try:
             db = Db(cfg.db_path, cfg.user_id)
-            adapter = limited(cfg, state.adapter_factory())
+            # read after the claim: only a turn claim changes it, and this chat holds the claim
+            choice = effective_choice(cfg, state.catalog, db.chat_choice(conv_id))
+            factory = state.adapter_factory
+            adapter = limited(
+                cfg, factory() if choice == ModelChoice(None, None) else factory(choice=choice)
+            )
             ctx = ToolContext(
                 config=cfg, store=CsvFinanceStore(cfg.finance_dir, cfg.user_id), db=db,
-                wrap_adapter=lambda a: limited(cfg, a),
+                wrap_adapter=lambda a: limited(cfg, a), catalog=state.catalog,
             )  # fmt: skip
             run_turn(
                 body.text,
