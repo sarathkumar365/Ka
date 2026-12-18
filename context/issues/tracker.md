@@ -79,6 +79,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-051 | Chat | Normal phone photo formats are refused (MPO, HEIC; also GIF, BMP, TIFF, AVIF) | medium | fixed |
 | KA-052 | Chat | A dictated message is sent without files that are still uploading | medium | fixed |
 | KA-053 | Chat | Old chats show broken images with attachments off; images re-read every model call; no budget for whole documents | low | fixed |
+| KA-054 | Chat | A large paste shows "[object Object]" instead of the too-long message | medium | fixed |
 
 ## Buckets
 
@@ -878,6 +879,18 @@ desktop, and by the review after it.
 - **Fix:** Names when the flag is off; one image cache per turn; `INLINE_BUDGET` 40,000 characters.
 - **Fix idea (as planned):** names instead of images when off; one image cache per turn; a 40k-character
   budget for whole documents.
+
+### KA-054 A large paste shows "[object Object]" instead of the too-long message
+
+- **Status:** fixed (task 7 of the model-picker plan, 2026-12-18; hash is the commit `fix(ui): every error shows readable copy, never a developer message`)
+- **Severity:** medium
+- **Found:** 2026-12-18
+- **Evidence:** pasting text over 8,000 characters into the chat box; the thread showed
+  "[object Object]". The server answers 422 with `detail` as a list of `{msg}` items;
+  `stream.ts` stringified it. Other screens showed `err.message` of browser errors the same way.
+- **Fix:** `stream.ts` reads the body with the shared `readDetail` and throws `ApiError`; one
+  `errorText` in `ui/src/lib/api.ts` is what every screen shows: the server's text for a 4xx,
+  `Connection lost.` for a failed fetch, `Something went wrong. Try again.` for anything else.
 
 ## Security
 

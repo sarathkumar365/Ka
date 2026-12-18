@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, keys } from '../../lib/api'
+import { api, errorText, keys } from '../../lib/api'
 import { AuthFrame } from './AuthFrame'
 import { setupProblem } from './rules'
 
@@ -32,7 +32,7 @@ export function SignupPage() {
       qc.clear() // nothing cached from before this account may show
       nav('/onboarding', { replace: true })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create the account')
+      setError(errorText(err))
     } finally {
       setBusy(false)
     }

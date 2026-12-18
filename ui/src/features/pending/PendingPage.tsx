@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { api, keys, type MemoryRow, type PendingRow } from '../../lib/api'
+import { api, errorText, keys, type MemoryRow, type PendingRow } from '../../lib/api'
 import { Icon } from '../../lib/icons'
 import { BundleCard } from './BundleCard'
 import { AlertCard, ToolWriteCard } from './LoopCards'
@@ -24,7 +24,7 @@ function Card({ item, onDone }: { item: MemoryRow; onDone: Decided }) {
       qc.invalidateQueries({ queryKey: keys.activity })
     },
     onError: (e: Error) => {
-      setError(e.message)
+      setError(errorText(e))
       done()
     },
   })

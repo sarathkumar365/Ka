@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react'
-import type { LoopTask } from '../../lib/api'
+import { errorText, type LoopTask } from '../../lib/api'
 import { canGoDirect, describeTrigger, nextRunLabel, type TriggerForm, triggerFromForm } from './loops'
 import { RunList } from './RunList'
 import { useLoops } from './useLoops'
@@ -61,7 +61,7 @@ function Task({ t, now }: { t: LoopTask; now: Date }) {
       {open && <RunList taskId={t.id} />}
       {(update.error || run.error || remove.error) && (
         <div className="notice" role="alert">
-          {(update.error ?? run.error ?? remove.error)?.message}
+          {errorText(update.error ?? run.error ?? remove.error)}
         </div>
       )}
     </div>
@@ -128,7 +128,7 @@ function NewTaskForm() {
       </label>
       {create.error && (
         <div className="notice" role="alert">
-          {create.error.message}
+          {errorText(create.error)}
         </div>
       )}
       <button className="primary" type="submit" disabled={create.isPending || !name.trim() || brief.trim().length < 5}>

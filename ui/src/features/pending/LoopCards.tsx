@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { type AlertRow, api, keys, type ToolWriteRow } from '../../lib/api'
+import { type AlertRow, api, errorText, keys, type ToolWriteRow } from '../../lib/api'
 import type { Decided } from './PendingPage'
 
 function useDecide(id: number, onDone: Decided) {
@@ -14,7 +14,7 @@ function useDecide(id: number, onDone: Decided) {
       qc.invalidateQueries({ queryKey: keys.activity })
     },
     onError: (e: Error) => {
-      setError(e.message)
+      setError(errorText(e))
       qc.invalidateQueries({ queryKey: keys.pending })
     },
   })

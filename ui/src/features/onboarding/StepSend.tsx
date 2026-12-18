@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useKaRing } from './KaRing'
-import { api, keys, type PartState } from '../../lib/api'
+import { api, errorText, keys, type PartState } from '../../lib/api'
 import { basicsFilled, type Draft, hasInput, summaryLine, toForm } from './draft'
 import { toItems } from './memory'
 import { reducedMotion } from './ring'
@@ -224,7 +224,7 @@ export function StepSend({
       <div className="sub">Ka sends this to {provider} to read it.</div>
       {phase === 'failed' && (
         <div className="notice" role="alert">
-          {send.isError ? (send.error as Error).message : job?.message}
+          {send.isError ? errorText(send.error) : job?.message}
         </div>
       )}
       <div>

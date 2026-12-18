@@ -73,10 +73,11 @@ Every tool registered with `private=True` (finance tools and `import_statement`)
 | Freeing the chat fails at the end of a turn (database locked) | logged and tried once more on a fresh connection; the stream ends with `done` either way |
 | Attachment id of another account or another chat | 404; the claim rolls back, no conversation is created |
 | No text and no attachment | 422 |
-| Text over 8000 characters | 422, first `msg` is the too-long copy |
+| Text over 8000 characters | 422, first `msg` is the too-long copy; the thread shows it without the `Value error, ` prefix |
 | Model not offered, or effort the model does not list | 422 `That model is not offered.` / `That model does not take this thinking level.`; nothing saved |
 | Web search off | the system prompt says so; the model answers that web search is off instead of offering to look things up |
 | Unexpected exception | `error` frame "Something went wrong."; details stay in the server log |
+| Any failure before the stream opens (`errorText` in `ui/src/lib/api.ts`) | 4xx: the server's text; 5xx or anything unknown: "Something went wrong. Try again."; fetch itself failed: "Connection lost."; never a stack, raw JSON or a browser error message |
 
 Source: `server/api/{chat,approvals,describe,conversations,models}.py`, `ui/src/features/chat/*`, `ui/src/app/Sidebar.tsx`, `ui/src/lib/stream.ts`
 

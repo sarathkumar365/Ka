@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api } from '../../lib/api'
+import { api, errorText } from '../../lib/api'
 import type { AttachmentRef } from './state'
 
 export const MAX_ATTACHMENTS = 4
@@ -155,7 +155,7 @@ export function useAttachments(onTooMany: () => void) {
             const name = blob !== file && blob.type === 'image/jpeg' ? jpegName(item.name) : item.name
             update(item.key, { ref: await api.uploadAttachment(blob, name) })
           } catch (e) {
-            update(item.key, { error: e instanceof Error ? e.message : 'Upload failed.' })
+            update(item.key, { error: errorText(e) })
           }
         })()
       }

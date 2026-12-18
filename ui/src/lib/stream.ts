@@ -1,10 +1,9 @@
 import { fetchEventSource } from '@microsoft/fetch-event-source'
+import { ApiError, readDetail } from './api'
 import { onUnauthorized } from '../features/auth/session'
 import type { ChatEvent } from '../features/chat/state'
 
 type ChatRequest = { conversation_id: string | null; text: string; attachments?: string[]; client_id?: string }
-
-class Fatal extends Error {}
 
 function toEvent(name: string, d: Record<string, unknown>): ChatEvent | null {
   switch (name) {
@@ -42,15 +41,7 @@ export async function streamChat(
     openWhenHidden: true,
     async onopen(res) {
       if (res.status === 401) onUnauthorized(body.text)
-      if (!res.ok) {
-        let detail = res.statusText
-        try {
-          detail = (await res.json()).detail ?? detail
-        } catch {
-          /* keep statusText */
-        }
-        throw new Fatal(String(detail))
-      }
+      if (!res.ok) throw new ApiError(res.status, await readDetail(res))
     },
     onmessage(ev) {
       const e = toEvent(ev.event, JSON.parse(ev.data))

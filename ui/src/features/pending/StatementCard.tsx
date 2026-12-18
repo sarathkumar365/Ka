@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { Decided } from './PendingPage'
-import { api, keys, type StatementRow } from '../../lib/api'
+import { api, errorText, keys, type StatementRow } from '../../lib/api'
 import { importBlocker } from './statement'
 
 export function StatementCard({ card, onDone }: { card: StatementRow; onDone: Decided }) {
@@ -18,7 +18,7 @@ export function StatementCard({ card, onDone }: { card: StatementRow; onDone: De
       refresh()
     },
     onError: (e: Error) => {
-      setError(e.message)
+      setError(errorText(e))
       refresh()
     },
   })

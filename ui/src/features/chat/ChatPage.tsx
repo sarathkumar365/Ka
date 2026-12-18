@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { api, keys } from '../../lib/api'
+import { api, errorText, keys } from '../../lib/api'
 import { newClientId } from '../../lib/ids'
 import { streamChat } from '../../lib/stream'
 import { ApprovalCard } from './ApprovalCard'
@@ -176,7 +176,7 @@ export function ChatPage() {
         },
         ctl.signal,
       ).catch((err) => {
-        if (!ctl.signal.aborted) dispatch({ type: 'error', message: err instanceof Error ? err.message : 'Connection lost.' })
+        if (!ctl.signal.aborted) dispatch({ type: 'error', message: errorText(err) })
       })
     },
     [state.conversationId, nav, qc, readyRefs, clearFiles, adoptFiles],

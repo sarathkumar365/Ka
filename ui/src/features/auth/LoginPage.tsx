@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { api, keys } from '../../lib/api'
+import { api, errorText, keys } from '../../lib/api'
 import { AuthFrame } from './AuthFrame'
 import { takeReturn } from './session'
 
@@ -28,7 +28,7 @@ export function LoginPage() {
       qc.clear() // nothing cached from another account may show
       nav(takeReturn(name)?.path ?? '/chat', { replace: true })
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not sign in')
+      setError(errorText(err))
     } finally {
       setBusy(false)
     }

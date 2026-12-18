@@ -13,6 +13,7 @@ Part of [attachments](index.md).
 | An image that takes over 60 s or 1 GB to decode | the sandbox stops it: 400 "NAME: could not read this image"; the server keeps answering |
 | File name with markup or quotes | shown to the model cleaned; the chip shows it as typed |
 | Over 10 MB, empty, unknown type | refused with the reason |
+| Upload fails on the server (5xx), the connection drops, or the browser cannot read or resize the image | the chip shows "Something went wrong. Try again." or "Connection lost."; a refusal (4xx) shows the server's reason |
 | Scanned PDF | first 4 pages kept as images; text length 0 |
 | `files_read` on another chat's file or an unsent upload | "no such file in this chat" |
 | `files_read` part out of range | "part must be 1 to N" |

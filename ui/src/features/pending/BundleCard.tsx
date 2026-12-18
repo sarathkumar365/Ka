@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import type { Decided } from './PendingPage'
-import { api, keys, type BundleRow } from '../../lib/api'
+import { api, errorText, keys, type BundleRow } from '../../lib/api'
 import { canApprove, toggleItem } from './bundle'
 
 const KIND: Record<BundleRow['section'], string> = {
@@ -29,7 +29,7 @@ export function BundleCard({ card, onDone }: { card: BundleRow; onDone: Decided 
       refresh()
     },
     onError: (e: Error) => {
-      setError(e.message)
+      setError(errorText(e))
       refresh()
     },
   })

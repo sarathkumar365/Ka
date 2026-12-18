@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useEffect, useState } from 'react'
-import { api, keys } from '../../lib/api'
+import { api, errorText, keys } from '../../lib/api'
 
 const when = (at?: string) => (at ? new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Not yet')
 
@@ -23,7 +23,7 @@ export function GoogleSection() {
       setMsg('Saved')
       qc.invalidateQueries({ queryKey: keys.settings })
     },
-    onError: (e: Error) => setMsg(e.message),
+    onError: (e: Error) => setMsg(errorText(e)),
   })
   const changed = folder.trim() !== (saved?.drive_folder_id ?? '') || sheetId.trim() !== (saved?.sheet_id ?? '')
   const submit = (e: FormEvent) => {
@@ -43,7 +43,7 @@ export function GoogleSection() {
       refresh()
     },
     onError: (e: Error) => {
-      setMsg(e.message)
+      setMsg(errorText(e))
       refresh()
     },
   })

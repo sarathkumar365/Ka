@@ -22,12 +22,22 @@ export function detailText(body: unknown, fallback: string): string {
   return fallback
 }
 
-async function readDetail(res: Response): Promise<string> {
+export async function readDetail(res: Response): Promise<string> {
   try {
     return detailText(await res.json(), res.statusText)
   } catch {
     return res.statusText
   }
+}
+
+export const GENERIC = 'Something went wrong. Try again.'
+
+/** The one line a person sees for any failure: the server's own words for a refusal (4xx), a plain
+ *  line for a lost connection, and the generic line for everything else. Never a developer message. */
+export function errorText(err: unknown): string {
+  if (err instanceof ApiError) return err.status < 500 ? err.detail : GENERIC
+  if (err instanceof TypeError) return 'Connection lost.'
+  return GENERIC
 }
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
