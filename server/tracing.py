@@ -191,7 +191,9 @@ class TracedAdapter:
                 out = reply.text or json.dumps(
                     [{"name": c.name, "arguments": c.arguments} for c in reply.tool_calls]
                 )
-                span.set_attribute("langfuse.observation.input", _clip(messages))
+                # thinking blocks are opaque and the provider's: the trace gets token counts only
+                shown = [{k: v for k, v in m.items() if k != "reasoning_details"} for m in messages]
+                span.set_attribute("langfuse.observation.input", _clip(shown))
                 span.set_attribute("langfuse.observation.output", _clip(out))
             u = reply.usage
             span.set_attribute("gen_ai.usage.input_tokens", u.prompt_tokens)

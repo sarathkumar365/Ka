@@ -558,6 +558,11 @@ here; any change that fixes one updates its status in the same commit.
     default applies, and the default fails with tools (the original evidence). Fix idea: send
     `none` when tools are present and `reasoning` is unset, or require `reasoning: off` for
     `provider: openai`.
+- **Update 2026-12-18:** the send-back part is fixed in the commit titled "fix(loop): keep each
+  reply's thinking and send it back to the same model" (model picker, Task 4; the hash is added
+  once the plan lands): the loop stores `model` and `reasoning_details` on every assistant message
+  and `thinking_for` sends them back to the same model only. Not yet checked in a live chat.
+  Still open: the Responses API adapter and the unset-reasoning gap above.
 - **Related:** KA-014, KA-026, KA-029, KA-037.
 
 ### KA-035 The example extraction fallback `glm-5.3-flash` fails because its reasoning cannot be turned off

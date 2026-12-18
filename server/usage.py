@@ -37,7 +37,10 @@ def take_call(cfg: Config, today: date | None = None) -> bool:
 class DailyLimitAdapter:
     def __init__(self, inner, cfg: Config) -> None:
         self.inner, self.cfg = inner, cfg
-        self.model = getattr(inner, "model", "unknown")
+
+    @property
+    def model(self) -> str:  # the inner adapter's, read live: a fallback inside changes it
+        return getattr(self.inner, "model", "unknown")
 
     def complete(self, messages: list[dict], tools: list[dict]):
         if not take_call(self.cfg):

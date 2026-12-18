@@ -70,12 +70,15 @@ class BudgetAdapter:
 
     def __init__(self, inner, budget: Budget) -> None:
         self.inner, self.budget = inner, budget
-        self.model = getattr(inner, "model", "unknown")
+
+    @property
+    def model(self) -> str:  # the inner adapter's, read live: a fallback inside changes it
+        return getattr(self.inner, "model", "unknown")
 
     def complete(self, messages: list[dict], tools: list[dict]):
         self.budget.check()
         reply = self.inner.complete(messages, tools)
-        self.budget.charge_model(reply.usage, getattr(self.inner, "model", self.model))
+        self.budget.charge_model(reply.usage, self.model)
         return reply
 
 

@@ -35,6 +35,17 @@ def compact_history(messages: list[dict], current_turn_start: int) -> list[dict]
     return out
 
 
+def thinking_for(messages: list[dict], model: str) -> list[dict]:
+    """The model copy's last step: no message carries `model` (providers refuse the key), and an
+    assistant message keeps its `reasoning_details` only when `model` wrote it, so a fallback's or
+    an earlier choice's thinking never reaches another model. Empty `model` keeps none."""
+    out = []
+    for m in messages:
+        keep = bool(model) and m.get("model") == model
+        out.append({k: v for k, v in m.items() if k != "model" and (k != "reasoning_details" or keep)})
+    return out
+
+
 URL = re.compile(r"https?://[^\s\"'<>()\[\]{}]+")
 
 

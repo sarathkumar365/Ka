@@ -106,3 +106,10 @@ def test_chat_with_attachment_traces_no_content(ctx, memory_exporter):
     for s in spans:
         assert "langfuse.observation.input" not in s.attributes, s.name
         assert "langfuse.observation.output" not in s.attributes, s.name
+
+
+def test_model_span_input_carries_no_thinking(memory_exporter):
+    history = [{"role": "assistant", "content": "x", "reasoning_details": [{"text": "secret plan"}]}]
+    tracing.TracedAdapter(FakeAdapter([Reply(text="ok")]), task="chat").complete(history, [])
+    model = next(s for s in memory_exporter.get_finished_spans() if s.name == "model")
+    assert "secret plan" not in model.attributes["langfuse.observation.input"]

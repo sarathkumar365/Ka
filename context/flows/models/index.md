@@ -1,6 +1,6 @@
 # Models
 
-Ka offers a model picker per chat, but only for what OpenRouter says a model can do. Parts: [catalogue](catalogue.md) (what each model can do, kept on disk) and the model call below, which turns the chosen effort into the request. The adapter takes a `capabilities` lookup (`Catalog.capabilities`); with none given every model counts as unknown and nothing is filtered, so today's configs behave as before.
+Ka offers a model picker per chat, but only for what OpenRouter says a model can do. Parts: [catalogue](catalogue.md) (what each model can do, kept on disk), [send-back](send-back.md) (thinking stored with each reply and sent back to the same model only) and the model call below, which turns the chosen effort into the request. The adapter takes a `capabilities` lookup (`Catalog.capabilities`); with none given every model counts as unknown and nothing is filtered, so today's configs behave as before.
 
 ```mermaid
 flowchart LR

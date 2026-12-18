@@ -31,6 +31,8 @@ When `voice_ready` is true in `/api/settings` (an `OPENAI_API_KEY` or a local `v
 
 The body may also carry `attachments: [id, ...]` (up to 4, uploaded first through `POST /api/attachments`), and `text` may be empty when it does. The ids are checked before a conversation is created, then bound to it; the stored user message keeps its text and gains `attachments: [{id, kind, name}]`, which the conversation view returns on the user item ([attachments](../attachments/index.md)).
 
+Each stored assistant message also holds the answering `model` and its opaque `reasoning_details`; the conversation view and the stream never return them, and later model calls get them only for the same model ([send-back](../models/send-back.md)).
+
 Each Ka reply carries a thumbs up or down that is saved and scored in Langfuse ([feedback](feedback.md)).
 
 After a send, the thinking ring sits in the thread under the owner's message (`pendingReply`), so the wait shows where the reply will land. While it shows, the composer keeps its resting ring instead of a second thinking ring (`entityMode(..., ringInThread)`; the owner asked for one spinner, at the top, 17 Dec); a running tool still shows the composer's sliding bar. It stays through tool lines and after an approval is decided, and goes when answer text or an error arrives or while an approval waits for a yes.

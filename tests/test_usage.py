@@ -17,3 +17,11 @@ def test_daily_model_call_cap_per_account(ctx):
     with pytest.raises(AdapterError, match="daily limit"):
         for _ in range(5):
             adapter.complete([], [])
+
+
+def test_limit_wrapper_reads_the_inner_model_live(ctx):  # the loop asks it before every call
+    inner = FakeAdapter([])
+    inner.model = "a"
+    adapter = DailyLimitAdapter(inner, ctx.config)
+    inner.model = "b"
+    assert adapter.model == "b"

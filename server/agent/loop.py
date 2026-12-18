@@ -17,6 +17,7 @@ from .context import (  # wrap_untrusted re-exported: tests import it from here
     REMOVED,
     compact_history,
     conversation_read_untrusted,
+    thinking_for,
     wrap_untrusted,
 )
 from .prompt import build_system_prompt
@@ -176,14 +177,17 @@ def _turn(
         history = compact_history(db.messages(conv_id), start)
         # expand runs whenever refs exist, flag on or off: an unknown message key fails the call
         model_copy = expand(_with_now(history, start, stamp), db, ctx.config, image_cache)
-        reply = adapter.complete([system, *model_copy], tool_specs(visible))
+        asked = getattr(adapter, "model", "")  # read before the call: a fallback changes it after
+        reply = adapter.complete([system, *thinking_for(model_copy, asked)], tool_specs(visible))
         # Statement text and movie data from earlier turns stay in the model input (only web
         # results are compacted), so a planted line could still steer remember a turn later.
         in_view = conversation_read_untrusted(
             [m for m in history if m.get("content") != REMOVED]
         ) or has_attachments(history[:start])  # files from earlier turns are still in the input
         text = reply.text if reply.tool_calls else (reply.text or "(no answer)")
-        message: dict = {"role": "assistant", "content": text}
+        message: dict = {"role": "assistant", "content": text, "model": reply.model}
+        if reply.reasoning_details:  # opaque blocks, stored as returned; never shown or traced
+            message["reasoning_details"] = reply.reasoning_details
         if reply.tool_calls:
             message["tool_calls"] = [
                 {
