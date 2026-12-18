@@ -1,0 +1,88 @@
+"""GET /api/models: what the chat picker offers. The rules for a stored choice live here too."""
+
+from fastapi import APIRouter, HTTPException, Request
+
+from server.agent.routing import ModelChoice
+from server.config import Config
+from server.integrations.openrouter_catalog import Capabilities, Catalog
+
+router = APIRouter()
+
+
+def picker_enabled(cfg: Config) -> bool:
+    """Only OpenRouter models are listed, and only when the booted route is the vendor one."""
+    chat = cfg.models.get("chat")
+    status = cfg._routing
+    vendor = status is None or status.mode == "vendor"
+    return bool(chat and chat.provider == "openrouter" and vendor)
+
+
+def default_model(cfg: Config, catalog: Catalog) -> Capabilities | None:
+    """The configured chat model; one the catalogue lacks is listed with nothing it can do."""
+    chat = cfg.models.get("chat")
+    if chat is None:
+        return None
+    return catalog.capabilities(chat.model) or Capabilities(
+        id=chat.model, name=chat.model, vision=False, tools=False, efforts=(),
+        default_effort=None, can_turn_off=False, zdr_ok=False, max_completion_tokens=None,
+    )  # fmt: skip
+
+
+def offered_models(cfg: Config, catalog: Catalog) -> list[Capabilities]:
+    """The default first, then each configured choice the catalogue knows (only the default
+    when the picker is off)."""
+    default = default_model(cfg, catalog)
+    if default is None:
+        return []
+    if not picker_enabled(cfg):
+        return [default]
+    known = (catalog.capabilities(m) for m in cfg.models["chat"].choices)
+    return [default, *(c for c in known if c is not None and c.id != default.id)]
+
+
+def effective_choice(cfg: Config, catalog: Catalog, stored: ModelChoice) -> ModelChoice:
+    """A stored model that is no longer offered, or an effort its model does not list, is the
+    default again."""
+    offered = {c.id: c for c in offered_models(cfg, catalog)}
+    model = stored.model if stored.model in offered else None
+    default = default_model(cfg, catalog)
+    chosen = offered.get(model) or default
+    effort = stored.effort if chosen and stored.effort in chosen.efforts else None
+    return ModelChoice(model, effort)
+
+
+def requested_choice(
+    cfg: Config, catalog: Catalog, stored: ModelChoice, model: str | None, effort: str | None
+) -> ModelChoice | None:
+    """What to store for a request that names a model or effort, or None when it names neither
+    or the picker is off (then both fields are ignored). A new model keeps the effort only if
+    it lists it; otherwise the chat goes back to that model's default."""
+    if not picker_enabled(cfg) or (model is None and effort is None):
+        return None
+    offered = {c.id: c for c in offered_models(cfg, catalog)}
+    if model is not None and model not in offered:
+        raise HTTPException(422, "That model is not offered.")
+    current = effective_choice(cfg, catalog, stored)
+    chosen_id = model if model is not None else current.model
+    chosen = offered.get(chosen_id) or default_model(cfg, catalog)
+    if effort is not None and effort not in chosen.efforts:
+        raise HTTPException(422, "That model does not take this thinking level.")
+    kept = effort if effort is not None else current.effort
+    return ModelChoice(chosen_id, kept if kept in chosen.efforts else None)
+
+
+@router.get("/models")
+def list_models(request: Request):
+    cfg, catalog = request.state.cfg, request.app.state.catalog
+    chat = cfg.models.get("chat")
+    return {
+        "default": {"model": chat and chat.model, "effort": chat and chat.reasoning},
+        "models": [
+            {
+                "id": c.id, "name": c.name, "vision": c.vision, "efforts": list(c.efforts),
+                "default_effort": c.default_effort, "can_turn_off": c.can_turn_off,
+            }
+            for c in offered_models(cfg, catalog)
+        ],
+        "enabled": picker_enabled(cfg),
+    }  # fmt: skip

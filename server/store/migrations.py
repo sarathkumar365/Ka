@@ -190,9 +190,16 @@ def _m7_turns(conn: sqlite3.Connection) -> None:
     )
 
 
+def _m8_chat_model(conn: sqlite3.Connection) -> None:
+    """The model and thinking level picked for a chat; null means the configured default."""
+    for column in ("model", "effort"):
+        if column not in _columns(conn, "conversations"):
+            conn.execute(f"alter table conversations add column {column} text")
+
+
 STEPS: list[Callable[[sqlite3.Connection], None]] = [
     _m1_users, _m2_loops, _m3_fts_user, _m4_feedback, _m5_model_usage, _m6_attachments,
-    _m7_turns,
+    _m7_turns, _m8_chat_model,
 ]  # fmt: skip
 
 

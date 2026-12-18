@@ -12,6 +12,7 @@ from starlette.responses import JSONResponse
 from server.agent.adapters import Adapter
 from server.agent.routing import RoutingStatus
 from server.config import Config
+from server.integrations.openrouter_catalog import Catalog
 from server.jobs import account_ids, for_each_account
 from server.store.db import Db
 from server.voice.transcribe import Transcriber, build_transcriber
@@ -56,6 +57,7 @@ def create_app(
     classification_factory: Callable[[], Adapter] | None = None,
     transcriber_factory: Callable[[Config], Transcriber] | None = None,
     routing: RoutingStatus | None = None,
+    catalog: Catalog | None = None,
 ) -> FastAPI:
     from server.auth.middleware import require_session
     from server.tracing import traced_factory
@@ -70,6 +72,7 @@ def create_app(
         google,
         intake,
         loops,
+        models,
         onboarding,
         pending,
         voice,
@@ -140,6 +143,10 @@ def create_app(
     boot.conn.close()
     app.state.cfg = cfg
     app.state.routing = routing
+    if catalog is None:  # the copy on disk; nothing fetched here
+        catalog = Catalog(cfg.model_catalog_path)
+        catalog.load()
+    app.state.catalog = catalog
     app.state.adapter_factory = adapter_factory
     app.state.loop_factory = loop_factory
     app.state.classification_factory = classification_factory
@@ -163,6 +170,7 @@ def create_app(
         voice,
         feedback,
         attachments,
+        models,
     ):
         app.include_router(module.router, prefix="/api")
     if UI_DIST.is_dir():

@@ -1,11 +1,12 @@
 import json
 from dataclasses import asdict
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from server.store.db import Db
 
 from .deps import get_db
+from .models import effective_choice
 
 router = APIRouter()
 
@@ -16,11 +17,12 @@ def list_conversations(db: Db = Depends(get_db)):
 
 
 @router.get("/conversations/{conv_id}")
-def get_conversation(conv_id: str, db: Db = Depends(get_db)):
+def get_conversation(conv_id: str, request: Request, db: Db = Depends(get_db)):
     if not db.conversation_exists(conv_id):
         raise HTTPException(404, "no such conversation")
     items = to_items(db.messages(conv_id), db.assistant_ids(conv_id), db.feedback_for(conv_id))
-    return {"id": conv_id, "items": items}
+    choice = effective_choice(request.state.cfg, request.app.state.catalog, db.chat_choice(conv_id))
+    return {"id": conv_id, "items": items, "model": choice.model, "effort": choice.effort}
 
 
 def to_items(

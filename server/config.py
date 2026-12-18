@@ -212,6 +212,11 @@ class Config(BaseModel):
         return (self.repo_root or self.data_repo) / "local" / "ka.db"
 
     @property
+    def model_catalog_path(self) -> Path:
+        """OpenRouter's model records, shared by every account."""
+        return (self.repo_root or self.data_repo) / "local" / "model_catalog.json"
+
+    @property
     def google_dir(self) -> Path:
         return self.data_repo / "local" / "google"
 

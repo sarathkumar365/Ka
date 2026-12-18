@@ -11,6 +11,8 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Literal
 
+from server.agent.routing import ModelChoice
+
 from .migrations import migrate
 
 
@@ -167,6 +169,13 @@ class Db:
         ).fetchone()
         return row is not None
 
+    def chat_choice(self, conv_id: str) -> ModelChoice:
+        row = self.conn.execute(
+            "select model, effort from conversations where id=? and user_id=?",
+            (conv_id, self.user_id),
+        ).fetchone()
+        return ModelChoice(*row) if row else ModelChoice(None, None)
+
     def add_message(
         self, conv_id: str, message: dict, now: datetime, trace_id: str | None = None
     ) -> int:
@@ -208,9 +217,11 @@ class Db:
         attachment_ids: list[str],
         now: datetime,
         max_turns: int,
+        choice: ModelChoice | None = None,
     ) -> tuple[str, int]:
-        """Claim a turn in one transaction: the chat (made when conv_id is None), the user
-        message, its files and the running-turn row. Any refusal leaves nothing behind.
+        """Claim a turn in one transaction: the chat (made when conv_id is None), its model
+        choice (when the request carried one), the user message, its files and the
+        running-turn row. Any refusal leaves nothing behind.
         Raises TurnBusy, TooManyTurns, DuplicateMessage or KeyError."""
         if self.conn.in_transaction:
             self.conn.commit()
@@ -237,6 +248,11 @@ class Db:
                 self.conn.execute(
                     "insert into conversations (id, started_at, user_id) values (?, ?, ?)",
                     (conv_id, now.isoformat(), self.user_id),
+                )
+            if choice is not None:
+                self.conn.execute(
+                    "update conversations set model=?, effort=? where id=? and user_id=?",
+                    (choice.model, choice.effort, conv_id, self.user_id),
                 )
             message_id = self._insert_message(conv_id, message, now, client_id=client_id)
             if self._link_attachments(attachment_ids, conv_id, message_id):

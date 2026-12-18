@@ -1,18 +1,15 @@
 import json
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
 
 import httpx
 import pytest
 
 from server.config import Config, ModelConfig
 from server.integrations.openrouter_catalog import (
-    BASE,
     Catalog,
     configured_openrouter_ids,
 )
-
-FIXTURES = Path(__file__).parent.parent / "fixtures" / "openrouter"
+from tests.openrouter_fixtures import recorded
 
 # id -> (efforts, can_turn_off, vision), from the spec's live table
 LIVE = {
@@ -23,14 +20,6 @@ LIVE = {
     "moonshotai/kimi-k3.1-pro": (("max", "high", "low", "none"), True, True),
     "google/gemini-4-neon": (("xhigh", "high", "medium", "low"), False, True),
 }
-
-
-def recorded(url: str) -> dict | None:
-    if url == f"{BASE}/endpoints/zdr":
-        return json.loads((FIXTURES / "zdr.json").read_text())
-    model_id = url.removeprefix(f"{BASE}/model/")
-    f = FIXTURES / f"model_{model_id.replace('/', '_')}.json"
-    return json.loads(f.read_text()) if f.exists() else None
 
 
 @pytest.fixture

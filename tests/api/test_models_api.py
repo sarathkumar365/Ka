@@ -1,0 +1,128 @@
+from datetime import datetime
+
+import pytest
+
+from server.agent.adapters import Reply
+from server.agent.routing import RoutingStatus
+from server.config import ModelConfig
+from server.integrations.openrouter_catalog import Catalog
+from tests.openrouter_fixtures import recorded
+
+TERRA, KIMI, GLM, SONNET = (
+    "openai/gpt-6.1-terra",
+    "moonshotai/kimi-k3.1-pro",
+    "z-ai/glm-5.3",
+    "anthropic/claude-sonnet-5.5",
+)
+SAY = [{"text": "ok"}]
+
+
+@pytest.fixture
+def cfg(ctx):
+    chat = ModelConfig(provider="openrouter", model=TERRA, choices=[KIMI, GLM, SONNET])
+    return ctx.config.model_copy(update={"models": {"chat": chat}})
+
+
+@pytest.fixture
+def catalog(tmp_path):
+    cat = Catalog(tmp_path / "model_catalog.json", fetch=recorded)
+    cat.refresh([TERRA, KIMI, GLM, SONNET])
+    return cat
+
+
+@pytest.fixture
+def client(make_client, catalog):
+    return make_client([Reply(text="ok")] * 6, catalog=catalog)
+
+
+def send(client, **body):
+    return client.post("/api/chat", json={"text": "hi", **body})
+
+
+def conversation(client):
+    [row] = client.get("/api/conversations").json()
+    return client.get(f"/api/conversations/{row['id']}").json()
+
+
+def test_choice_saved_with_turn(client):
+    r = send(client, model=KIMI, effort="low")
+    assert r.status_code == 200
+    got = conversation(client)
+    assert (got["model"], got["effort"]) == (KIMI, "low")
+    send(client, conversation_id=got["id"], effort="none")  # effort alone keeps the model
+    got = conversation(client)
+    assert (got["model"], got["effort"]) == (KIMI, "none")
+    send(client, conversation_id=got["id"], model=GLM)  # glm has no "none": back to its default
+    got = conversation(client)
+    assert (got["model"], got["effort"]) == (GLM, None)
+
+
+def test_unknown_model_422(client, db):
+    r = send(client, model="example/not-offered")
+    assert r.status_code == 422 and r.json()["detail"] == "That model is not offered."
+    assert db.list_conversations() == []  # nothing was saved
+
+
+def test_effort_not_listed_422(client, db):
+    r = send(client, model=GLM, effort="none")
+    assert r.status_code == 422
+    assert r.json()["detail"] == "That model does not take this thinking level."
+    assert send(client, effort="max").status_code == 200  # the default model lists max
+    assert len(db.list_conversations()) == 1
+
+
+def test_stale_choice_uses_default(client, db, cfg):
+    cid = db.new_conversation(datetime.now())
+    db.conn.execute(
+        "update conversations set model=?, effort='high' where id=?", ("example/retired", cid)
+    )
+    db.conn.commit()
+    got = client.get(f"/api/conversations/{cid}").json()
+    assert (got["model"], got["effort"]) == (None, "high")  # terra lists high
+    db.conn.execute("update conversations set model=?, effort='none' where id=?", (GLM, cid))
+    db.conn.commit()
+    got = client.get(f"/api/conversations/{cid}").json()
+    assert (got["model"], got["effort"]) == (GLM, None)  # glm cannot turn thinking off
+    assert send(client, conversation_id=cid).status_code == 200
+
+
+def test_local_mode_ignores_choice(cfg, make_client, catalog):
+    cfg._routing = RoutingStatus("local_first", None, [])
+    client = make_client([], catalog=catalog)
+    listing = client.get("/api/models").json()
+    assert listing["enabled"] is False and [m["id"] for m in listing["models"]] == [TERRA]
+    client = make_client([Reply(text="ok")], catalog=catalog)
+    assert send(client, model="example/not-offered", effort="max").status_code == 200
+    got = conversation(client)
+    assert (got["model"], got["effort"]) == (None, None)
+
+
+def test_models_list_off_only_when_allowed(client):
+    listing = client.get("/api/models").json()
+    assert listing["enabled"] is True
+    assert listing["default"] == {"model": TERRA, "effort": None}
+    assert [m["id"] for m in listing["models"]] == [TERRA, KIMI, GLM, SONNET]
+    off = {m["id"]: m["can_turn_off"] for m in listing["models"]}
+    assert off == {TERRA: True, KIMI: True, GLM: False, SONNET: False}
+    glm = listing["models"][2]
+    assert glm == {
+        "id": GLM, "name": glm["name"], "vision": False, "efforts": ["max", "high", "low"],
+        "default_effort": "max", "can_turn_off": False,
+    }  # fmt: skip
+
+
+def test_unknown_default_is_still_listed(make_client, cfg, tmp_path):
+    empty = Catalog(tmp_path / "none.json", fetch=recorded)
+    listing = make_client([], catalog=empty).get("/api/models").json()
+    [default] = listing["models"]
+    assert default["id"] == TERRA and default["efforts"] == [] and not default["vision"]
+    assert default["can_turn_off"] is False
+
+
+def test_too_long_text_message(client):
+    r = send(client, text="x" * 9000)
+    assert r.status_code == 422
+    assert r.json()["detail"][0]["msg"] == (
+        "Value error, That message is too long (8,000 characters at most). "
+        "Attach it as a file instead."
+    )

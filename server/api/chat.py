@@ -10,29 +10,45 @@ from datetime import datetime
 import anyio
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from server.agent.adapters import AdapterError
 from server.agent.loop import Event, run_turn
+from server.agent.routing import ModelChoice
 from server.agent.tools import PendingWrite, ToolContext
+from server.config import Effort
 from server.finance.store import CsvFinanceStore
 from server.store.db import Db, DuplicateMessage, TooManyTurns, TurnBusy
 from server.usage import limited
 
 from .describe import describe_call
+from .models import requested_choice
 
 router = APIRouter()
 MAX_TURNS = 2  # chat turns one account may run at once; each holds a worker thread
 log = logging.getLogger(__name__)
 GENERIC_ERROR = "Something went wrong."
+MAX_TEXT = 8000
+TOO_LONG = "That message is too long (8,000 characters at most). Attach it as a file instead."
 
 
 class ChatBody(BaseModel):
     conversation_id: str | None = None
-    text: str = Field(default="", max_length=8000)
+    text: str = ""
     attachments: list[str] = Field(default=[], max_length=4)  # ids from POST /api/attachments
     # made by the browser per message; a repeat is refused, so a resend never runs twice
     client_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{8,64}$")
+
+    # the picker's choice for this chat; ignored while the picker is off (api/models.py)
+    model: str | None = None
+    effort: Effort | None = None
+
+    @field_validator("text")
+    @classmethod
+    def _not_too_long(cls, v: str) -> str:
+        if len(v) > MAX_TEXT:
+            raise ValueError(TOO_LONG)
+        return v
 
     @model_validator(mode="after")
     def _something_to_send(self):
@@ -93,6 +109,11 @@ def chat(body: ChatBody, request: Request):
                 if a is None or a.conversation_id not in (None, body.conversation_id):
                     raise HTTPException(404, "no such attachment")
                 refs.append({"id": a.id, "kind": a.kind, "name": a.name})
+        choice = requested_choice(
+            cfg, state.catalog,
+            probe.chat_choice(body.conversation_id) if body.conversation_id else ModelChoice(None, None),
+            body.model, body.effort,
+        )  # fmt: skip
         user: dict = {"role": "user", "content": body.text}
         if refs:  # references only; the model copy adds the files (server/attachments)
             user["attachments"] = refs
@@ -100,7 +121,7 @@ def chat(body: ChatBody, request: Request):
         try:
             conv_id, _ = probe.start_turn(
                 body.conversation_id, user, body.client_id, body.attachments, datetime.now(),
-                MAX_TURNS,
+                MAX_TURNS, choice,
             )  # fmt: skip
         except TurnBusy:
             raise HTTPException(409, "a turn is already running in this conversation") from None

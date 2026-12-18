@@ -7,8 +7,8 @@ sequenceDiagram
     participant B as Browser
     participant A as server/api/chat.py
     participant L as run_turn (thread)
-    B->>A: POST /api/chat {conversation_id?, text, client_id}
-    A->>A: Db.start_turn: chat + user message + files + turns row, one transaction
+    B->>A: POST /api/chat {conversation_id?, text, client_id, model?, effort?}
+    A->>A: Db.start_turn: chat + model choice + user message + files + turns row, one transaction
     A->>L: start thread
     L-->>B: conversation, tool_call, tool_result
     L-->>B: approval {approval_id, summary, diff}
@@ -31,6 +31,8 @@ When `voice_ready` is true in `/api/settings` (an `OPENAI_API_KEY` or a local `v
 
 The body may also carry `attachments: [id, ...]` (up to 4, uploaded first through `POST /api/attachments`), and `text` may be empty when it does. The ids are checked before a conversation is created, then bound to it; the stored user message keeps its text and gains `attachments: [{id, kind, name}]`, which the conversation view returns on the user item ([attachments](../attachments/index.md)).
 
+The body may also name a `model` and an `effort` for the chat (the picker). They are checked against the offered models, saved with the turn claim and returned as `model` and `effort` by the conversation view; an unknown model or an effort the model does not list is a 422, and with the picker off they are ignored ([choice](../models/choice.md)). Text over 8000 characters is a 422 with the copy `That message is too long (8,000 characters at most). Attach it as a file instead.`
+
 Each stored assistant message also holds the answering `model` and its opaque `reasoning_details`; the conversation view and the stream never return them, and later model calls get them only for the same model ([send-back](../models/send-back.md)).
 
 Each Ka reply carries a thumbs up or down that is saved and scored in Langfuse ([feedback](feedback.md)).
@@ -47,7 +49,7 @@ iPhone home-screen check (owner, not yet run). Log any failure in `context/issue
 
 - **Loop unchanged.** The loop's `approve` callback is synchronous, so the web layer blocks a worker thread instead of changing the loop. Cost: one thread per running turn.
 - **Answer arrives whole.** Adapters do not stream tokens. The UI types the answer out; reduced-motion users get it instantly.
-- **Message saved first, in one transaction.** `Db.start_turn` (`begin immediate`) creates the chat if new, saves the user message with the browser's `client_id`, links its files and adds a `turns` row; any refusal rolls all of it back. The worker only adds the reply and deletes the row in `finally` (`end_turn`). Before 17 Dec (KA-049) these were separate steps: a refused file left an empty chat, a failure left files with no message, and the busy check lived in server memory, lost on restart. This is the pattern of idempotency keys (Stripe), client message ids (Slack, Matrix) and chat apps that store the message on arrival. A turn queue with workers was rejected: one process is the deployment, and it overlaps streaming (F-007).
+- **Message saved first, in one transaction.** `Db.start_turn` (`begin immediate`) creates the chat if new, stores the picked model and effort, saves the user message with the browser's `client_id`, links its files and adds a `turns` row; any refusal rolls all of it back. The worker only adds the reply and deletes the row in `finally` (`end_turn`). Before 17 Dec (KA-049) these were separate steps: a refused file left an empty chat, a failure left files with no message, and the busy check lived in server memory, lost on restart. This is the pattern of idempotency keys (Stripe), client message ids (Slack, Matrix) and chat apps that store the message on arrival. A turn queue with workers was rejected: one process is the deployment, and it overlaps streaming (F-007).
 - **No retry on stream errors yet.** `client_id` makes a resend safe (the server refuses a repeat), but no retry UI exists.
 
 ## Private chats
@@ -71,9 +73,11 @@ Every tool registered with `private=True` (finance tools and `import_statement`)
 | Freeing the chat fails at the end of a turn (database locked) | logged and tried once more on a fresh connection; the stream ends with `done` either way |
 | Attachment id of another account or another chat | 404; the claim rolls back, no conversation is created |
 | No text and no attachment | 422 |
+| Text over 8000 characters | 422, first `msg` is the too-long copy |
+| Model not offered, or effort the model does not list | 422 `That model is not offered.` / `That model does not take this thinking level.`; nothing saved |
 | Web search off | the system prompt says so; the model answers that web search is off instead of offering to look things up |
 | Unexpected exception | `error` frame "Something went wrong."; details stay in the server log |
 
-Source: `server/api/{chat,approvals,describe,conversations}.py`, `ui/src/features/chat/*`, `ui/src/app/Sidebar.tsx`, `ui/src/lib/stream.ts`
+Source: `server/api/{chat,approvals,describe,conversations,models}.py`, `ui/src/features/chat/*`, `ui/src/app/Sidebar.tsx`, `ui/src/lib/stream.ts`
 
 Interview questions: [chat.interview.md](../interview/chat.interview.md)
