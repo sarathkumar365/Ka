@@ -1,4 +1,3 @@
-import time
 from datetime import datetime
 
 import pytest
@@ -123,22 +122,64 @@ def test_turn_uses_the_effective_choice(make_client, catalog, db):
 
 
 def test_refresh_task_runs_when_stale(cfg, make_client, tmp_path, caplog):
+    import threading
+
     calls: list[list[str]] = []
+    called = threading.Event()
 
     class Counting(Catalog):
         def refresh(self, model_ids):
             calls.append(model_ids)
+            called.set()
             raise OSError("disk full")  # a failed write must not end the task or the app
 
     stale = Counting(tmp_path / "stale.json", fetch=recorded)
     with make_client(login=False, start_scheduler=True, catalog=stale):
-        for _ in range(50):
-            if calls:
-                break
-            time.sleep(0.02)
+        assert called.wait(5)
     assert calls == [[TERRA, KIMI, GLM, SONNET]]
     assert "catalogue refresh failed" in caplog.text
 
+
+def test_failed_refresh_retries_within_the_hour(tmp_path):
+    import asyncio
+
+    from server.api.app import REFRESH_EVERY, RETRY_AFTER, _refresh_catalog
+
+    outcomes = [None, OSError("disk full"), recorded]  # nothing fetched, a raise, then success
+    waits: list[float] = []
+
+    class Scripted(Catalog):
+        def refresh(self, model_ids):
+            self.fetch = outcomes.pop(0)
+            if isinstance(self.fetch, Exception):
+                raise self.fetch
+            if self.fetch is not None:
+                super().refresh(model_ids)
+
+    class Done(Exception):
+        pass
+
+    async def sleep(seconds):
+        waits.append(seconds)
+        if len(waits) == 4:
+            raise Done
+
+    cat = Scripted(tmp_path / "c.json", fetch=recorded)
+    with pytest.raises(Done):
+        asyncio.run(_refresh_catalog(cat, [TERRA], sleep=sleep))
+    assert waits == [RETRY_AFTER, RETRY_AFTER, REFRESH_EVERY, REFRESH_EVERY]
+    assert RETRY_AFTER == 3600 and cat.capabilities(TERRA) is not None
+
+
+def test_dropped_choice_is_logged_once(cfg, catalog, caplog, monkeypatch):
+    from server.api import models
+
+    monkeypatch.setattr(models, "_LOGGED", set())
+    catalog.models[SONNET]["supported_parameters"] = ["max_tokens"]
+    with caplog.at_level("INFO"):
+        for _ in range(3):  # the turn and the view read it each time
+            models.offered_models(cfg, catalog)
+    assert caplog.text.count("anthropic/claude-sonnet-5.5 not offered") == 1
 
 def test_models_list_off_only_when_allowed(client):
     listing = client.get("/api/models").json()
@@ -171,7 +212,8 @@ def test_too_long_text_message(client):
     )
 
 
-def test_choice_without_tools_or_zdr_is_not_offered(cfg, make_client, catalog, caplog):
+def test_choice_without_tools_or_zdr_is_not_offered(cfg, make_client, catalog, caplog, monkeypatch):
+    monkeypatch.setattr("server.api.models._LOGGED", set())
     catalog.zdr[GLM] = []  # no ZDR endpoint at all
     catalog.models[SONNET]["supported_parameters"] = ["max_tokens"]  # cannot call tools
     zdr_cfg = cfg.model_copy(

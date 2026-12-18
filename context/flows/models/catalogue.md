@@ -38,14 +38,14 @@ Derived by `Catalog.capabilities`:
 
 ## Refresh (`server/api/app.py` `_refresh_catalog`)
 
-`ka serve` starts one asyncio task in the app lifespan (only with the scheduler on, and only when config names an OpenRouter model). It refreshes when the copy is stale, in a worker thread (`asyncio.to_thread`) so the fetches never block requests, then sleeps 24 hours and checks again; shutdown cancels it. One task for the server, not a per-account job, because every account shares the catalogue. It updates the same `Catalog` the routing and the picker read, so new records apply from the next turn without a restart. `ka check` reads the saved file (no network) and prints `warning: not in the model catalogue (ka serve fetches it): ...` for each configured id it lacks.
+`ka serve` starts one asyncio task in the app lifespan (only with the scheduler on, and only when config names an OpenRouter model). It refreshes when the copy is stale, in a worker thread (`asyncio.to_thread`) so the fetches never block requests, then sleeps 24 hours, or 1 hour when the copy is still stale (a failed refresh: the first start has no copy, so a day's wait would mean a day with no images or choices); shutdown cancels it. One task for the server, not a per-account job, because every account shares the catalogue. It updates the same `Catalog` the routing and the picker read, so new records apply from the next turn without a restart. `ka check` reads the saved file (no network) and prints `warning: not in the model catalogue (ka serve fetches it): ...` for each configured id it lacks.
 
 ## Failure cases
 
 | Case | Result |
 |---|---|
-| Network error, bad status, malformed body, ZDR list 404, or no model record fetched | One warning, old file and memory untouched |
-| Disk write fails during refresh, or anything else the refresh raises | One warning naming the error type; the task keeps running and tries again the next day |
+| Network error, bad status, malformed body, ZDR list 404, or no model record fetched | One warning, old file and memory untouched; the refresh task tries again in an hour |
+| Disk write fails during refresh, or anything else the refresh raises | One warning naming the error type; the task keeps running and tries again in an hour |
 | Corrupt or partial file at load | One warning, empty catalogue |
 | OpenRouter 404 for one id | That id is skipped with one warning; the others are stored |
 | No file, no network | Empty catalogue: `capabilities` is `None`, `is_stale` is true |

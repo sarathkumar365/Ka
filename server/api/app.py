@@ -49,6 +49,7 @@ SECURITY_HEADERS = {
 }
 UI_DIST = Path(__file__).resolve().parents[2] / "ui" / "dist"
 REFRESH_EVERY = timedelta(hours=24).total_seconds()  # the model catalogue's refresh
+RETRY_AFTER = timedelta(hours=1).total_seconds()  # after a failed one
 log = logging.getLogger(__name__)
 
 
@@ -251,9 +252,10 @@ def _start_loops(app, scheduler, cfg: Config, loop_factory) -> None:
     app.state.loops = loops
 
 
-async def _refresh_catalog(catalog: Catalog, model_ids: list[str]) -> None:
+async def _refresh_catalog(catalog: Catalog, model_ids: list[str], sleep=asyncio.sleep) -> None:
     """Fetch the catalogue when it is over a day old, at start and then once a day. One task for
-    the server: the catalogue is shared by every account. A failure keeps the old copy."""
+    the server: the catalogue is shared by every account. A failure keeps the old copy and tries
+    again within the hour, since a first start without a copy has no images or choices."""
     while True:
         if catalog.is_stale(datetime.now().astimezone()):
             try:
@@ -262,7 +264,8 @@ async def _refresh_catalog(catalog: Catalog, model_ids: list[str]) -> None:
                 log.warning(
                     "model catalogue refresh failed, keeping the old copy: %s", type(e).__name__
                 )
-        await asyncio.sleep(REFRESH_EVERY)
+        failed = catalog.is_stale(datetime.now().astimezone())  # refresh logs its own failures
+        await sleep(RETRY_AFTER if failed else REFRESH_EVERY)
 
 
 def _lifespan(cfg: Config, jobs: list, loop_factory=None, catalog: Catalog | None = None):

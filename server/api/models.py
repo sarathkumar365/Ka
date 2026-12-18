@@ -9,6 +9,13 @@ from server.integrations.openrouter_catalog import Capabilities, Catalog
 
 router = APIRouter()
 log = logging.getLogger(__name__)
+_LOGGED: set[tuple[str, str]] = set()  # (id, reason) already logged: every turn reads the list
+
+
+def _not_offered(model_id: str, reason: str) -> None:
+    if (model_id, reason) not in _LOGGED:
+        _LOGGED.add((model_id, reason))
+        log.info("choice %s not offered: %s", model_id, reason)
 
 
 def picker_enabled(cfg: Config) -> bool:
@@ -46,9 +53,9 @@ def offered_models(cfg: Config, catalog: Catalog) -> list[Capabilities]:
         if cap is None or cap.id == default.id:
             continue
         if not cap.tools:
-            log.info("choice %s not offered: the model takes no tools", model_id)
+            _not_offered(model_id, "the model takes no tools")
         elif chat.zdr and not cap.zdr_ok:
-            log.info("choice %s not offered: no zero-data-retention endpoint with tools", model_id)
+            _not_offered(model_id, "no zero-data-retention endpoint with tools")
         else:
             kept.append(cap)
     return kept
