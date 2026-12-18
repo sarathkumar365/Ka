@@ -49,6 +49,6 @@ Recorded API shapes used by the tests live in `tests/fixtures/openrouter/` (six 
 
 ## Config (`server/config.py`)
 
-- **Effort words:** `Effort` is `none|minimal|low|medium|high|xhigh|max`. `reasoning: off` in YAML loads as `none`. The direct OpenAI path still maps them through `REASONING_EFFORT` (identity, plus `off`) and takes only `none`.
+- **Effort words:** `Effort` is `none|minimal|low|medium|high|xhigh|max`. `reasoning: off` in YAML loads as `none`. The adapter sends the word as is (`effort` for OpenRouter, `reasoning_effort` for OpenAI itself); OpenAI takes only `none`.
 - **`models.chat.choices`:** a list of OpenRouter ids the picker offers beside `model`, checked on load like `fallbacks` (OpenRouter only). A choice in the grading model's family raises `ConfigError` naming `models.chat.choices`, because the owner could pick it and the judge would grade its own family.
 - **`vision` is gone:** a `vision` key fails the load as an unknown key; whether a model takes images is read from the catalogue.

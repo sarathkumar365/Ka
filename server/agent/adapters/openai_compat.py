@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 import openai
 
-from server.config import REASONING_EFFORT, ModelConfig
+from server.config import ModelConfig
 
 from .base import AdapterError, Reply, ToolCall, Usage
 
@@ -77,7 +77,7 @@ class OpenAICompatAdapter:
         if provider:
             extra["provider"] = provider
         if self.reasoning:
-            effort = REASONING_EFFORT.get(self.reasoning, self.reasoning)
+            effort = self.reasoning
             if self.provider == "openai":
                 # OpenAI reads a top-level field; its newer models refuse tools with reasoning on
                 kwargs["reasoning_effort"] = effort

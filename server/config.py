@@ -2,7 +2,7 @@ import logging
 import os
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Literal, get_args
+from typing import Any, Literal
 
 from pydantic import (
     BaseModel,
@@ -41,7 +41,6 @@ RENAMED_MODELS = {
 }
 # OpenRouter's documented way to turn thinking off is effort "none"; "off" reads better in YAML.
 Effort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
-REASONING_EFFORT = {"off": "none", **{e: e for e in get_args(Effort)}}
 
 
 class ModelConfig(BaseModel):

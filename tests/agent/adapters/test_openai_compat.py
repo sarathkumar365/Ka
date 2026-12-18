@@ -141,11 +141,11 @@ def test_fallbacks_cache_and_reasoning_reach_the_body():
     assert body["extra_body"]["reasoning"] == {"effort": "high"}
     off = FakeClient([good()])
     OpenAICompatAdapter(
-        "m", None, "k", client=off, reasoning="off", provider="openrouter"
+        "m", None, "k", client=off, reasoning="none", provider="openrouter"
     ).complete([], [])
     assert off.last["extra_body"]["reasoning"] == {"effort": "none"}  # OpenRouter's "thinking off"
     direct = FakeClient([good()])  # OpenAI itself: top-level field, and tools need it off
-    OpenAICompatAdapter("m", None, "k", client=direct, reasoning="off").complete([], [])
+    OpenAICompatAdapter("m", None, "k", client=direct, reasoning="none").complete([], [])
     assert direct.last["reasoning_effort"] == "none"
     assert "extra_body" not in direct.last
     assert body["messages"][0]["content"][0] == {
@@ -194,7 +194,7 @@ def test_openai_model_that_refuses_reasoning_effort_is_called_without_it():
         body={"param": "reasoning_effort"},
     )
     fake = FakeClient([refused, good(), good()])
-    a = OpenAICompatAdapter("m", None, "k", client=fake, reasoning="off")
+    a = OpenAICompatAdapter("m", None, "k", client=fake, reasoning="none")
     assert a.complete([], []).text == "hi"
     assert "reasoning_effort" not in fake.last and fake.calls == 2
     a.complete([], [])  # remembered: no second refusal
