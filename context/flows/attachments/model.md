@@ -20,4 +20,4 @@ Each model call rebuilds the user messages that carry attachments as multi-part 
 
 ## Vision
 
-The model catalogue ([models](../models.md)) says whether the chat model takes images. Images are sent only then, and only when `model_mode` is `vendor`; otherwise the model is told the image is attached but it cannot see it, so it says so instead of guessing.
+The model catalogue ([models](../models/index.md)) says whether the chat model takes images. Images are sent only then, and only when `model_mode` is `vendor`; otherwise the model is told the image is attached but it cannot see it, so it says so instead of guessing.

@@ -22,6 +22,7 @@ class Usage:
     completion_tokens: int = 0
     cached_tokens: int = 0
     cost_usd: Decimal | None = None  # OpenRouter reports it; others leave it empty
+    reasoning_tokens: int = 0  # thinking tokens, already inside completion_tokens
 
 
 @dataclass
@@ -29,6 +30,8 @@ class Reply:
     text: str | None = None
     tool_calls: list[ToolCall] = field(default_factory=list)
     usage: Usage = field(default_factory=Usage)
+    model: str = ""  # the model that answered; with fallbacks it can differ from the one asked
+    reasoning_details: list | None = None  # opaque thinking blocks, sent back unchanged
 
 
 class Adapter(Protocol):

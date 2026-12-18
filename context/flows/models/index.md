@@ -1,0 +1,40 @@
+# Models
+
+Ka offers a model picker per chat, but only for what OpenRouter says a model can do. Parts: [catalogue](catalogue.md) (what each model can do, kept on disk) and the model call below, which turns the chosen effort into the request. The adapter takes a `capabilities` lookup (`Catalog.capabilities`); with none given every model counts as unknown and nothing is filtered, so today's configs behave as before.
+
+```mermaid
+flowchart LR
+    E[reasoning effort word] --> B[output_budget]
+    K[capabilities] --> B
+    E --> N{none and model cannot turn off?}
+    N -->|yes| X[no reasoning field]
+    N -->|no| R[reasoning effort]
+    K --> F[usable_fallbacks]
+    B --> Q[request]
+    R --> Q
+    F --> Q
+    Q -->|400 and thinking in history| S[retry once without reasoning_details]
+    Q --> P[Reply: text, model, reasoning_details, reasoning_tokens]
+```
+
+## Model call (`server/agent/adapters/openai_compat.py`)
+
+- **Effort:** `OpenAICompatAdapter.reasoning` is the effort word. OpenRouter gets `reasoning: {effort}` in `extra_body`; OpenAI itself gets the top-level `reasoning_effort` (and the old drop-and-remember on a refusal). `none` goes only to a model whose capabilities say `can_turn_off`; on OpenRouter a model that cannot is sent no reasoning field and thinks at its default. Unknown capabilities send it as before.
+- **Output budget (`output_budget`):** none, minimal, low 8000; medium 16000; high 40000; xhigh, max 64000. Capped at the model's `max_completion_tokens`. A configured `max_output_tokens` above that row wins. No effort sent uses the model's `default_effort` row; no effort and no default means the configured limit, unchanged. It goes out under the provider's usual key (`max_tokens`, or `max_completion_tokens` on OpenAI).
+- **Fallbacks (`usable_fallbacks`):** a fallback is left out of `models` when the effort is not in its efforts (`none` also needs `can_turn_off`) or the request holds an `image_url` part and it lacks vision. A model with no efforts listed or not in the catalogue stays. No fallback left: no `models` list and no `allow_fallbacks`.
+- **Reply:** `Reply.model` is the model that answered (`resp.model`, empty if absent), `Reply.reasoning_details` the opaque thinking blocks (none becomes `None`), `Usage.reasoning_tokens` comes from `completion_tokens_details`. The text of the thinking is never read.
+- **Retry without thinking:** when a request carried `reasoning_details` on any message and the provider answers a 400, the call repeats once with that key removed from every message (the caller's history is not changed). A second failure is an `AdapterError` with the type and field name only.
+
+## Worked example
+
+Chat model `z-ai/glm-5.3` (efforts max, high, low) with fallbacks `anthropic/claude-sonnet-5.5` (efforts high, medium, low) and an image-less `example/text-only`. Effort `high` with a photo attached: `max_tokens` is 40000, `reasoning` is `{effort: high}`, and `models` is `[glm, sonnet]` only if sonnet takes images; the text-only model is dropped. The owner switches to `medium`: glm does not list it, so `reasoning` is still sent as asked, but sonnet stays a fallback and the budget is 16000. The reply's `model` says which one answered.
+
+## Failure cases
+
+| Case | Result |
+|---|---|
+| Effort `none`, model cannot turn off | No reasoning field; the model's default effort sets the budget |
+| Every fallback filtered out | Single-model request, no provider fallback flags |
+| 400 after earlier turns carried `reasoning_details` | One retry without them; a second 400 fails with the safe message |
+| 400 with no thinking in the request | Fails at once, as before |
+| Model unknown to the catalogue | No filtering, configured output limit |

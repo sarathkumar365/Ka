@@ -1,6 +1,6 @@
-# Models
+# Models: catalogue
 
-Ka offers a model picker per chat, but only for what OpenRouter says a model can do. This doc holds the catalogue part; later sections (picker API, effort, output budget) are added here as they land, and the doc becomes `models/index.md` plus sub-docs if it passes 700 words. The catalogue fetches each configured OpenRouter model's public record, keeps it raw on disk, and derives tools, vision, thinking efforts and a ZDR check on read. Nothing in the app reads it yet.
+Part of [models](index.md). The catalogue fetches each configured OpenRouter model's public record, keeps it raw on disk, and derives tools, vision, thinking efforts and a ZDR check on read.
 
 ```mermaid
 flowchart LR

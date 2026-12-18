@@ -5,8 +5,13 @@ import openai
 import pytest
 
 from server.agent.adapters.base import AdapterError
-from server.agent.adapters.openai_compat import OpenAICompatAdapter, build_adapter
+from server.agent.adapters.openai_compat import (
+    OpenAICompatAdapter,
+    build_adapter,
+    output_budget,
+)
 from server.config import ModelConfig
+from server.integrations.openrouter_catalog import Capabilities
 
 REQ = httpx.Request("POST", "http://x/v1/chat/completions")
 
@@ -205,3 +210,111 @@ def test_openai_model_that_refuses_reasoning_effort_is_called_without_it():
     with pytest.raises(AdapterError) as err:
         OpenAICompatAdapter("m", None, "k", client=FakeClient([other])).complete([], [])
     assert str(err.value) == "model call failed: BadRequestError (field tools)"
+
+
+def caps(**kw):
+    kw = {"id": "m", "name": "m", "vision": False, "tools": True, "efforts": (),
+          "default_effort": None, "can_turn_off": False, "zdr_ok": True,
+          "max_completion_tokens": None} | kw  # fmt: skip
+    return Capabilities(**kw)
+
+
+def or_adapter(client, **kw):
+    return OpenAICompatAdapter(
+        "z-ai/glm-5.3", None, "k", client=client, provider="openrouter", **kw
+    )
+
+
+def test_reply_carries_reasoning_and_model():
+    details = [{"type": "reasoning.encrypted", "data": "x"}]
+    resp = good()
+    resp.choices[0].message.reasoning_details = details
+    resp.model = "openai/gpt-6.1-terra"
+    resp.usage.completion_tokens_details = NS(reasoning_tokens=12)
+    r = adapter([resp], []).complete([], [])
+    assert (r.reasoning_details, r.model, r.usage.reasoning_tokens) == (
+        details, "openai/gpt-6.1-terra", 12,
+    )  # fmt: skip
+    plain = adapter([good()], []).complete([], [])
+    assert (plain.reasoning_details, plain.model, plain.usage.reasoning_tokens) == (None, "", 0)
+
+
+def test_effort_sent_as_reasoning_object_with_its_budget():
+    fake = FakeClient([good()])
+    or_adapter(fake, reasoning="high").complete([], [])
+    assert fake.last["extra_body"]["reasoning"] == {"effort": "high"}
+    assert fake.last["max_tokens"] == 40000
+
+
+def test_budget_capped_by_model():
+    assert output_budget("max", caps(max_completion_tokens=32000), 8000) == 32000
+    assert output_budget(None, caps(default_effort="medium"), 8000) == 16000
+    assert output_budget("low", None, 20000) == 20000
+    assert output_budget(None, None, 900) == 900
+
+
+def test_fallback_without_effort_left_out():
+    glm = caps(id="z-ai/glm-5.3", efforts=("max", "high", "low"))
+    sonnet = caps(id="anthropic/claude-sonnet-5.5", efforts=("high", "medium", "low"))
+    table = {c.id: c for c in (glm, sonnet)}
+    fake = FakeClient([good()])
+    a = or_adapter(
+        fake, reasoning="medium", capabilities=table.get,
+        fallbacks=["z-ai/glm-5.3", "anthropic/claude-sonnet-5.5"],
+    )  # fmt: skip
+    a.complete([], [])
+    assert fake.last["extra_body"]["models"] == ["z-ai/glm-5.3", "anthropic/claude-sonnet-5.5"]
+    only_glm = FakeClient([good()])
+    or_adapter(
+        only_glm, reasoning="medium", capabilities=table.get, fallbacks=["z-ai/glm-5.3"]
+    ).complete([], [])
+    assert "models" not in only_glm.last.get("extra_body", {})
+    assert "allow_fallbacks" not in only_glm.last.get("extra_body", {}).get("provider", {})
+    text_only = FakeClient([good()])
+    img = [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": "u"}}]}]
+    or_adapter(
+        text_only, capabilities=table.get, fallbacks=["anthropic/claude-sonnet-5.5"]
+    ).complete(img, [])
+    assert "models" not in text_only.last.get("extra_body", {})  # sonnet here has no vision
+
+
+def test_retry_without_thinking_once():
+    class Strict(FakeClient):
+        def _create(self, **kwargs):
+            if any("reasoning_details" in m for m in kwargs["messages"]):
+                self.calls += 1
+                self.sent = kwargs["messages"]
+                raise bad
+            return super()._create(**kwargs)
+
+    bad = openai.BadRequestError(
+        "bad sk-secret", response=httpx.Response(400, request=REQ), body={"param": "messages"}
+    )
+    history = [
+        {"role": "user", "content": "q"},
+        {"role": "assistant", "content": "a", "reasoning_details": [{"data": "x"}]},
+    ]
+    fake = Strict([good()])
+    a = OpenAICompatAdapter("m", None, "k", client=fake)
+    assert a.complete(history, []).text == "hi"
+    assert fake.calls == 2 and all("reasoning_details" not in m for m in fake.last["messages"])
+    assert "reasoning_details" in history[1]  # the caller's history is untouched
+    both = FakeClient([bad, bad])
+    with pytest.raises(AdapterError) as err:
+        OpenAICompatAdapter("m", None, "k", client=both).complete(history[:1], [])
+    assert both.calls == 1 and "sk-secret" not in str(err.value)  # no thinking sent: no retry
+    twice = FakeClient([bad, bad])
+    with pytest.raises(AdapterError) as err:
+        OpenAICompatAdapter("m", None, "k", client=twice).complete(history, [])
+    assert twice.calls == 2 and "sk-secret" not in str(err.value)
+
+
+def test_none_only_when_allowed():
+    locked = caps(id="z-ai/glm-5.3", efforts=("max", "high", "low"), can_turn_off=False)
+    fake = FakeClient([good()])
+    or_adapter(fake, reasoning="none", capabilities=lambda _id: locked).complete([], [])
+    assert "reasoning" not in fake.last.get("extra_body", {})
+    free = caps(id="z-ai/glm-5.3", efforts=("none", "low"), can_turn_off=True)
+    fake = FakeClient([good()])
+    or_adapter(fake, reasoning="none", capabilities=lambda _id: free).complete([], [])
+    assert fake.last["extra_body"]["reasoning"] == {"effort": "none"}

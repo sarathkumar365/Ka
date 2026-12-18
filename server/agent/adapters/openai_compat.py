@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 import openai
 
 from server.config import ModelConfig
+from server.integrations.openrouter_catalog import Capabilities
 
 from .base import AdapterError, Reply, ToolCall, Usage
 
@@ -16,6 +17,63 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1"
 LOOPBACK = {"localhost", "127.0.0.1", "::1"}
 NO_CREDITS = {"insufficient_quota", "credit_balance_exhausted"}
 RETRYABLE = (openai.RateLimitError, openai.APITimeoutError, openai.APIConnectionError)
+
+
+# Output tokens per effort, thinking included; a model's own limit caps it.
+BUDGET = {
+    "none": 8000, "minimal": 8000, "low": 8000, "medium": 16000, "high": 40000,
+    "xhigh": 64000, "max": 64000,
+}  # fmt: skip
+
+
+def output_budget(effort: str | None, caps: Capabilities | None, configured: int) -> int:
+    """Output limit for one call. No effort sent means the model's own default effort applies;
+    nothing known about the effort means the configured limit. A configured limit above the
+    table wins."""
+    row = effort or (caps.default_effort if caps else None)
+    if row is None:
+        return configured
+    wanted = BUDGET[row]
+    if configured > wanted:
+        return configured
+    limit = caps.max_completion_tokens if caps else None
+    return min(wanted, limit) if limit else wanted
+
+
+def _takes_effort(effort: str, caps: Capabilities) -> bool:
+    """A model that lists no efforts has no control to refuse; "none" also needs can_turn_off."""
+    if not caps.efforts:
+        return True
+    return effort in caps.efforts and (effort != "none" or caps.can_turn_off)
+
+
+def usable_fallbacks(
+    fallbacks: list[str],
+    effort: str | None,
+    has_images: bool,
+    capabilities: Callable[[str], Capabilities | None],
+) -> list[str]:
+    """Fallbacks that can serve this call: one that would refuse the effort or the images is left
+    out, because OpenRouter sends a refused request on to the next model anyway. Unknown models
+    stay: nothing says they cannot."""
+    usable = []
+    for fid in fallbacks:
+        caps = capabilities(fid)
+        if caps and effort and not _takes_effort(effort, caps):
+            continue
+        if caps and has_images and not caps.vision:
+            continue
+        usable.append(fid)
+    return usable
+
+
+def _has_images(messages: list[dict]) -> bool:
+    return any(
+        isinstance(p, dict) and p.get("type") == "image_url"
+        for m in messages
+        if isinstance(m.get("content"), list)
+        for p in m["content"]
+    )
 
 
 def _retryable(e: Exception) -> bool:
@@ -41,6 +99,7 @@ class OpenAICompatAdapter:
         trust_env: bool = True,
         max_output_tokens: int = 8000,
         provider: str = "openai",
+        capabilities: Callable[[str], Capabilities | None] = lambda _id: None,
     ) -> None:
         self.model, self.sleep, self.max_tries, self.zdr = model, sleep, max_tries, zdr
         self.only = only or []
@@ -51,6 +110,7 @@ class OpenAICompatAdapter:
         self.limit_key = "max_completion_tokens" if provider == "openai" else "max_tokens"
         self.max_output_tokens = max_output_tokens
         self.provider = provider
+        self.capabilities = capabilities
         self.effort_refused = False  # set once OpenAI refuses reasoning_effort for this model
         self.client = client or openai.OpenAI(
             base_url=base_url, api_key=api_key, timeout=60, max_retries=0, http_client=http
@@ -59,8 +119,14 @@ class OpenAICompatAdapter:
     def complete(self, messages: list[dict], tools: list[dict]) -> Reply:
         if self.cache:
             messages = [_cached(m) if m.get("role") == "system" else m for m in messages]
+        caps = self.capabilities(self.model)
+        # "none" goes only to a model that can turn thinking off; otherwise it thinks as it defaults
+        effort = self.reasoning
+        if effort == "none" and caps and not caps.can_turn_off and self.provider == "openrouter":
+            effort = None
         kwargs = {
-            "model": self.model, "messages": messages, self.limit_key: self.max_output_tokens,
+            "model": self.model, "messages": messages,
+            self.limit_key: output_budget(effort, caps, self.max_output_tokens),
         }  # fmt: skip
         if tools:
             kwargs["tools"] = tools
@@ -70,14 +136,16 @@ class OpenAICompatAdapter:
             provider |= {"zdr": True, "data_collection": "deny"}
         if self.only:
             provider["only"] = self.only
-        if self.fallbacks:
-            extra["models"] = [self.model, *self.fallbacks]  # OpenRouter tries them in order
+        fallbacks = usable_fallbacks(
+            self.fallbacks, effort, _has_images(messages), self.capabilities
+        )
+        if fallbacks:
+            extra["models"] = [self.model, *fallbacks]  # OpenRouter tries them in order
             if not self.only:
                 provider["allow_fallbacks"] = True
         if provider:
             extra["provider"] = provider
-        if self.reasoning:
-            effort = self.reasoning
+        if effort:
             if self.provider == "openai":
                 # OpenAI reads a top-level field; its newer models refuse tools with reasoning on
                 kwargs["reasoning_effort"] = effort
@@ -87,6 +155,7 @@ class OpenAICompatAdapter:
             kwargs["extra_body"] = extra
         if self.effort_refused:
             kwargs.pop("reasoning_effort", None)
+        stripped = False  # thinking blocks removed once, if the provider refuses them
         for attempt in range(self.max_tries):
             try:
                 resp = self.client.chat.completions.create(**kwargs)
@@ -103,6 +172,22 @@ class OpenAICompatAdapter:
                     # field, here and from now on
                     kwargs.pop("reasoning_effort")
                     self.effort_refused = True
+                    try:
+                        resp = self.client.chat.completions.create(**kwargs)
+                        break
+                    except openai.OpenAIError as again:
+                        e, param = again, getattr(again, "param", None)
+                if (
+                    isinstance(e, openai.BadRequestError)
+                    and not stripped
+                    and any("reasoning_details" in m for m in kwargs["messages"])
+                ):
+                    # earlier thinking from another model can be refused: answer without it
+                    stripped = True
+                    kwargs["messages"] = [
+                        {k: v for k, v in m.items() if k != "reasoning_details"}
+                        for m in kwargs["messages"]
+                    ]
                     try:
                         resp = self.client.chat.completions.create(**kwargs)
                         break
@@ -126,7 +211,13 @@ class OpenAICompatAdapter:
             ToolCall(c.id, c.function.name, c.function.arguments) for c in (msg.tool_calls or [])
         ]
         usage = _usage(resp.usage)
-        return Reply(text=msg.content, tool_calls=calls, usage=usage)
+        details = getattr(msg, "reasoning_details", None)
+        if details is None:
+            details = (getattr(msg, "model_extra", None) or {}).get("reasoning_details")
+        return Reply(
+            text=msg.content, tool_calls=calls, usage=usage,
+            model=getattr(resp, "model", "") or "", reasoning_details=details or None,
+        )  # fmt: skip
 
 
 def _field_name(param) -> bool:
@@ -150,15 +241,19 @@ def _usage(u) -> Usage:
         return Usage()
     details = getattr(u, "prompt_tokens_details", None)
     cached = getattr(details, "cached_tokens", 0) or 0
+    thought = getattr(getattr(u, "completion_tokens_details", None), "reasoning_tokens", 0) or 0
     cost = getattr(u, "cost", None)  # OpenRouter adds it; other providers leave it out
     return Usage(
         u.prompt_tokens, u.completion_tokens, int(cached),
-        Decimal(str(cost)) if cost is not None else None,
+        Decimal(str(cost)) if cost is not None else None, int(thought),
     )  # fmt: skip
 
 
 def build_adapter(
-    cfg: ModelConfig, env: Mapping[str, str] = os.environ, max_tries: int = 3
+    cfg: ModelConfig,
+    env: Mapping[str, str] = os.environ,
+    max_tries: int = 3,
+    capabilities: Callable[[str], Capabilities | None] = lambda _id: None,
 ) -> OpenAICompatAdapter:
     if cfg.provider == "openai":
         key = env.get("OPENAI_API_KEY")
@@ -176,6 +271,7 @@ def build_adapter(
             cfg.model, cfg.base_url or OPENROUTER_URL, key, zdr=cfg.zdr, only=cfg.only,
             fallbacks=cfg.fallbacks, cache=cfg.cache, reasoning=cfg.reasoning, max_tries=max_tries,
             max_output_tokens=cfg.max_output_tokens, provider="openrouter",
+            capabilities=capabilities,
         )  # fmt: skip
     url = cfg.base_url or "http://localhost:11434/v1"
     remote = urlsplit(url).hostname not in LOOPBACK
