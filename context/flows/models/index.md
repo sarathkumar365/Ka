@@ -6,12 +6,9 @@ Ka offers a model picker per chat, but only for what OpenRouter says a model can
 flowchart LR
     E[reasoning effort word] --> B[output_budget]
     K[capabilities] --> B
-    E --> N{none and model cannot turn off, or no effort?}
-    K --> N
-    N -->|default_effort known| D[model's default_effort]
-    N -->|no default| X[no reasoning field]
-    N -->|otherwise| R[reasoning effort]
-    D --> R
+    E --> N{none and model cannot turn off?}
+    N -->|yes| X[no reasoning field]
+    N -->|no| R[reasoning effort]
     K --> F[usable_fallbacks]
     B --> Q[request]
     R --> Q
@@ -22,8 +19,8 @@ flowchart LR
 
 ## Model call (`server/agent/adapters/openai_compat.py`)
 
-- **Effort:** `OpenAICompatAdapter.reasoning` is the effort word. OpenRouter gets `reasoning: {effort}` in `extra_body`; OpenAI itself gets the top-level `reasoning_effort` (and the old drop-and-remember on a refusal). `none` goes only to a model whose capabilities say `can_turn_off`. On OpenRouter, no effort (none chosen, none configured, or `none` refused) sends the model's catalogue `default_effort` by name: the picker shows that level, and left unasked the model may not think at all ([KA-055](../../issues/tracker.md): terra returned no thinking with no field sent). A model with no efforts, or unknown capabilities, gets no reasoning field.
-- **Output budget (`output_budget`):** none, minimal, low 8000; medium 16000; high 40000; xhigh, max 64000. A configured `max_output_tokens` above that row wins. The result is capped at the model's `max_completion_tokens` when known. No effort and no default means the configured limit, unchanged. It goes out under the provider's usual key (`max_tokens`, or `max_completion_tokens` on OpenAI).
+- **Effort:** `OpenAICompatAdapter.reasoning` is the effort word. OpenRouter gets `reasoning: {effort}` in `extra_body`; OpenAI itself gets the top-level `reasoning_effort` (and the old drop-and-remember on a refusal). `none` goes only to a model whose capabilities say `can_turn_off`; on OpenRouter a model that cannot is sent no reasoning field and thinks at its default. Unknown capabilities send it as before.
+- **Output budget (`output_budget`):** none, minimal, low 8000; medium 16000; high 40000; xhigh, max 64000. A configured `max_output_tokens` above that row wins. The result is capped at the model's `max_completion_tokens` when known. No effort sent uses the model's `default_effort` row; no effort and no default means the configured limit, unchanged. It goes out under the provider's usual key (`max_tokens`, or `max_completion_tokens` on OpenAI).
 - **Fallbacks (`usable_fallbacks`):** a fallback is left out of `models` when the effort is not in its efforts (`none` also needs `can_turn_off`) or the request holds an `image_url` part and it lacks vision. A model with no efforts listed or not in the catalogue stays. No fallback left: no `models` list and no `allow_fallbacks`.
 - **Reply:** `Reply.model` is the model that answered (`resp.model`, empty if absent), `Reply.reasoning_details` the opaque thinking blocks (none becomes `None`), `Usage.reasoning_tokens` comes from `completion_tokens_details`. The text of the thinking is never read.
 - **Retry without thinking:** when a request carried `reasoning_details` on any message and the provider answers a 400, the call repeats once with that key removed from every message (the caller's history is not changed). A second failure is an `AdapterError` with the type and field name only.
@@ -36,8 +33,7 @@ Chat model `z-ai/glm-5.3` (efforts max, high, low) with fallbacks `anthropic/cla
 
 | Case | Result |
 |---|---|
-| Effort `none`, model cannot turn off | Its `default_effort` is sent instead (none listed: no reasoning field) |
-| No effort chosen or configured | The model's `default_effort` is sent and sets the budget; fallbacks that lack it are left out |
+| Effort `none`, model cannot turn off | No reasoning field; the model's default effort sets the budget |
 | Every fallback filtered out | Single-model request, no provider fallback flags |
 | 400 after earlier turns carried `reasoning_details` | One retry without them; a second 400 fails with the safe message |
 | 400 with no thinking in the request | Fails at once, as before |
