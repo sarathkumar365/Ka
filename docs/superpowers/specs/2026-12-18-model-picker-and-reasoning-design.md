@@ -56,10 +56,8 @@ model answers.
   prompt caching. Keep all of that.
 - One stored message format. Extra keys on a stored message must never reach a provider that
   would reject them (`expand` already removes `attachments`; the new keys get the same treatment).
-- Flags: the feature goes behind a new flag `model_picker`, default off, per `AGENTS.md`. With the
-  flag off the server ignores `model` and `effort` in requests and the UI hides the picker.
-  Reasoning storage and send-back (goal 3) and the trace fields (goal 4) are not flagged: they fix
-  a bug in today's chat.
+- No flag (owner's decision, 2026-12-18): the picker and per-chat choice are a standard
+  feature, on for every install whose chat model is on OpenRouter.
 - Same-commit flow docs, one test per risky behaviour, issue tracker entries, per `AGENTS.md`.
 
 ## How OpenRouter tells us what a model can do (checked live)
@@ -140,7 +138,7 @@ Scope of the choice: per chat (owner's choice), defaulting to the config chat mo
 
 - Migration: `conversations` gains `model text` and `effort text`, both null by default. Null
   means the config default.
-- `GET /api/models` (new, behind `model_picker`): `{default: {model, effort}, models: [{id, name,
+- `GET /api/models` (new): `{default: {model, effort}, models: [{id, name,
   vision, efforts, default_effort, can_turn_off}]}`.
 - `GET /api/conversations/{id}` also returns `model` and `effort`.
 - `POST /api/chat` takes optional `model` and `effort`. The server checks them against the offered
@@ -196,6 +194,21 @@ Scope of the choice: per chat (owner's choice), defaulting to the config chat mo
 - The choice is local until the next send, which carries `model` and `effort`. Opening a chat
   shows its stored choice.
 - Disabled while a turn runs.
+
+### Error messages in the UI (owner's addition)
+
+Any error the UI shows must be readable. Today a failed body check reaches the chat as
+`[object Object]` (`ui/src/lib/stream.ts` runs `String(detail)` on FastAPI's list form).
+
+- One helper turns any failure into display text: a server `detail` string from a 4xx answer is
+  shown as is (those are written for the owner, e.g. "This message was already sent."); a list
+  `detail` shows its first `msg`; anything else (5xx, unknown shape, a thrown non-Error, a parse
+  failure) shows `Something went wrong. Try again.`; a network failure shows `Connection lost.`
+- Every place that shows an error uses it: the chat stream, `ApiError`, mutations and the
+  dictation and upload paths. No raw `err.message`, `String(x)` or JSON reaches the screen.
+- The 8,000-character limit on chat text gets an owner-facing message: `That message is too
+  long (8,000 characters at most). Attach it as a file instead.` (Turning a long paste into an
+  attachment stays in layer 2.)
 
 ### Tracing and docs
 
