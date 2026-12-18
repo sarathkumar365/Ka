@@ -1,0 +1,47 @@
+# Models
+
+Ka offers a model picker per chat, but only for what OpenRouter says a model can do. This doc holds the catalogue part; later sections (picker API, effort, output budget) are added here as they land, and the doc becomes `models/index.md` plus sub-docs if it passes 700 words. The catalogue fetches each configured OpenRouter model's public record, keeps it raw on disk, and derives tools, vision, thinking efforts and a ZDR check on read. Nothing in the app reads it yet.
+
+```mermaid
+flowchart LR
+    C[config.yaml models] --> I[configured_openrouter_ids]
+    I --> R[Catalog.refresh]
+    R -->|GET /model/id, GET /endpoints/zdr| O[OpenRouter]
+    R --> F[(local/model_catalog.json)]
+    F -->|load at start| M[Catalog in memory]
+    M --> K[capabilities id]
+```
+
+## Catalogue (`server/integrations/openrouter_catalog.py`)
+
+- **Why raw:** the whole `data` record per model plus its ZDR endpoint entries are stored, so a later feature can read a field v1 ignores without a new fetch. Capabilities are derived on every read, never stored.
+- **Where:** memory on a `Catalog`, and `<data repo>/local/model_catalog.json` (`{fetched_at, models, zdr}`) so a restart offline still has it. Public data, so not in the database.
+- **Why not hand-kept:** a config list of capabilities goes stale (the `vision` flag already has); OpenRouter publishes the same facts.
+- **Which models:** `configured_openrouter_ids` takes every OpenRouter category's `model` and `fallbacks`, de-duplicated, order kept.
+
+Derived by `Catalog.capabilities`:
+
+| Field | Rule |
+|---|---|
+| `vision` | `image` in `architecture.input_modalities` |
+| `tools` | `tools` in `supported_parameters` |
+| `efforts`, `default_effort` | `reasoning.supported_efforts`, `reasoning.default_effort`; empty when no `reasoning` object |
+| `can_turn_off` | `reasoning` present, not `mandatory`, `none` in efforts |
+| `zdr_ok` | some ZDR endpoint for the id lists `tools` |
+| `max_completion_tokens` | largest among its ZDR endpoints, else `top_provider.max_completion_tokens` |
+
+## Worked example
+
+`z-ai/glm-5.3` is the chat model. `Catalog.refresh(["z-ai/glm-5.3"])` fetches `https://openrouter.ai/api/v1/model/z-ai/glm-5.3` through `http_get_json` (httpx, 20 s timeout, 404 becomes `None`) and the ZDR list, keeps the ZDR entries whose `model_id` matches, and writes the file via a temp file and `os.replace`, so a crash never leaves half a file. Its record says `reasoning: {mandatory: true, supported_efforts: [max, high, low], default_effort: max}` and input modalities `[text]`. `capabilities` returns `efforts=("max","high","low")`, `can_turn_off=False` (mandatory), `vision=False`, `tools=True`, and `max_completion_tokens` as the largest ZDR endpoint limit. After a restart, `load()` reads the file; `is_stale(now)` is true once `fetched_at` is over 24 hours old, which is when the later refresh task fetches again.
+
+## Failure cases
+
+| Case | Result |
+|---|---|
+| Network error or bad status during refresh | One warning, old file and memory untouched |
+| OpenRouter 404 for one id | That id is skipped with one warning; the others are stored |
+| No file, no network | Empty catalogue: `capabilities` is `None`, `is_stale` is true |
+| Model has no `reasoning` object | `efforts` empty, `can_turn_off` false: no thinking control offered |
+| Model not in the catalogue | `capabilities` is `None`; later tasks treat it as usable with no controls |
+
+Recorded API shapes used by the tests live in `tests/fixtures/openrouter/` (six model records and a ZDR list trimmed to those ids, fetched 2026-12-18).
