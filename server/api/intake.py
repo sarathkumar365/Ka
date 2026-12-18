@@ -42,7 +42,7 @@ def _adapter(request: Request):
     try:
         return limited(request.state.cfg, request.app.state.adapter_factory())
     except AdapterError as e:
-        raise HTTPException(503, str(e)) from e
+        raise HTTPException(503, e.user_text) from e
 
 
 def _start(request: Request, db: Db, kind: str) -> str:

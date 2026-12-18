@@ -150,7 +150,7 @@ def _read(path: Path, skip_statements: bool = False) -> str:
         return READERS[path.suffix.lower()](path)[:MAX_TEXT]
     except IntakeError:
         raise
-    except Exception:
+    except Exception:  # parsers raise many types for broken files
         log.warning("could not read %s", path.suffix, exc_info=True)
         raise IntakeError(f"{path.name}: could not be read") from None
 
@@ -196,3 +196,4 @@ def read_document(path: Path, skip_statements: bool = False, allow_empty: bool =
             return ""
         raise IntakeError(f"no readable text in {path.name}")
     return text
+

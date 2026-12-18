@@ -42,9 +42,7 @@ def failure_reason(e: Exception) -> str:
     return str(e) if isinstance(e, GoogleAuthError) else SOMETHING_WENT_WRONG
 
 
-DRIVE_MISSING = (
-    "Your Google Drive folder is not set up yet. Add it in Settings to import statements."
-)
+DRIVE_MISSING = "Your Google Drive folder is not set up yet. Add it in Settings to import statements."
 SHEET_MISSING = "Your Google Sheet is not set up yet. Add it in Settings to keep a Sheet copy."
 
 
@@ -164,5 +162,5 @@ class GoogleAuth:
 
 def auth_for(cfg) -> GoogleAuth:
     if cfg.google is None:
-        raise GoogleAuthError("google is not configured in config.yaml")
+        raise GoogleAuthError("Google isn't set up on this server.")
     return GoogleAuth(cfg.google, cfg.google_dir / "token.json")

@@ -44,7 +44,7 @@ Opening the app on an empty setup starts on the Onboarding screen. `GET /api/onb
 
 | Case | Result |
 |---|---|
-| Model returns invalid JSON twice, or a provider error | job `failed` with a readable message (a provider error shows only the adapter's `user` copy, else "Something went wrong. Try again."; detail goes to the log), nothing queued, files deleted |
+| Model returns invalid JSON twice, or a provider error | job `failed` with a readable message (a provider error, also the 503 when no model is set up, shows only the adapter's `user` copy, else "Something went wrong. Try again."; detail goes to the log), nothing queued, files deleted |
 | Model invents a number | dropped; the job result says how many |
 | Job approved before Domains is decided | 409 "approve or reject the Domains card first" |
 | Same card approved twice | second call refused, written once (a lock plus the status check) |

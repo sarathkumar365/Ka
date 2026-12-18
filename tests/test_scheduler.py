@@ -51,6 +51,17 @@ def test_failed_run_logs_and_survives(tmp_path, ctx):
     assert db.get_state(LAST_DAY) is None
 
 
+def test_failed_run_shows_no_developer_text(ctx):
+    def broken():
+        raise RuntimeError("KeyError: 'secret_field' in /srv/app.py")
+
+    nightly_job(ctx.config, broken, today=lambda: TODAY).run()
+    db = Db(ctx.config.db_path, ctx.config.user_id)
+    texts = [a.text for a in db.list_activity(10)]
+    assert "extraction failed: Something went wrong. Try again." in texts
+    assert not any("secret_field" in t or "OPENAI" in t for t in texts)
+
+
 def test_app_starts_scheduler_only_when_asked(ctx):
     from fastapi.testclient import TestClient
 

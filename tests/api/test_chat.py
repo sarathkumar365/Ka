@@ -44,11 +44,7 @@ def answer_approvals(client, approve, results):
 
 
 def test_answer_turn_streams_events_in_order(make_client, db):
-    replies = [
-        LOAD,
-        Reply(tool_calls=[ToolCall("1", "profile_get", "{}")]),
-        Reply(text="Hello there"),
-    ]
+    replies = [LOAD, Reply(tool_calls=[ToolCall("1", "profile_get", "{}")]), Reply(text="Hello there")]
     names = [e for e, _ in frames(make_client(replies), {"text": "who am I?"})]
     assert names == ["conversation", *["tool_call", "tool_result"] * 2, "answer", "done"]
     [conv] = db.list_conversations()
@@ -87,11 +83,7 @@ def test_declined_approval_changes_nothing(make_client, cfg):
 def test_unanswered_approval_times_out_and_declines(make_client, cfg):
     before = git(cfg.data_repo, "rev-list", "--count", "HEAD")
     client = make_client(
-        [
-            LOAD,
-            Reply(tool_calls=[ToolCall("1", "profile_propose_change", PATCH)]),
-            Reply(text="ok"),
-        ],
+        [LOAD, Reply(tool_calls=[ToolCall("1", "profile_propose_change", PATCH)]), Reply(text="ok")],
         approval_timeout=0.2,
     )
     ev = frames(client, {"text": "relabel"})
@@ -102,10 +94,7 @@ def test_unanswered_approval_times_out_and_declines(make_client, cfg):
 def test_provider_error_becomes_error_event_and_chat_stays_usable(make_client, db):
     class Down:
         def complete(self, messages, tools):
-            raise AdapterError(
-                "provider reports no credits remaining",
-                user="The model provider has no credits left.",
-            )
+            raise AdapterError("provider reports no credits remaining", user="The model provider has no credits left.")
 
     client = make_client(factory=Down)
     ev = frames(client, {"text": "hi"})
@@ -124,10 +113,7 @@ def test_running_turn_409_and_a_restart_frees_it(make_client, db):
     now = __import__("datetime").datetime.now()
     cid, _ = db.start_turn(None, {"role": "user", "content": "x"}, None, [], now, 2)
     r = client.post("/api/chat", json={"conversation_id": cid, "text": "y"})
-    assert (r.status_code, r.json()["detail"]) == (
-        409,
-        "a turn is already running in this conversation",
-    )
+    assert (r.status_code, r.json()["detail"]) == (409, "a turn is already running in this conversation")
     restarted = make_client([Reply(text="ok")])  # a new app: the cut-off turn is cleared
     ev = frames(restarted, {"conversation_id": cid, "text": "y"})
     assert ev[-1][0] == "done"
@@ -138,11 +124,7 @@ def test_closing_the_stream_mid_approval_frees_the_conversation_quickly(make_cli
     import asyncio
 
     client = make_client(
-        [
-            LOAD,
-            Reply(tool_calls=[ToolCall("1", "profile_propose_change", PATCH)]),
-            Reply(text="ok"),
-        ],
+        [LOAD, Reply(tool_calls=[ToolCall("1", "profile_propose_change", PATCH)]), Reply(text="ok")],
         approval_timeout=30,
     )
     app = client.app

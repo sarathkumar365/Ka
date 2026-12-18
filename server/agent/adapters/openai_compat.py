@@ -244,10 +244,8 @@ class OpenAICompatAdapter:
 
 def _field_name(param) -> bool:
     """A request field name like reasoning_effort or messages[2].content, never free text."""
-    return (
-        isinstance(param, str)
-        and 0 < len(param) <= 64
-        and all(c.isalnum() or c in "_.[]" for c in param)
+    return isinstance(param, str) and 0 < len(param) <= 64 and all(
+        c.isalnum() or c in "_.[]" for c in param
     )
 
 

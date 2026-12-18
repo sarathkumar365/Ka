@@ -9,7 +9,8 @@ from datetime import date, datetime, timedelta
 from apscheduler.executors.pool import ThreadPoolExecutor
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from server.agent.adapters import Adapter
+from server.agent.adapters import Adapter, AdapterError
+from server.agent.adapters.base import SOMETHING_WENT_WRONG
 from server.config import Config
 from server.integrations.data_repo.loader import load_data
 from server.memory.extract import extract_memories
@@ -94,7 +95,7 @@ def nightly_job(
                 db.add_activity("extraction", f"extracted {len(days)} day(s)", datetime.now())
         except Exception as e:  # a background job must never take the server down
             log.exception("nightly extraction failed")
-            reason = str(e).splitlines()[0][:200] if str(e) else type(e).__name__
+            reason = e.user_text if isinstance(e, AdapterError) else SOMETHING_WENT_WRONG
             if db is not None:
                 db.add_activity("extraction", f"extraction failed: {reason}", datetime.now())
         finally:

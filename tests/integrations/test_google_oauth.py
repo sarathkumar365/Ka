@@ -159,10 +159,7 @@ def test_redirect_follows_the_proxy_origin(ctx, tmp_path):
     c.cookies.set("ka_session", add_account(base))
     headers = {"x-forwarded-proto": "https", "x-forwarded-host": "ka.example.ts.net"}
     r = c.get("/api/google/login", headers=headers, follow_redirects=False)
-    assert (
-        "redirect_uri=https%3A%2F%2Fka.example.ts.net%2Fapi%2Fgoogle%2Fcallback"
-        in r.headers["location"]
-    )
+    assert "redirect_uri=https%3A%2F%2Fka.example.ts.net%2Fapi%2Fgoogle%2Fcallback" in r.headers["location"]
 
 
 def test_drive_and_sheet_come_only_from_the_account(ctx, tmp_path):
@@ -181,10 +178,7 @@ def test_account_saves_its_own_google_ids(make_client_google):
     c = make_client_google()
     r = c.put("/api/google/settings", json={"drive_folder_id": "folder-1", "sheet_id": "sheet-1"})
     assert r.status_code == 200
-    assert c.get("/api/settings").json()["google"] == {
-        "drive_folder_id": "folder-1",
-        "sheet_id": "sheet-1",
-    }
+    assert c.get("/api/settings").json()["google"] == {"drive_folder_id": "folder-1", "sheet_id": "sheet-1"}
 
 
 def test_saving_the_same_ids_again_is_fine(make_client_google, ctx):
@@ -210,3 +204,14 @@ def test_oauth_state_expires_and_is_capped(tmp_path, monkeypatch):
     monkeypatch.setattr(oauth, "_now", lambda: start + timedelta(minutes=11))
     with pytest.raises(GoogleAuthError, match="expired"):
         auth.finish("code", old, "http://localhost/api/google/callback")
+
+
+def test_unconfigured_google_reason_is_user_copy():
+    from server.integrations.google.oauth import auth_for, failure_reason
+
+    class Cfg:
+        google = None
+
+    with pytest.raises(GoogleAuthError) as e:
+        auth_for(Cfg())
+    assert failure_reason(e.value) == "Google isn't set up on this server."

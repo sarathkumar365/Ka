@@ -148,3 +148,15 @@ def test_onboarding_send_oversize_refused_early(on):
         headers={"content-type": "multipart/form-data; boundary=b", "content-length": str(10**9)},
     )
     assert r.status_code == 413
+
+
+def test_missing_key_503_is_user_copy(make_client):
+    from server.agent.adapters.base import AdapterError
+
+    def no_key():
+        raise AdapterError("OPENAI_API_KEY not set", user="The chat model is not set up. Check the server settings.")
+
+    c = make_client(factory=no_key)
+    r = upload(c)
+    assert r.status_code == 503 and "OPENAI" not in r.json()["detail"]
+    assert r.json()["detail"] == "The chat model is not set up. Check the server settings."
