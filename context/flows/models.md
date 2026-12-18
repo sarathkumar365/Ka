@@ -16,8 +16,8 @@ flowchart LR
 
 - **Why raw:** the whole `data` record per model plus its ZDR endpoint entries are stored, so a later feature can read a field v1 ignores without a new fetch. Capabilities are derived on every read, never stored.
 - **Where:** memory on a `Catalog`, and `<data repo>/local/model_catalog.json` (`{fetched_at, models, zdr}`) so a restart offline still has it. Public data, so not in the database.
-- **Why not hand-kept:** a config list of capabilities goes stale (the `vision` flag already has); OpenRouter publishes the same facts.
-- **Which models:** `configured_openrouter_ids` takes every OpenRouter category's `model` and `fallbacks`, de-duplicated, order kept.
+- **Why not hand-kept:** a config list of capabilities goes stale (the old `vision` config flag had); OpenRouter publishes the same facts.
+- **Which models:** `configured_openrouter_ids` takes every OpenRouter category's `model`, `fallbacks` and `choices`, de-duplicated, order kept.
 
 Derived by `Catalog.capabilities`:
 
@@ -46,3 +46,9 @@ Derived by `Catalog.capabilities`:
 | Model not in the catalogue | `capabilities` is `None`; later tasks treat it as usable with no controls |
 
 Recorded API shapes used by the tests live in `tests/fixtures/openrouter/` (six model records and a ZDR list trimmed to those ids, fetched 2026-12-18).
+
+## Config (`server/config.py`)
+
+- **Effort words:** `Effort` is `none|minimal|low|medium|high|xhigh|max`. `reasoning: off` in YAML loads as `none`. The direct OpenAI path still maps them through `REASONING_EFFORT` (identity, plus `off`) and takes only `none`.
+- **`models.chat.choices`:** a list of OpenRouter ids the picker offers beside `model`, checked on load like `fallbacks` (OpenRouter only). A choice in the grading model's family raises `ConfigError` naming `models.chat.choices`, because the owner could pick it and the judge would grade its own family.
+- **`vision` is gone:** a `vision` key fails the load as an unknown key; whether a model takes images is read from the catalogue.

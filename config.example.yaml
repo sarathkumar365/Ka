@@ -14,7 +14,7 @@ models:
   # `fallbacks` lists the open-source primary, then the fallback, tried in order when one is down.
   # To try the open-source primary, swap it in as `model`. Slugs are set at setup: check the exact
   # ids at https://openrouter.ai/api/v1/models. cache: true marks the system prompt for prompt
-  # caching. reasoning: off | low | medium | high; cheap jobs run with thinking off.
+  # caching. reasoning: off | minimal | low | medium | high | xhigh | max; cheap jobs run with thinking off.
   # zdr: true on classification, extraction and chat: finance data reaches them.
   classification:  # category suggestions, toolkit picking
     # Claude Haiku 5.5; fallbacks: DeepSeek V4.1 Flash, GPT-6 Luna
@@ -27,10 +27,10 @@ models:
      zdr: true}
   chat:  # the main chat loop and tool use
     # GPT-6.1 Terra; fallbacks: GLM-5.3, Claude Sonnet 5.5
-    # vision: true sends attached images. Set it only if the model AND every
-    # fallback take images; GLM-5.3 is text-only, so drop it from fallbacks first.
-    {provider: openrouter, model: "set-me", fallbacks: ["set-me", "set-me"], cache: true,
-     zdr: true, vision: false}
+    # choices: the other OpenRouter models the chat picker offers (none from the grading family).
+    # Images and thinking efforts come from OpenRouter's model records, not from config.
+    {provider: openrouter, model: "set-me", fallbacks: ["set-me", "set-me"], choices: [],
+     cache: true, zdr: true}
   reasoning:  # scheduled loops, multi-step research
     # Claude Opus 5.5; fallbacks: Kimi K3.1 Pro, Gemini 4 Neon
     {provider: openrouter, model: "set-me", fallbacks: ["set-me", "set-me"]}

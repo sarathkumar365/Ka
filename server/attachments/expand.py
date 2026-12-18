@@ -29,11 +29,8 @@ def has_attachments(messages: list[dict]) -> bool:
 
 
 def sees_images(cfg: Config) -> bool:
-    """Images go out only to a vendor chat model marked vision; local models are text-only."""
-    routing = cfg._routing
-    mode = routing.mode if routing is not None else cfg.model_mode
-    chat = cfg.models.get("chat")
-    return bool(chat and chat.vision) and mode == "vendor"
+    """Images are held back until the catalogue says the chat model takes them."""
+    return False
 
 
 def _text(text: str) -> dict:

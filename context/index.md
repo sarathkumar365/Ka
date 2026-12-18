@@ -36,5 +36,5 @@
 | flags | `flows/flags.md` | `server/flags.py`, `server/api/settings.py` |
 | config | `flows/config.md` | `server/config.py`, `server/env.py`, `server/usage.py`, `config.example.yaml`, `server/agent/{routing,local_detect}.py`, `server/agent/adapters/fallback.py` |
 | models | `flows/models.md` | `server/integrations/openrouter_catalog.py` |
-| attachments | `flows/attachments/index.md` (upload: `upload.md`; model copy: `model.md`; failures: `failures.md`) | `ui/src/features/chat/{attachments.ts,AttachmentChips.tsx,Composer.tsx}`, `server/attachments/*`, `server/api/attachments.py`, `server/toolkits/core/files.py`, `server/intake/readers.py`, `server/store/{db,migrations}.py` (`attachments` table), `server/config.py` (`attachments_dir`, `vision`) |
+| attachments | `flows/attachments/index.md` (upload: `upload.md`; model copy: `model.md`; failures: `failures.md`) | `ui/src/features/chat/{attachments.ts,AttachmentChips.tsx,Composer.tsx}`, `server/attachments/*`, `server/api/attachments.py`, `server/toolkits/core/files.py`, `server/intake/readers.py`, `server/store/{db,migrations}.py` (`attachments` table), `server/config.py` (`attachments_dir`) |
 | commit guard | `flows/commit-guard.md` | `scripts/commit_guard.py`, `scripts/hooks/pre-commit` |

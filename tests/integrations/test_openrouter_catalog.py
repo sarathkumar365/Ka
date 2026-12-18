@@ -96,18 +96,20 @@ def test_stale_after_a_day(path):
 
 
 def test_configured_ids_cover_every_openrouter_category(tmp_path):
-    def m(model, provider="openrouter", fallbacks=()):
-        return ModelConfig(provider=provider, model=model, fallbacks=list(fallbacks))
+    def m(model, provider="openrouter", fallbacks=(), choices=()):
+        return ModelConfig(
+            provider=provider, model=model, fallbacks=list(fallbacks), choices=list(choices)
+        )
 
     cfg = Config(
         data_repo=tmp_path,
         models={
-            "chat": m("a/one", fallbacks=["b/two", "a/one"]),
+            "chat": m("a/one", fallbacks=["b/two", "a/one"], choices=["c/three", "b/two"]),
             "extraction": m("b/two"),
             "local": m("llama3", provider="ollama"),
         },
     )
-    assert configured_openrouter_ids(cfg) == ["a/one", "b/two"]
+    assert configured_openrouter_ids(cfg) == ["a/one", "b/two", "c/three"]
 
 
 def good_catalogue(path):

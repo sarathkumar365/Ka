@@ -4,7 +4,6 @@ from datetime import datetime
 import pytest
 
 from server.attachments.expand import expand, has_attachments
-from server.config import ModelConfig
 from server.store.db import Attachment, Db
 
 NOW = datetime(2031, 4, 5, 12, 0)
@@ -15,9 +14,9 @@ def cfg(ctx):
     return ctx.config
 
 
-def with_vision(cfg, on: bool):
-    chat = ModelConfig(provider="openrouter", model="x/y", vision=on)
-    return cfg.model_copy(update={"models": {**cfg.models, "chat": chat}})
+def with_vision(cfg, on: bool, monkeypatch):
+    monkeypatch.setattr("server.attachments.expand.sees_images", lambda _cfg: on)
+    return cfg
 
 
 def add_doc(cfg, db, att_id: str, text: str, name: str = "a.txt") -> dict:
@@ -57,16 +56,16 @@ def test_small_doc_inline_large_doc_map(cfg):
     assert outline["text"].count("y") == 1_500
 
 
-def test_images_need_vision_and_only_last_four(cfg):
+def test_images_need_vision_and_only_last_four(cfg, monkeypatch):
     db = Db(cfg.db_path, cfg.user_id)
     msgs = [
         {"role": "user", "content": f"m{i}", "attachments": [add_image(cfg, db, f"A-{i}", f"2031-04-0{i + 1}")]}
         for i in range(5)
     ]  # fmt: skip
-    seen = parts(expand(msgs, db, with_vision(cfg, True)))
+    seen = parts(expand(msgs, db, with_vision(cfg, True, monkeypatch)))
     assert sum(p["type"] == "image_url" for p in seen) == 4
     assert any("A-0.jpg from an earlier turn, no longer shown" in p.get("text", "") for p in seen)
-    blind = parts(expand(msgs, db, with_vision(cfg, False)))
+    blind = parts(expand(msgs, db, with_vision(cfg, False, monkeypatch)))
     assert not any(p["type"] == "image_url" for p in blind)
     assert sum("the current model cannot see images" in p.get("text", "") for p in blind) == 5
 
@@ -132,9 +131,9 @@ def test_whole_documents_share_one_budget(cfg):
     assert "files_read" in json.dumps(out[0])
 
 
-def test_an_image_is_read_once_per_turn(cfg):
+def test_an_image_is_read_once_per_turn(cfg, monkeypatch):
     db = Db(cfg.db_path, cfg.user_id)
-    vcfg = with_vision(cfg, True)
+    vcfg = with_vision(cfg, True, monkeypatch)
     msgs = [{"role": "user", "content": "", "attachments": [add_image(cfg, db, "A-p", NOW.isoformat())]}]
     cache: dict = {}
     first = expand(msgs, db, vcfg, cache)

@@ -2,7 +2,7 @@ import logging
 import os
 from decimal import Decimal
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from pydantic import (
     BaseModel,
@@ -40,7 +40,8 @@ RENAMED_MODELS = {
     "grader": "models.grader is now models.grading",
 }
 # OpenRouter's documented way to turn thinking off is effort "none"; "off" reads better in YAML.
-REASONING_EFFORT = {"off": "none", "low": "low", "medium": "medium", "high": "high"}
+Effort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+REASONING_EFFORT = {"off": "none", **{e: e for e in get_args(Effort)}}
 
 
 class ModelConfig(BaseModel):
@@ -54,19 +55,24 @@ class ModelConfig(BaseModel):
     fallbacks: list[str] = []  # OpenRouter only: backup model ids, tried in order
     cache: bool = False  # mark the system prompt for prompt caching (Anthropic via OpenRouter)
     # thinking effort, when supported (OpenAI and OpenRouter); cheap jobs (classification, extraction) run with it off
-    reasoning: Literal["off", "low", "medium", "high"] | None = None
+    # "off" is the YAML spelling of "none" and is stored as "none"
+    reasoning: Effort | Literal["off"] | None = None
     max_output_tokens: int = Field(8000, ge=256)  # per call; reasoning tokens count too
-    # takes images; true only if every listed fallback takes images too
-    vision: bool = False
+    choices: list[str] = []  # OpenRouter only: models the chat picker offers besides `model`
+
+    @field_validator("reasoning")
+    @classmethod
+    def _off_is_none(cls, v):
+        return "none" if v == "off" else v
 
     @model_validator(mode="after")
     def _zdr_needs_openrouter(self):
-        routed = self.zdr or self.only or self.fallbacks or self.cache
+        routed = self.zdr or self.only or self.fallbacks or self.choices or self.cache
         if routed and self.provider != "openrouter":
-            raise ValueError("zdr, only, fallbacks and cache are OpenRouter options")
+            raise ValueError("zdr, only, fallbacks, choices and cache are OpenRouter options")
         if self.reasoning and self.provider == "ollama":
             raise ValueError("reasoning is an OpenAI and OpenRouter option")
-        if self.provider == "openai" and self.reasoning not in (None, "off"):
+        if self.provider == "openai" and self.reasoning not in (None, "none"):
             # KA-034: OpenAI chat completions refuse tools with any effort but none
             raise ValueError("provider openai takes reasoning: off only; use OpenRouter for more")
         return self
@@ -175,6 +181,8 @@ class Config(BaseModel):
             raise ValueError("models.grading must be from a different family than models.chat")
         if judge and chat and any(_family("openrouter", m) == judge for m in chat.fallbacks):
             log.warning("models.grading shares a family with a models.chat fallback (%s)", judge)
+        if judge and chat and any(_family("openrouter", m) == judge for m in chat.choices):
+            raise ValueError("models.chat.choices must not include the grading model's family")
         return v
 
     @field_validator("data_repo")

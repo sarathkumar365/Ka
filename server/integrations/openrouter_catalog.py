@@ -46,14 +46,11 @@ class Capabilities:
 
 
 def configured_openrouter_ids(cfg: Config) -> list[str]:
-    """Every OpenRouter model named in config: each category's model and fallbacks, in order.
-
-    Task 2 extends this with models.chat.choices once that field exists.
-    """
+    """Every OpenRouter model named in config: each category's model, fallbacks and choices, in order."""
     ids: list[str] = []
     for m in cfg.models.values():
         if m.provider == "openrouter":
-            ids += [m.model, *m.fallbacks]
+            ids += [m.model, *m.fallbacks, *m.choices]
     return list(dict.fromkeys(ids))
 
 

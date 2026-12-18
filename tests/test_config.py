@@ -41,7 +41,7 @@ def test_models_parse_and_unknown_provider_is_rejected(tmp_path):
         load_config(f)
     # KA-034: OpenAI refuses tools with any effort but none, so only off loads
     f.write_text("data_repo: /x\nmodels:\n  chat: {provider: openai, model: m, reasoning: off}\n")
-    assert load_config(f).models["chat"].reasoning == "off"
+    assert load_config(f).models["chat"].reasoning == "none"
     f.write_text("data_repo: /x\nmodels:\n  chat: {provider: openai, model: m, reasoning: low}\n")
     with pytest.raises(ConfigError, match="reasoning: off only"):
         load_config(f)
@@ -119,6 +119,35 @@ def test_grader_sharing_a_fallback_family_warns(tmp_path, caplog):
     )
     load_config(f)  # a warning, not an error: the fallback only runs when chat is down
     assert "fallback" in caplog.text
+
+
+def test_off_means_none(tmp_path):
+    f = tmp_path / "c.yaml"
+    f.write_text("data_repo: /x\nmodels:\n  chat: {provider: openrouter, model: a/m, reasoning: off}\n")
+    assert load_config(f).models["chat"].reasoning == "none"
+    f.write_text("data_repo: /x\nmodels:\n  chat: {provider: openrouter, model: a/m, reasoning: xhigh}\n")
+    assert load_config(f).models["chat"].reasoning == "xhigh"
+
+
+def test_choice_in_grader_family_is_refused(tmp_path):
+    f = tmp_path / "c.yaml"
+    f.write_text(
+        "data_repo: /x\nmodels:\n  chat: {provider: openrouter, model: a/m,"
+        " choices: [moonshotai/kimi-k3.1-pro]}\n"
+        "  grading: {provider: openrouter, model: moonshotai/kimi-k3.1-pro}\n"
+    )
+    with pytest.raises(ConfigError, match=r"models\.chat\.choices"):
+        load_config(f)
+    f.write_text("data_repo: /x\nmodels:\n  chat: {provider: openai, model: gpt-4o, choices: [a/b]}\n")
+    with pytest.raises(ConfigError, match="OpenRouter options"):
+        load_config(f)
+
+
+def test_vision_key_is_refused(tmp_path):
+    f = tmp_path / "c.yaml"
+    f.write_text("data_repo: /x\nmodels:\n  chat: {provider: openrouter, model: a/m, vision: true}\n")
+    with pytest.raises(ConfigError):
+        load_config(f)
 
 
 def _write(tmp_path, raw: str) -> Path:
