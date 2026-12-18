@@ -3,7 +3,15 @@ import { ApiError, readDetail, send } from './api'
 import { onUnauthorized } from '../features/auth/session'
 import type { ChatEvent } from '../features/chat/state'
 
-type ChatRequest = { conversation_id: string | null; text: string; attachments?: string[]; client_id?: string }
+type ChatRequest = {
+  conversation_id: string | null
+  text: string
+  attachments?: string[]
+  client_id?: string
+  /** the picker's choice, sent only when it differs from the chat's stored one */
+  model?: string
+  effort?: string
+}
 
 function toEvent(name: string, d: Record<string, unknown>): ChatEvent | null {
   switch (name) {

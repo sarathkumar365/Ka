@@ -177,6 +177,22 @@ button:disabled { cursor: default; }
 .att-sent img { width: 96px; height: 96px; object-fit: cover; border-radius: 8px; display: block; }
 .att-sent .att-doc { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; color: var(--t1); text-decoration: none; font-size: 13px; }
 .chat[data-dropping="true"] { outline: 2px dashed var(--lapis-hi); outline-offset: -8px; border-radius: 12px; }
+/* model picker: a chip above the composer; picked files rise above it; the sheet opens from the bottom */
+.chat[data-picker="true"] .msgs { bottom: calc(136px + var(--dock-b)); }
+.chat[data-picker="true"] .att-chips { bottom: calc(100% + 48px); }
+.model-chip { position: absolute; z-index: 2; left: 20px; bottom: calc(88px + var(--dock-b)); max-width: calc(100% - 40px); height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surf); color: var(--t2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: opacity 200ms ease; }
+.model-chip:disabled { opacity: .5; cursor: default; }
+.chat .scrim { z-index: 40; }
+.sheet { position: absolute; z-index: 41; left: 0; right: 0; bottom: 0; max-height: 70%; overflow-y: auto; padding: 8px 12px calc(12px + var(--dock-b)); border: 1px solid var(--line); border-bottom: 0; border-radius: 16px 16px 0 0; background: var(--surf); animation: ka-sheet 260ms var(--E) both; }
+@keyframes ka-sheet { from { transform: translateY(24px); opacity: 0; } }
+.sheet-model + .sheet-model { border-top: 1px solid var(--line); }
+.sheet-name { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; background: transparent; text-align: left; }
+.sheet-name > span:first-child { flex: 1; }
+.sheet-name[aria-pressed="true"] { font-weight: 500; }
+.sheet-vision { color: var(--t3); }
+.seg { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 8px 12px; padding: 4px; border-radius: 10px; background: var(--bg); }
+.seg button { flex: 1 0 auto; min-width: 56px; height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--t2); font-size: 14px; }
+.seg button[aria-pressed="true"] { background: var(--surf2); color: var(--t1); }
 
 /* the Ka entity, as in the design prototype: positioned inside the 720px chat area */
 .entity-stage { position: absolute; inset: 0 20px var(--dock-b); pointer-events: none; z-index: 1; } /* bottom inset here, not in each top: a resize starts no transition */

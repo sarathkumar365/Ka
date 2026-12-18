@@ -35,6 +35,13 @@ const shapes = {
   stop: <rect x="6" y="6" width="8" height="8" rx="1.5" />,
   check: <path d="M5 10.5l3.2 3L15 7" />,
   dash: <path d="M5 10h10" />,
+  image: (
+    <>
+      <rect x="3" y="4" width="14" height="12" rx="2" />
+      <circle cx="7.5" cy="8.5" r="1.5" />
+      <path d="M17 13l-4-4-7 7" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>
 
 export function Icon({ name, size = 20 }: { name: keyof typeof shapes; size?: number }) {

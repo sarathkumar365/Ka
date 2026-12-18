@@ -225,11 +225,24 @@ export type Routing = {
 
 export type GoogleIds = { drive_folder_id: string | null; sheet_id: string | null }
 
+/** One model the chat picker offers (`GET /api/models`); `none` in `efforts` only when it can turn thinking off. */
+export type ModelInfo = {
+  id: string
+  name: string
+  vision: boolean
+  efforts: string[]
+  default_effort: string | null
+  can_turn_off: boolean
+}
+/** `enabled` is false in the local modes: the picker hides and the list holds only the default. */
+export type ModelList = { default: { model: string | null; effort: string | null }; models: ModelInfo[]; enabled: boolean }
+
 export const keys = {
   conversations: ['conversations'] as const,
   pending: ['pending'] as const,
   activity: ['activity'] as const,
   settings: ['settings'] as const,
+  models: ['models'] as const,
   onboarding: ['onboarding'] as const,
   google: ['google'] as const,
   intake: (id: string) => ['intake', id] as const,
@@ -248,7 +261,10 @@ export async function sendFeedback(messageId: number, rating: 'up' | 'down', not
 
 export const api = {
   conversations: () => call<ConversationRow[]>('/conversations'),
-  conversation: (id: string) => call<{ id: string; items: HistoryItem[] }>(`/conversations/${id}`),
+  /** `model` and `effort` are the chat's effective choice; null is the default. */
+  conversation: (id: string) =>
+    call<{ id: string; items: HistoryItem[]; model: string | null; effort: string | null }>(`/conversations/${id}`),
+  models: () => call<ModelList>('/models'),
   pending: () => call<PendingRow[]>('/pending'),
   approvePending: (id: number, selected?: string[]) =>
     post(`/pending/${id}/approve`, selected ? { selected } : undefined) as Promise<{ result: string }>,

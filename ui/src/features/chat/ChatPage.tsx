@@ -14,6 +14,8 @@ import { Feedback } from './Feedback'
 import { Entity } from './Entity'
 import { entityMode } from './entityStyle'
 import { Markdown } from './Markdown'
+import { changes, NO_CHOICE, type Choice } from './modelChoice'
+import { ModelPicker } from './ModelPicker'
 import { initialState, pendingReply, reduce, type ChatItem, type Phase } from './state'
 import { ThinkingRing } from './ThinkingRing'
 import { ToolLine } from './ToolLine'
@@ -70,6 +72,9 @@ export function ChatPage() {
   const { data: onboarding } = useQuery({ queryKey: keys.onboarding, queryFn: api.onboardingStatus, retry: false })
   const { data: settings } = useQuery({ queryKey: keys.settings, queryFn: api.settings })
   const voiceOn = settings?.voice_ready === true
+  const { data: models } = useQuery({ queryKey: keys.models, queryFn: api.models })
+  const [stored, setStored] = useState<Choice>(NO_CHOICE) // the open chat's choice on the server
+  const [choice, setChoice] = useState<Choice>(NO_CHOICE) // the picker's, until the next send carries it
   const [state, dispatch] = useReducer(reduce, initialState)
   const [loading, setLoading] = useState(false) // history of the opened chat is on its way
   const abort = useRef<AbortController | null>(null)
@@ -93,6 +98,8 @@ export function ChatPage() {
     if (!id) {
       setLoading(false) // a chat that was still loading must not leave the new one busy
       setBase(0)
+      setStored(NO_CHOICE)
+      setChoice(NO_CHOICE)
       following.current = jump.current = true
       lastTop.current = 0
       return dispatch({ type: 'load', conversationId: null, items: [] })
@@ -109,6 +116,9 @@ export function ChatPage() {
           return i
         })
         setBase(items.length)
+        const kept = { model: c.model, effort: c.effort }
+        setStored(kept)
+        setChoice(kept)
         following.current = jump.current = true
       lastTop.current = 0
         dispatch({ type: 'load', conversationId: id, items })
@@ -157,18 +167,21 @@ export function ChatPage() {
       dispatch({ type: 'send', text, attachments })
       const ctl = new AbortController()
       abort.current = ctl
+      const sent = choice
       streamChat(
         {
           conversation_id: state.conversationId,
           text,
           client_id: newClientId(),
           ...(attachments.length ? { attachments: attachments.map((a) => a.id) } : {}),
+          ...(models ? changes(models, stored, sent) : {}),
         },
         (e) => {
           if (e.type === 'answer') live.current = true
           if (e.type === 'conversation') {
             loaded.current = e.id
             adoptFiles(e.id)
+            setStored(sent) // the turn claim saved it with the message
           }
           dispatch(e)
           if (e.type === 'conversation' && !state.conversationId) nav(`/chat/${e.id}`, { replace: true })
@@ -179,7 +192,7 @@ export function ChatPage() {
         if (!ctl.signal.aborted) dispatch({ type: 'error', message: errorText(err) })
       })
     },
-    [state.conversationId, nav, qc, readyRefs, clearFiles, adoptFiles],
+    [state.conversationId, nav, qc, readyRefs, clearFiles, adoptFiles, choice, stored, models],
   )
 
   // a dictated message waits for files still uploading (KA-052); a failed one keeps the words
@@ -273,6 +286,7 @@ export function ChatPage() {
       className="chat col"
       data-typing={typing}
       data-dropping={dropping}
+      data-picker={models?.enabled === true}
       // a file dragged anywhere on the chat attaches, like the paperclip; not while Ka answers
       onDragOver={(e) => {
         if (busy || !canDrop || !e.dataTransfer.types.includes('Files')) return
@@ -353,6 +367,7 @@ export function ChatPage() {
       <div className="vh" role="status">
         {busy || dictating ? placeholderFor(state.phase, !empty, lastTool, dictation.state, dictation.seconds) : ''}
       </div>
+      <ModelPicker list={models} choice={choice} onChange={setChoice} disabled={busy} />
       <Composer
         disabled={busy}
         onSend={send}
