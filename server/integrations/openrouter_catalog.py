@@ -7,7 +7,7 @@ on read, so later features can use fields v1 ignores.
 import json
 import logging
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -65,6 +65,7 @@ class Catalog:
         self.fetched_at: datetime | None = None
         self.models: dict[str, dict] = {}
         self.zdr: dict[str, list[dict]] = {}
+        self.asked: set[str] = set()  # ids the last refresh asked for, found or not
 
     def load(self) -> None:
         """Read the file; a missing, corrupt or partial one leaves the catalogue empty."""
@@ -74,13 +75,19 @@ class Catalog:
             data = json.loads(self.path.read_text())
             fetched_at = datetime.fromisoformat(data["fetched_at"])
             models, zdr = data["models"], data["zdr"]
+            asked = set(data.get("asked") or models)  # older copies did not record it
         except (OSError, ValueError, KeyError, TypeError) as e:
             log.warning("OpenRouter catalogue file unreadable, starting empty: %s", e)
             return
-        self.fetched_at, self.models, self.zdr = fetched_at, models, zdr
+        self.fetched_at, self.models, self.zdr, self.asked = fetched_at, models, zdr, asked
 
-    def is_stale(self, now: datetime) -> bool:
-        return self.fetched_at is None or now - self.fetched_at > MAX_AGE
+    def is_stale(self, now: datetime, model_ids: Iterable[str] = ()) -> bool:
+        """Over a day old, or missing an id the config names that the last refresh never asked
+        for: a model added to config is fetched at the next start, not a day later. An id
+        OpenRouter does not know was asked, so it does not force a fetch every hour."""
+        if self.fetched_at is None or now - self.fetched_at > MAX_AGE:
+            return True
+        return not set(model_ids) <= self.asked
 
     def refresh(self, model_ids: list[str]) -> None:
         """Replace the copy with fresh records. Any failure or an empty result keeps the old copy."""
@@ -102,7 +109,7 @@ class Catalog:
             log.warning("OpenRouter catalogue refresh failed, keeping the old copy: %r", e)
             return
         self.fetched_at = datetime.now().astimezone()
-        self.models, self.zdr = models, zdr
+        self.models, self.zdr, self.asked = models, zdr, set(model_ids)
         self._save()
 
     def _save(self) -> None:
@@ -110,7 +117,12 @@ class Catalog:
         tmp = self.path.with_suffix(".json.tmp")
         tmp.write_text(
             json.dumps(
-                {"fetched_at": self.fetched_at.isoformat(), "models": self.models, "zdr": self.zdr}
+                {
+                    "fetched_at": self.fetched_at.isoformat(),
+                    "models": self.models,
+                    "zdr": self.zdr,
+                    "asked": sorted(self.asked),
+                }
             )
         )
         os.replace(tmp, self.path)

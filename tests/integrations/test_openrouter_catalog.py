@@ -158,3 +158,16 @@ def test_unknown_effort_words_are_dropped(path):
     }  # fmt: skip
     cap = cat.capabilities("z-ai/glm-5.3")
     assert cap.efforts == ("max", "low") and cap.default_effort is None
+
+
+def test_new_configured_id_makes_a_fresh_copy_stale(path):
+    """An id added to config after the last refresh is fetched at the next start, not a day later;
+    an id OpenRouter does not know is asked once, not every hour."""
+    cat = Catalog(path, fetch=recorded)
+    cat.refresh(["z-ai/glm-5.3", "nobody/no-such-model"])
+    now = datetime.now(UTC)
+    assert not cat.is_stale(now, ["z-ai/glm-5.3", "nobody/no-such-model"])
+    assert cat.is_stale(now, ["z-ai/glm-5.3", "anthropic/claude-opus-5.5"])
+    reloaded = Catalog(path)
+    reloaded.load()
+    assert not reloaded.is_stale(now, ["nobody/no-such-model"])

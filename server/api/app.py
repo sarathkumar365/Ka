@@ -257,14 +257,14 @@ async def _refresh_catalog(catalog: Catalog, model_ids: list[str], sleep=asyncio
     the server: the catalogue is shared by every account. A failure keeps the old copy and tries
     again within the hour, since a first start without a copy has no images or choices."""
     while True:
-        if catalog.is_stale(datetime.now().astimezone()):
+        if catalog.is_stale(datetime.now().astimezone(), model_ids):
             try:
                 await asyncio.to_thread(catalog.refresh, model_ids)
             except Exception as e:  # noqa: BLE001  a disk error must not end the daily refresh
                 log.warning(
                     "model catalogue refresh failed, keeping the old copy: %s", type(e).__name__
                 )
-        failed = catalog.is_stale(datetime.now().astimezone())  # refresh logs its own failures
+        failed = catalog.is_stale(datetime.now().astimezone(), model_ids)  # refresh logs its failures
         await sleep(RETRY_AFTER if failed else REFRESH_EVERY)
 
 

@@ -34,7 +34,7 @@ Derived by `Catalog.capabilities`:
 
 ## Worked example
 
-`Catalog.refresh(["z-ai/glm-5.3"])` fetches `https://openrouter.ai/api/v1/model/z-ai/glm-5.3` through `http_get_json` (httpx, 20 s timeout, 404 becomes `None`) and the ZDR list, keeps the ZDR entries whose `model_id` matches, and writes the file via a temp file and `os.replace`, so a crash never leaves half a file. The record says `reasoning: {mandatory: true, supported_efforts: [max, high, low], default_effort: max}` and input modalities `[text]`, so `capabilities` returns `efforts=("max","high","low")`, `can_turn_off=False`, `vision=False`, `tools=True`. After a restart `load()` reads the file; `is_stale(now)` is true once `fetched_at` is over 24 hours old.
+`Catalog.refresh(["z-ai/glm-5.3"])` fetches `https://openrouter.ai/api/v1/model/z-ai/glm-5.3` through `http_get_json` (httpx, 20 s timeout, 404 becomes `None`) and the ZDR list, keeps the ZDR entries whose `model_id` matches, and writes the file via a temp file and `os.replace`, so a crash never leaves half a file. The record says `reasoning: {mandatory: true, supported_efforts: [max, high, low], default_effort: max}` and input modalities `[text]`, so `capabilities` returns `efforts=("max","high","low")`, `can_turn_off=False`, `vision=False`, `tools=True`. After a restart `load()` reads the file; `is_stale(now, ids)` is true once `fetched_at` is over 24 hours old, or when config names an id the last refresh never asked for (the file keeps the asked list), so a model added to config is fetched at the next start; an id OpenRouter does not know was asked, so it does not force a fetch every hour.
 
 ## Refresh (`server/api/app.py` `_refresh_catalog`)
 
@@ -48,6 +48,7 @@ Derived by `Catalog.capabilities`:
 | Corrupt or partial file at load | One warning, empty catalogue |
 | OpenRouter 404 for one id | That id is skipped with one warning; the others are stored |
 | No file, no network | Empty catalogue: `capabilities` is `None`, `is_stale` is true |
+| Model added to config after the last refresh | Copy counts as stale; the start-up refresh fetches it, so the picker lists it right away |
 | Model has no `reasoning` object | `efforts` empty, `can_turn_off` false: no thinking control offered |
 | Model not in the catalogue | `capabilities` is `None`: usable, no thinking control, no images, no fallback filtering; `ka check` names it |
 
