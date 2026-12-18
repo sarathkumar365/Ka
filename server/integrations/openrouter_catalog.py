@@ -66,17 +66,23 @@ class Catalog:
         self.zdr: dict[str, list[dict]] = {}
 
     def load(self) -> None:
+        """Read the file; a missing, corrupt or partial one leaves the catalogue empty."""
         if not self.path.exists():
             return
-        data = json.loads(self.path.read_text())
-        self.fetched_at = datetime.fromisoformat(data["fetched_at"])
-        self.models, self.zdr = data["models"], data["zdr"]
+        try:
+            data = json.loads(self.path.read_text())
+            fetched_at = datetime.fromisoformat(data["fetched_at"])
+            models, zdr = data["models"], data["zdr"]
+        except (OSError, ValueError, KeyError, TypeError) as e:
+            log.warning("OpenRouter catalogue file unreadable, starting empty: %s", e)
+            return
+        self.fetched_at, self.models, self.zdr = fetched_at, models, zdr
 
     def is_stale(self, now: datetime) -> bool:
         return self.fetched_at is None or now - self.fetched_at > MAX_AGE
 
     def refresh(self, model_ids: list[str]) -> None:
-        """Replace the copy with fresh records. Any network failure keeps the old copy."""
+        """Replace the copy with fresh records. Any failure or an empty result keeps the old copy."""
         try:
             models: dict[str, dict] = {}
             for model_id in model_ids:
@@ -85,11 +91,15 @@ class Catalog:
                     log.warning("OpenRouter has no model %s; skipped", model_id)
                     continue
                 models[model_id] = body["data"]
-            endpoints = (self.fetch(f"{BASE}/endpoints/zdr") or {"data": []})["data"]
-        except httpx.HTTPError as e:
-            log.warning("OpenRouter catalogue refresh failed, keeping the old copy: %s", e)
+            body = self.fetch(f"{BASE}/endpoints/zdr")
+            if body is None:
+                raise ValueError("the ZDR list returned 404")
+            if not models:
+                raise ValueError("no model records fetched")
+            zdr = {i: [e for e in body["data"] if e["model_id"] == i] for i in models}
+        except (httpx.HTTPError, ValueError, KeyError, TypeError) as e:
+            log.warning("OpenRouter catalogue refresh failed, keeping the old copy: %r", e)
             return
-        zdr = {i: [e for e in endpoints if e["model_id"] == i] for i in models}
         self.fetched_at = datetime.now().astimezone()
         self.models, self.zdr = models, zdr
         self._save()

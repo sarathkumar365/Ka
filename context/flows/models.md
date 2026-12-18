@@ -38,7 +38,8 @@ Derived by `Catalog.capabilities`:
 
 | Case | Result |
 |---|---|
-| Network error or bad status during refresh | One warning, old file and memory untouched |
+| Network error, bad status, malformed body, ZDR list 404, or no model record fetched | One warning, old file and memory untouched |
+| Corrupt or partial file at load | One warning, empty catalogue |
 | OpenRouter 404 for one id | That id is skipped with one warning; the others are stored |
 | No file, no network | Empty catalogue: `capabilities` is `None`, `is_stale` is true |
 | Model has no `reasoning` object | `efforts` empty, `can_turn_off` false: no thinking control offered |

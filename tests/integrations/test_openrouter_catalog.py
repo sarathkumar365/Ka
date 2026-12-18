@@ -108,3 +108,51 @@ def test_configured_ids_cover_every_openrouter_category(tmp_path):
         },
     )
     assert configured_openrouter_ids(cfg) == ["a/one", "b/two"]
+
+
+def good_catalogue(path):
+    cat = Catalog(path, fetch=recorded)
+    cat.refresh(list(LIVE))
+    return cat, path.read_text()
+
+
+def test_zdr_404_keeps_old_copy(path):
+    cat, before = good_catalogue(path)
+    cat.fetch = lambda url: None if url.endswith("/endpoints/zdr") else recorded(url)
+    cat.refresh(list(LIVE))
+    assert path.read_text() == before and cat.capabilities("z-ai/glm-5.3").zdr_ok
+
+
+@pytest.mark.parametrize("ids", [[], ["nobody/no-such-model"]])
+def test_refresh_with_no_records_keeps_old_copy(path, ids):
+    cat, before = good_catalogue(path)
+    cat.refresh(ids)
+    assert path.read_text() == before and cat.capabilities("z-ai/glm-5.3") is not None
+
+
+@pytest.mark.parametrize("bad", [{}, {"data": [{"no": "model_id"}]}])
+def test_malformed_body_keeps_old_copy(path, bad):
+    cat, before = good_catalogue(path)
+    cat.fetch = lambda url: bad
+    cat.refresh(list(LIVE))
+    assert path.read_text() == before and cat.capabilities("z-ai/glm-5.3") is not None
+
+
+def test_bad_json_from_fetch_keeps_old_copy(path):
+    cat, before = good_catalogue(path)
+
+    def bad_json(url):
+        raise json.JSONDecodeError("bad", "", 0)
+
+    cat.fetch = bad_json
+    cat.refresh(list(LIVE))
+    assert path.read_text() == before
+
+
+@pytest.mark.parametrize("text", ["{not json", '{"fetched_at": "2026-12-18T00:00:00+00:00"}'])
+def test_corrupt_file_loads_as_empty(path, text):
+    path.parent.mkdir(parents=True)
+    path.write_text(text)
+    cat = Catalog(path)
+    cat.load()
+    assert cat.capabilities("z-ai/glm-5.3") is None and cat.is_stale(datetime.now(UTC))
