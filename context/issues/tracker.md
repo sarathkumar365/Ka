@@ -80,7 +80,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-052 | Chat | A dictated message is sent without files that are still uploading | medium | fixed |
 | KA-053 | Chat | Old chats show broken images with attachments off; images re-read every model call; no budget for whole documents | low | fixed |
 | KA-054 | Chat | A large paste shows "[object Object]" instead of the too-long message | medium | fixed |
-| KA-055 | Model | With no thinking level set, GPT-6.1 Terra on OpenRouter returned no thinking, though the chip says medium | medium | open |
+| KA-055 | Model | GPT-6.1 Terra on OpenRouter returns no thinking on short tool steps, even with effort medium asked | medium | open |
 
 ## Buckets
 
@@ -604,7 +604,7 @@ here; any change that fixes one updates its status in the same commit.
   chat fallback outside the judge's family.
 - **Related:** KA-035.
 
-### KA-055 With no thinking level set, GPT-6.1 Terra on OpenRouter returned no thinking, though the chip says medium
+### KA-055 GPT-6.1 Terra on OpenRouter returns no thinking on short tool steps, even with effort medium asked
 
 - **Status:** open
 - **Severity:** medium
@@ -617,12 +617,19 @@ here; any change that fixes one updates its status in the same commit.
   `reasoning_tokens` 0 and no `reasoning_details`, so nothing could be sent back. The catalogue
   lists terra with `default_effort` medium, and the picker chip shows `Thinking: medium`. Per the
   task's rule the live checks stopped there (the long-answer check at effort `high` was not run).
-- **Root cause:** not known. Either OpenRouter does not turn thinking on for this model unless
-  `reasoning` is sent, or the model chose not to think on trivial steps.
-- **Fix idea:** one live call with an explicit effort (`medium`, then `high`) to tell the two
-  apart. If an explicit effort brings `reasoning_details` back, send the effective effort (the
-  one the chip shows) whenever the model has a `default_effort`, so what the chip says is what
-  is asked.
+- **Part fixed in `ac87fe6` (2026-12-18):** Ka now asks for the model's catalogue
+  `default_effort` by name when no effort is chosen or configured, so what the chip shows is what
+  is asked (the design said so; leaving the field out was our bug).
+- **Re-run after `ac87fe6`, same setup and message** (conversation `C-20261218-66c7cfeabecfee58`
+  in the scratch `ka.db`): all three requests carried `reasoning: {effort: medium}` and
+  `max_tokens` 16000; replies again had `reasoning_tokens` 0 and no `reasoning_details`
+  (`finish_reason` `tool_calls`, `tool_calls`, `stop`; 18 output tokens each). Stopped there per
+  the rule: the send-back and the long-answer check at `high` are still not seen live.
+- **Root cause:** not known. Ruled out: a missing `reasoning` field. Left: the model skips
+  thinking on trivial steps, or the ZDR endpoint OpenRouter routes to returns none.
+- **Fix idea:** owner check in real use on a harder multi-step question (or effort `high`), and
+  one request without `zdr` to see whether the endpoint matters. Send-back needs a reply that
+  carries `reasoning_details` before KA-034 can be verified.
 - **Related:** KA-034, F-007.
 
 ## Feedback

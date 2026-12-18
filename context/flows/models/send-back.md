@@ -28,7 +28,7 @@ Chat model `m1`, two tool calls then an answer. Call 1 sends no thinking; call 2
 
 | Case | Result |
 |---|---|
-| Reply has no `reasoning_details` | Nothing stored, nothing sent; seen live 2026-12-18 on terra with no effort set ([KA-055](../../issues/tracker.md)) |
+| Reply has no `reasoning_details` | Nothing stored, nothing sent; seen live 2026-12-18 on terra on short tool steps, with and without effort `medium` asked ([KA-055](../../issues/tracker.md)) |
 | Reply has no `model` | Stored with `model: ""`; its thinking is never sent |
 | Adapter has no `model` | Asked model is empty: no thinking is sent |
 | Provider refuses the thinking (400) | The adapter repeats the call once without it ([models](index.md)) |

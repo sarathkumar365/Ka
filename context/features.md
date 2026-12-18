@@ -91,8 +91,9 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 
 - **Status:** done on branch `model-picker` (send-back `cf22332`, `6990c58`; per-chat thinking
   level in the picker `84965c9` to `89b9ccc`); flow doc `flows/models/index.md`. Split on
-  2026-12-18: the live display moved to F-008. Not yet seen working in a live chat: the Task 9
-  live check (no effort chosen) got no thinking back from the model at all (KA-055).
+  2026-12-18: the live display moved to F-008. Not yet seen working in a live chat: two Task 9
+  live checks (no field sent, then `medium` asked by name after `ac87fe6`) got no thinking back
+  from terra on short tool steps (KA-055).
 - **What was built (OpenRouter chat completions, not the Responses API):**
   - Each reply's `reasoning_details` and answering `model` are stored with the assistant message
     and sent back unchanged on the next call of the loop, to the same model only; a fallback's
