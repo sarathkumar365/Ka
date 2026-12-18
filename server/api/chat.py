@@ -14,7 +14,6 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 
 from server.agent.adapters import AdapterError
 from server.agent.loop import Event, run_turn
-from server.agent.routing import ModelChoice
 from server.agent.tools import PendingWrite, ToolContext
 from server.config import Effort
 from server.finance.store import CsvFinanceStore
@@ -40,7 +39,7 @@ class ChatBody(BaseModel):
     client_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{8,64}$")
 
     # the picker's choice for this chat; ignored while the picker is off (api/models.py)
-    model: str | None = None
+    model: str | None = Field(default=None, max_length=200)
     effort: Effort | None = None
 
     @field_validator("text")
@@ -109,11 +108,6 @@ def chat(body: ChatBody, request: Request):
                 if a is None or a.conversation_id not in (None, body.conversation_id):
                     raise HTTPException(404, "no such attachment")
                 refs.append({"id": a.id, "kind": a.kind, "name": a.name})
-        choice = requested_choice(
-            cfg, state.catalog,
-            probe.chat_choice(body.conversation_id) if body.conversation_id else ModelChoice(None, None),
-            body.model, body.effort,
-        )  # fmt: skip
         user: dict = {"role": "user", "content": body.text}
         if refs:  # references only; the model copy adds the files (server/attachments)
             user["attachments"] = refs
@@ -121,7 +115,10 @@ def chat(body: ChatBody, request: Request):
         try:
             conv_id, _ = probe.start_turn(
                 body.conversation_id, user, body.client_id, body.attachments, datetime.now(),
-                MAX_TURNS, choice,
+                MAX_TURNS,
+                lambda stored: requested_choice(
+                    cfg, state.catalog, stored, body.model, body.effort
+                ),
             )  # fmt: skip
         except TurnBusy:
             raise HTTPException(409, "a turn is already running in this conversation") from None

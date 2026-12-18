@@ -1,5 +1,6 @@
 import logging
 import os
+from dataclasses import dataclass
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, Literal
@@ -41,6 +42,14 @@ RENAMED_MODELS = {
 }
 # OpenRouter's documented way to turn thinking off is effort "none"; "off" reads better in YAML.
 Effort = Literal["none", "minimal", "low", "medium", "high", "xhigh", "max"]
+
+
+@dataclass(frozen=True)
+class ModelChoice:
+    """What the owner picked for one chat; None means the configured default."""
+
+    model: str | None
+    effort: str | None
 
 
 class ModelConfig(BaseModel):

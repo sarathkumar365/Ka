@@ -126,3 +126,22 @@ def test_too_long_text_message(client):
         "Value error, That message is too long (8,000 characters at most). "
         "Attach it as a file instead."
     )
+
+
+def test_choice_without_tools_or_zdr_is_not_offered(cfg, make_client, catalog, caplog):
+    catalog.zdr[GLM] = []  # no ZDR endpoint at all
+    catalog.models[SONNET]["supported_parameters"] = ["max_tokens"]  # cannot call tools
+    zdr_cfg = cfg.model_copy(
+        update={"models": {"chat": cfg.models["chat"].model_copy(update={"zdr": True})}}
+    )
+    zdr_cfg._routing = cfg._routing
+    from server.api.models import offered_models
+
+    with caplog.at_level("INFO"):
+        assert [c.id for c in offered_models(zdr_cfg, catalog)] == [TERRA, KIMI]
+    assert "z-ai/glm-5.3" in caplog.text and "anthropic/claude-sonnet-5.5" in caplog.text
+    assert [c.id for c in offered_models(cfg, catalog)] == [TERRA, KIMI, GLM]  # tools only
+
+
+def test_model_id_over_200_characters_422(client):
+    assert send(client, model="m" * 201).status_code == 422

@@ -4,7 +4,6 @@ import logging
 import os
 import threading
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
 
 from server.config import JOB_CATEGORY, Config, ConfigError, ModelConfig, ModelMode
 
@@ -15,14 +14,6 @@ log = logging.getLogger(__name__)
 
 NO_SERVER = "no local model server found; start one or set models.local"
 SERVE_JOBS = tuple(job for job in JOB_CATEGORY if job != "eval_judge")  # the judge stays vendor
-
-
-@dataclass(frozen=True)
-class ModelChoice:
-    """What the owner picked for one chat; None means the configured default."""
-
-    model: str | None
-    effort: str | None
 
 
 class RoutingStatus:

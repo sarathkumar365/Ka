@@ -6,12 +6,13 @@ import json
 import re
 import secrets
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Literal
 
-from server.agent.routing import ModelChoice
+from server.config import ModelChoice
 
 from .migrations import migrate
 
@@ -217,10 +218,11 @@ class Db:
         attachment_ids: list[str],
         now: datetime,
         max_turns: int,
-        choice: ModelChoice | None = None,
+        choice: Callable[[ModelChoice], ModelChoice | None] | None = None,
     ) -> tuple[str, int]:
         """Claim a turn in one transaction: the chat (made when conv_id is None), its model
-        choice (when the request carried one), the user message, its files and the
+        choice (`choice` gets the stored one and returns what to store, or None to leave it; it
+        runs inside the claim, so two tabs cannot merge from a stale read), the user message, its files and the
         running-turn row. Any refusal leaves nothing behind.
         Raises TurnBusy, TooManyTurns, DuplicateMessage or KeyError."""
         if self.conn.in_transaction:
@@ -249,10 +251,10 @@ class Db:
                     "insert into conversations (id, started_at, user_id) values (?, ?, ?)",
                     (conv_id, now.isoformat(), self.user_id),
                 )
-            if choice is not None:
+            if choice is not None and (picked := choice(self.chat_choice(conv_id))) is not None:
                 self.conn.execute(
                     "update conversations set model=?, effort=? where id=? and user_id=?",
-                    (choice.model, choice.effort, conv_id, self.user_id),
+                    (picked.model, picked.effort, conv_id, self.user_id),
                 )
             message_id = self._insert_message(conv_id, message, now, client_id=client_id)
             if self._link_attachments(attachment_ids, conv_id, message_id):

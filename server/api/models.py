@@ -1,12 +1,14 @@
 """GET /api/models: what the chat picker offers. The rules for a stored choice live here too."""
 
+import logging
+
 from fastapi import APIRouter, HTTPException, Request
 
-from server.agent.routing import ModelChoice
-from server.config import Config
+from server.config import Config, ModelChoice
 from server.integrations.openrouter_catalog import Capabilities, Catalog
 
 router = APIRouter()
+log = logging.getLogger(__name__)
 
 
 def picker_enabled(cfg: Config) -> bool:
@@ -29,15 +31,27 @@ def default_model(cfg: Config, catalog: Catalog) -> Capabilities | None:
 
 
 def offered_models(cfg: Config, catalog: Catalog) -> list[Capabilities]:
-    """The default first, then each configured choice the catalogue knows (only the default
-    when the picker is off)."""
+    """The default first, then each configured choice the catalogue knows that takes tools (and,
+    with zdr on the chat model, has a zero-data-retention endpoint). Only the default when the
+    picker is off."""
     default = default_model(cfg, catalog)
     if default is None:
         return []
     if not picker_enabled(cfg):
         return [default]
-    known = (catalog.capabilities(m) for m in cfg.models["chat"].choices)
-    return [default, *(c for c in known if c is not None and c.id != default.id)]
+    chat = cfg.models["chat"]
+    kept = [default]
+    for model_id in chat.choices:
+        cap = catalog.capabilities(model_id)
+        if cap is None or cap.id == default.id:
+            continue
+        if not cap.tools:
+            log.info("choice %s not offered: the model takes no tools", model_id)
+        elif chat.zdr and not cap.zdr_ok:
+            log.info("choice %s not offered: no zero-data-retention endpoint with tools", model_id)
+        else:
+            kept.append(cap)
+    return kept
 
 
 def effective_choice(cfg: Config, catalog: Catalog, stored: ModelChoice) -> ModelChoice:
@@ -53,7 +67,7 @@ def effective_choice(cfg: Config, catalog: Catalog, stored: ModelChoice) -> Mode
 
 def requested_choice(
     cfg: Config, catalog: Catalog, stored: ModelChoice, model: str | None, effort: str | None
-) -> ModelChoice | None:
+) -> ModelChoice | None:  # called inside the turn claim, with the choice stored at that moment
     """What to store for a request that names a model or effort, or None when it names neither
     or the picker is off (then both fields are ignored). A new model keeps the effort only if
     it lists it; otherwise the chat goes back to that model's default."""
