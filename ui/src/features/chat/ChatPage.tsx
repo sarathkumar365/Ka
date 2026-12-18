@@ -14,7 +14,7 @@ import { Feedback } from './Feedback'
 import { Entity } from './Entity'
 import { entityMode } from './entityStyle'
 import { Markdown } from './Markdown'
-import { changes, NO_CHOICE, type Choice } from './modelChoice'
+import { afterSend, changes, NO_CHOICE, type Choice } from './modelChoice'
 import { ModelPicker } from './ModelPicker'
 import { initialState, pendingReply, reduce, type ChatItem, type Phase } from './state'
 import { ThinkingRing } from './ThinkingRing'
@@ -167,21 +167,21 @@ export function ChatPage() {
       dispatch({ type: 'send', text, attachments })
       const ctl = new AbortController()
       abort.current = ctl
-      const sent = choice
+      const sent = models ? changes(models, stored, choice) : {}
       streamChat(
         {
           conversation_id: state.conversationId,
           text,
           client_id: newClientId(),
           ...(attachments.length ? { attachments: attachments.map((a) => a.id) } : {}),
-          ...(models ? changes(models, stored, sent) : {}),
+          ...sent,
         },
         (e) => {
           if (e.type === 'answer') live.current = true
           if (e.type === 'conversation') {
             loaded.current = e.id
             adoptFiles(e.id)
-            setStored(sent) // the turn claim saved it with the message
+            setStored(afterSend(stored, sent)) // the turn claim saved it with the message
           }
           dispatch(e)
           if (e.type === 'conversation' && !state.conversationId) nav(`/chat/${e.id}`, { replace: true })

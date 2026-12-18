@@ -18,6 +18,7 @@ export function ModelPicker({
   disabled: boolean
 }) {
   const [open, setOpen] = useState(false)
+  if (open && disabled) setOpen(false) // a turn started: the sheet must not pop back after it
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
@@ -38,7 +39,7 @@ export function ModelPicker({
       >
         {chipLabel(now.model, now.effort)}
       </button>
-      {open && !disabled && (
+      {open && (
         <>
           <button className="scrim" data-open="true" aria-label="Close model picker" onClick={() => setOpen(false)} />
           <div className="sheet" role="dialog" aria-label="Model">
@@ -51,7 +52,7 @@ export function ModelPicker({
                     type="button"
                     className="sheet-name"
                     aria-pressed={picked}
-                    onClick={() => !picked && onChange(pickModel(list.models, m.id))}
+                    onClick={() => !picked && onChange(pickModel(list, m.id))}
                   >
                     <span>{m.name}</span>
                     {m.vision && (

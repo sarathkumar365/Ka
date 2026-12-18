@@ -78,20 +78,22 @@ def requested_choice(
     cfg: Config, catalog: Catalog, stored: ModelChoice, model: str | None, effort: str | None
 ) -> ModelChoice | None:  # called inside the turn claim, with the choice stored at that moment
     """What to store for a request that names a model or effort, or None when it names neither
-    or the picker is off (then both fields are ignored). A new model keeps the effort only if
-    it lists it; otherwise the chat goes back to that model's default."""
+    or the picker is off (then both fields are ignored). A switch to another model with no
+    effort goes back to that model's default; the same model again keeps the level."""
     if not picker_enabled(cfg) or (model is None and effort is None):
         return None
     offered = {c.id: c for c in offered_models(cfg, catalog)}
     if model is not None and model not in offered:
         raise HTTPException(422, "That model is not offered.")
     current = effective_choice(cfg, catalog, stored)
+    default = default_model(cfg, catalog)
     chosen_id = model if model is not None else current.model
-    chosen = offered.get(chosen_id) or default_model(cfg, catalog)
+    chosen = offered.get(chosen_id) or default
     if effort is not None and effort not in chosen.efforts:
         raise HTTPException(422, "That model does not take this thinking level.")
-    kept = effort if effort is not None else current.effort
-    return ModelChoice(chosen_id, kept if kept in chosen.efforts else None)
+    switched = chosen.id != (offered.get(current.model) or default).id
+    kept = effort if effort is not None else None if switched else current.effort
+    return ModelChoice(chosen_id, kept)
 
 
 @router.get("/models")

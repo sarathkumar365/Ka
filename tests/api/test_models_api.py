@@ -58,6 +58,18 @@ def test_choice_saved_with_turn(client):
     assert (got["model"], got["effort"]) == (GLM, None)
 
 
+def test_model_switch_resets_effort(client):
+    send(client, model=TERRA, effort="high")
+    cid = conversation(client)["id"]
+    send(client, conversation_id=cid, model=KIMI)  # kimi lists high too: still its own default
+    got = conversation(client)
+    assert (got["model"], got["effort"]) == (KIMI, None)
+    send(client, conversation_id=cid, effort="low")
+    send(client, conversation_id=cid, model=KIMI)  # the same model again keeps the level
+    got = conversation(client)
+    assert (got["model"], got["effort"]) == (KIMI, "low")
+
+
 def test_unknown_model_422(client, db):
     r = send(client, model="example/not-offered")
     assert r.status_code == 422 and r.json()["detail"] == "That model is not offered."
