@@ -123,6 +123,10 @@ class OpenAICompatAdapter:
         effort = self.reasoning
         if effort == "none" and caps and not caps.can_turn_off and self.provider == "openrouter":
             effort = None
+        # no effort: ask for the model's own default by name, so what the picker shows is what is
+        # asked; OpenRouter may otherwise leave thinking off
+        if effort is None and caps and caps.default_effort and self.provider == "openrouter":
+            effort = caps.default_effort
         kwargs = {
             "model": self.model, "messages": messages,
             self.limit_key: output_budget(effort, caps, self.max_output_tokens),

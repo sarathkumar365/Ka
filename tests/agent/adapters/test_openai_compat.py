@@ -246,6 +246,17 @@ def test_effort_sent_as_reasoning_object_with_its_budget():
     assert fake.last["max_tokens"] == 40000
 
 
+def test_no_effort_asks_for_the_models_default_explicitly():
+    terra = caps(efforts=("high", "medium", "low"), default_effort="medium")
+    fake = FakeClient([good()])
+    or_adapter(fake, capabilities=lambda _id: terra).complete([], [])
+    assert fake.last["extra_body"]["reasoning"] == {"effort": "medium"}
+    assert fake.last["max_tokens"] == 16000
+    unknown = FakeClient([good()])
+    or_adapter(unknown).complete([], [])
+    assert "reasoning" not in unknown.last.get("extra_body", {})
+
+
 def test_budget_capped_by_model():
     assert output_budget("max", caps(max_completion_tokens=32000), 8000) == 32000
     assert output_budget(None, caps(default_effort="medium"), 8000) == 16000
