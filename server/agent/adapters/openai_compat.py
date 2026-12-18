@@ -29,13 +29,9 @@ BUDGET = {
 def output_budget(effort: str | None, caps: Capabilities | None, configured: int) -> int:
     """Output limit for one call. No effort sent means the model's own default effort applies;
     nothing known about the effort means the configured limit. A configured limit above the
-    table wins."""
+    table wins. A model's own limit caps either."""
     row = effort or (caps.default_effort if caps else None)
-    if row is None:
-        return configured
-    wanted = BUDGET[row]
-    if configured > wanted:
-        return configured
+    wanted = max(BUDGET[row], configured) if row else configured
     limit = caps.max_completion_tokens if caps else None
     return min(wanted, limit) if limit else wanted
 

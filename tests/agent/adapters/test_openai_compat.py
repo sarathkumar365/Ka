@@ -251,6 +251,7 @@ def test_budget_capped_by_model():
     assert output_budget(None, caps(default_effort="medium"), 8000) == 16000
     assert output_budget("low", None, 20000) == 20000
     assert output_budget(None, None, 900) == 900
+    assert output_budget("low", caps(max_completion_tokens=12000), 20000) == 12000
 
 
 def test_fallback_without_effort_left_out():

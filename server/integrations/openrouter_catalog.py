@@ -11,12 +11,15 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import get_args
 
 import httpx
 
-from server.config import Config
+from server.config import Config, Effort
 
 log = logging.getLogger(__name__)
+
+EFFORT_WORDS = frozenset(get_args(Effort))
 
 BASE = "https://openrouter.ai/api/v1"
 TIMEOUT = 20.0
@@ -119,7 +122,9 @@ class Catalog:
         if rec is None:
             return None
         reasoning = rec.get("reasoning") or {}
-        efforts = tuple(reasoning.get("supported_efforts") or ())
+        # a word Ka has no row for cannot be offered or budgeted
+        efforts = tuple(e for e in reasoning.get("supported_efforts") or () if e in EFFORT_WORDS)
+        default = reasoning.get("default_effort")
         endpoints = self.zdr.get(model_id, [])
         zdr_tools = [e for e in endpoints if "tools" in e.get("supported_parameters", [])]
         limits = [e["max_completion_tokens"] for e in endpoints if e.get("max_completion_tokens")]
@@ -130,7 +135,7 @@ class Catalog:
             vision="image" in rec.get("architecture", {}).get("input_modalities", []),
             tools="tools" in rec.get("supported_parameters", []),
             efforts=efforts,
-            default_effort=reasoning.get("default_effort"),
+            default_effort=default if default in EFFORT_WORDS else None,
             can_turn_off=bool(reasoning) and not reasoning.get("mandatory") and "none" in efforts,
             zdr_ok=bool(zdr_tools),
             max_completion_tokens=max(limits) if limits else fallback,

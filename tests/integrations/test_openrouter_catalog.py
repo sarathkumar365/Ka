@@ -158,3 +158,13 @@ def test_corrupt_file_loads_as_empty(path, text):
     cat = Catalog(path)
     cat.load()
     assert cat.capabilities("z-ai/glm-5.3") is None and cat.is_stale(datetime.now(UTC))
+
+
+def test_unknown_effort_words_are_dropped(path):
+    cat = Catalog(path, fetch=recorded)
+    cat.refresh(["z-ai/glm-5.3"])
+    cat.models["z-ai/glm-5.3"]["reasoning"] |= {
+        "supported_efforts": ["max", "turbo", "low"], "default_effort": "turbo",
+    }  # fmt: skip
+    cap = cat.capabilities("z-ai/glm-5.3")
+    assert cap.efforts == ("max", "low") and cap.default_effort is None

@@ -20,7 +20,7 @@ flowchart LR
 ## Model call (`server/agent/adapters/openai_compat.py`)
 
 - **Effort:** `OpenAICompatAdapter.reasoning` is the effort word. OpenRouter gets `reasoning: {effort}` in `extra_body`; OpenAI itself gets the top-level `reasoning_effort` (and the old drop-and-remember on a refusal). `none` goes only to a model whose capabilities say `can_turn_off`; on OpenRouter a model that cannot is sent no reasoning field and thinks at its default. Unknown capabilities send it as before.
-- **Output budget (`output_budget`):** none, minimal, low 8000; medium 16000; high 40000; xhigh, max 64000. Capped at the model's `max_completion_tokens`. A configured `max_output_tokens` above that row wins. No effort sent uses the model's `default_effort` row; no effort and no default means the configured limit, unchanged. It goes out under the provider's usual key (`max_tokens`, or `max_completion_tokens` on OpenAI).
+- **Output budget (`output_budget`):** none, minimal, low 8000; medium 16000; high 40000; xhigh, max 64000. A configured `max_output_tokens` above that row wins. The result is capped at the model's `max_completion_tokens` when known. No effort sent uses the model's `default_effort` row; no effort and no default means the configured limit, unchanged. It goes out under the provider's usual key (`max_tokens`, or `max_completion_tokens` on OpenAI).
 - **Fallbacks (`usable_fallbacks`):** a fallback is left out of `models` when the effort is not in its efforts (`none` also needs `can_turn_off`) or the request holds an `image_url` part and it lacks vision. A model with no efforts listed or not in the catalogue stays. No fallback left: no `models` list and no `allow_fallbacks`.
 - **Reply:** `Reply.model` is the model that answered (`resp.model`, empty if absent), `Reply.reasoning_details` the opaque thinking blocks (none becomes `None`), `Usage.reasoning_tokens` comes from `completion_tokens_details`. The text of the thinking is never read.
 - **Retry without thinking:** when a request carried `reasoning_details` on any message and the provider answers a 400, the call repeats once with that key removed from every message (the caller's history is not changed). A second failure is an `AdapterError` with the type and field name only.
@@ -37,4 +37,7 @@ Chat model `z-ai/glm-5.3` (efforts max, high, low) with fallbacks `anthropic/cla
 | Every fallback filtered out | Single-model request, no provider fallback flags |
 | 400 after earlier turns carried `reasoning_details` | One retry without them; a second 400 fails with the safe message |
 | 400 with no thinking in the request | Fails at once, as before |
-| Model unknown to the catalogue | No filtering, configured output limit |
+| Model unknown to the catalogue | No filtering and no cap; budget is the effort's row (or the configured limit, whichever is larger), and the configured limit when no effort is set |
+| Catalogue effort word outside the seven | Dropped on read, so it is never offered or budgeted |
+
+Interview questions: [models.interview.md](../interview/models.interview.md)
