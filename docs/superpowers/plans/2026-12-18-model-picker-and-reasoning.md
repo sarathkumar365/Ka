@@ -19,6 +19,9 @@
 - Catalogue file: `<data repo>/local/model_catalog.json`; refreshed at start when older than 24 hours, then every 24 hours.
 - Thinking content never goes to the UI or to traces; traces get `reasoning_tokens` only.
 - UI error copy, exact: unknown failure `Something went wrong. Try again.`; network failure `Connection lost.`; chat text over limit `That message is too long (8,000 characters at most). Attach it as a file instead.`
+- Root fixes only (owner, 2026-12-18): change the existing flow where the behaviour lives, never wrap it or add a side path. No shims, no special cases that bypass a flow, no leftover dead code. When a task finds the plan's approach fights an existing flow, it stops and records a ruling instead of patching around it.
+- Before each task edits code, list the files and callers it affects (`AGENTS.md`), and check them against the flow docs below.
+- Every task updates each flow doc it changes, in the same commit, using the `flow-docs` skill: summary, diagram, worked example and failure cases stay true. Flows this plan touches: `ask-question.md` (loop, adapters, store), `config.md` (config, routing, adapters), `chat/index.md`, `attachments/model.md`, `tracing.md`, `toolkits.md` (where it describes the loop), `voice/index.md` and `attachments/failures.md` (error copy), plus the new `models.md`. `context/index.md` gets the `models` row and updated source lists.
 - Repo rules (`AGENTS.md`): flow doc in the same commit as the flow change (`flow-docs` skill); one test per risky behaviour; tracker entries with commit hashes; no personal data in fixtures.
 
 ## Review Focus
@@ -71,7 +74,7 @@
 - [ ] **Step 2: Run** `uv run pytest tests/test_config.py -q`. Expected: the three new tests FAIL.
 - [ ] **Step 3: Implement.** Remove every remaining `vision` read except `sees_images`, which Task 6 rewrites; until then `sees_images` returns False for a missing attribute (no crash between tasks).
 - [ ] **Step 4: Run** `uv run pytest -q`. Expected: all pass (fix fixtures that set `vision`).
-- [ ] **Step 5: Commit** `feat(config): OpenRouter effort words, chat choices; vision comes from the catalogue`, with the config section of `context/flows/models.md`. Remove `vision` from the owner's private `config.yaml` only at merge time (Task 9), not in this branch.
+- [ ] **Step 5: Commit** `feat(config): OpenRouter effort words, chat choices; vision comes from the catalogue`, with the config section of `context/flows/models.md` and `context/flows/config.md`. Remove `vision` from the owner's private `config.yaml` only at merge time (Task 9), not in this branch.
 
 ### Task 3: Adapter: thinking, answering model, budget, fallbacks
 
@@ -97,7 +100,7 @@
 - [ ] **Step 2: Run** `uv run pytest tests/agent/test_openai_compat.py -q`. Expected: new tests FAIL.
 - [ ] **Step 3: Implement.** Read `reasoning_details` via `getattr(msg, "reasoning_details", None)` falling back to `msg.model_extra`; `resp.model` for `Reply.model`. `has_images`: any message content part of type `image_url`. Drop `max_tokens` key choice logic unchanged (`limit_key`).
 - [ ] **Step 4: Run** `uv run pytest -q`. Expected: all pass.
-- [ ] **Step 5: Commit** `feat(adapter): return thinking and answering model; effort budget and fallback filter`, with the model-call section of `context/flows/models.md`.
+- [ ] **Step 5: Commit** `feat(adapter): return thinking and answering model; effort budget and fallback filter`, with the model-call section of `context/flows/models.md`, `context/flows/ask-question.md` (adapter step) and `context/flows/config.md` (adapter fields).
 
 ### Task 4: Loop stores thinking; model copy sends it to the same model only
 
@@ -118,7 +121,7 @@
 - [ ] **Step 2: Run** `uv run pytest tests/agent/test_loop_reasoning.py -q`. Expected: FAIL.
 - [ ] **Step 3: Implement.** Store `model` always (even empty) and `reasoning_details` only when present. `run_turn` passes `call_model` through; chat passes the chosen model (Task 6); other callers pass `adapter.model` when it has one.
 - [ ] **Step 4: Run** `uv run pytest -q`. Expected: all pass.
-- [ ] **Step 5: Commit** `fix(loop): keep each reply's thinking and send it back to the same model` with the send-back section of `context/flows/models.md`, `context/flows/chat/index.md`, and KA-034 updated in `context/issues/tracker.md` (send-back part fixed, this commit).
+- [ ] **Step 5: Commit** `fix(loop): keep each reply's thinking and send it back to the same model` with the send-back section of `context/flows/models.md`, `context/flows/ask-question.md` (what is stored and what the model copy holds), `context/flows/toolkits.md` if it describes the stored assistant message, `context/flows/chat/index.md`, and KA-034 updated in `context/issues/tracker.md` (send-back part fixed, this commit).
 
 ### Task 5: Per-chat choice: store, validation and API
 
@@ -143,7 +146,7 @@
 - [ ] **Step 2: Run** `uv run pytest tests/api/test_models_api.py tests/store/test_chat_choice.py -q`. Expected: FAIL.
 - [ ] **Step 3: Implement.** The app holds one `Catalog` on `app.state.catalog` (Task 6 starts its refresh). Validation order: enabled → model offered → effort listed.
 - [ ] **Step 4: Run** `uv run pytest -q`. Expected: all pass.
-- [ ] **Step 5: Commit** `feat(models): per-chat model and thinking choice, stored and validated` with the API section of `context/flows/models.md` and `context/flows/chat/index.md`.
+- [ ] **Step 5: Commit** `feat(models): per-chat model and thinking choice, stored and validated` with the API section of `context/flows/models.md`, `context/flows/chat/index.md` and `context/flows/ask-question.md` (turn claim stores the choice).
 
 ### Task 6: Wiring: chosen adapter, images, catalogue refresh, traces
 
@@ -159,7 +162,7 @@
 - [ ] **Step 2: Run** those files. Expected: FAIL.
 - [ ] **Step 3: Implement.** Refresh: an asyncio task in the lifespan, `await asyncio.to_thread(catalog.refresh, ids)` when stale, then sleep 24 h in a loop; cancelled on shutdown.
 - [ ] **Step 4: Run** `uv run pytest -q` and `uv run ruff check .`. Expected: all pass, clean.
-- [ ] **Step 5: Commit** `feat(models): chat uses the chosen model; images and traces follow it; daily catalogue refresh` with `context/flows/models.md`, `context/flows/attachments/` (vision source), `context/flows/tracing.md`.
+- [ ] **Step 5: Commit** `feat(models): chat uses the chosen model; images and traces follow it; daily catalogue refresh` with `context/flows/models.md`, `context/flows/config.md` (routing builds the chosen adapter), `context/flows/attachments/model.md` (vision source), `context/flows/tracing.md`, and the `models` row's source list in `context/index.md`.
 
 ### Task 7: Readable UI errors everywhere
 
@@ -174,7 +177,7 @@
 - [ ] **Step 2: Run** `cd ui && npx vitest run src/lib/api.test.ts`. Expected: FAIL.
 - [ ] **Step 3: Implement** and replace every user-visible `err.message`, `String(...)` of an error, and raw JSON in `features/` with `errorText(err)`. Grep check: `grep -rn "err.message\|String(detail)" ui/src --include=*.tsx --include=*.ts | grep -v test` returns nothing.
 - [ ] **Step 4: Run** `cd ui && npx vitest run && npx tsc -b && npm run lint`. Expected: pass, no new warnings.
-- [ ] **Step 5: Commit** `fix(ui): every error shows readable copy, never a developer message`, with a new tracker issue for the `[object Object]` bug marked fixed in the same commit and the error section of `context/flows/chat/index.md`.
+- [ ] **Step 5: Commit** `fix(ui): every error shows readable copy, never a developer message`, with a new tracker issue for the `[object Object]` bug marked fixed in the same commit and the error copy in every flow doc that names a UI error (`chat/index.md`, `voice/index.md`, `attachments/failures.md`).
 
 ### Task 8: Model picker in the chat
 
