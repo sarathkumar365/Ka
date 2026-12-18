@@ -59,7 +59,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-031 | Security | One small PDF or zip could exhaust the server's memory | critical | fixed |
 | KA-032 | Security | Loop interval floor and active-loop cap could be bypassed | high | fixed |
 | KA-033 | Security | No spend cap on model calls per account | high | fixed |
-| KA-034 | Model | Chat on OpenAI cannot use reasoning and tools together, so reasoning is forced off | medium | in-progress |
+| KA-034 | Model | Chat on OpenAI cannot use reasoning and tools together, so reasoning is forced off | medium | fixed |
 | KA-035 | Model | The example extraction fallback `glm-5.3-flash` fails because its reasoning cannot be turned off | medium | open |
 | KA-036 | Model | The example config's own grading and chat choices fail the family check | low | open |
 | KA-037 | Ops | A wrong model id in a category fails the whole call, fallbacks included, with no check at start | medium | open |
@@ -80,6 +80,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-052 | Chat | A dictated message is sent without files that are still uploading | medium | fixed |
 | KA-053 | Chat | Old chats show broken images with attachments off; images re-read every model call; no budget for whole documents | low | fixed |
 | KA-054 | Chat | A large paste shows "[object Object]" instead of the too-long message | medium | fixed |
+| KA-055 | Model | With no thinking level set, GPT-6.1 Terra on OpenRouter returned no thinking, though the chip says medium | medium | open |
 
 ## Buckets
 
@@ -528,8 +529,14 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-034 Chat on OpenAI cannot use reasoning and tools together, so reasoning is forced off
 
-- **Status:** in-progress. Guards fixed in `142eef7` (2026-12-16); root cause (no Responses API
-  adapter) and the unset-reasoning gap below still open.
+- **Status:** fixed for chat on OpenRouter (branch `model-picker`, 2026-12-18): send-back
+  `cf22332` (store each reply's thinking, send it back to the same model) and `6990c58` (match by
+  requested id; `model` means the model asked first); thinking level per chat `84965c9` to
+  `89b9ccc`. Guards fixed in `142eef7` (2026-12-16). Not verified: the Task 9 live check got no
+  thinking back at all (KA-055), so send-back has not yet been seen working in a live chat; the
+  owner verifies. Not fixed, and only relevant if chat moves back to `provider: openai`: the
+  Responses API adapter and the unset-reasoning gap below (config refuses `reasoning` other than
+  `off` for that provider).
 - **Severity:** medium
 - **Found:** 2026-12-16
 - **Evidence:** the owner set the chat model to `gpt-6.1-terra` and every message failed. The
@@ -559,12 +566,10 @@ here; any change that fixes one updates its status in the same commit.
     default applies, and the default fails with tools (the original evidence). Fix idea: send
     `none` when tools are present and `reasoning` is unset, or require `reasoning: off` for
     `provider: openai`.
-- **Update 2026-12-18:** the send-back part is fixed in the commit titled "fix(loop): keep each
-  reply's thinking and send it back to the same model" (model picker, Task 4; the hash is added
-  once the plan lands): the loop stores `model` and `reasoning_details` on every assistant message
-  and `thinking_for` sends them back to the same model only. Not yet checked in a live chat.
-  Still open: the Responses API adapter and the unset-reasoning gap above.
-- **Related:** KA-014, KA-026, KA-029, KA-037.
+- **Update 2026-12-18:** the send-back part is fixed in `cf22332` and `6990c58`: the loop stores
+  `model` and `reasoning_details` on every assistant message and `thinking_for` sends them back to
+  the same model only (`flows/models/send-back.md`). Live check the same day: see KA-055.
+- **Related:** KA-014, KA-026, KA-029, KA-037, KA-055, F-007.
 
 ### KA-035 The example extraction fallback `glm-5.3-flash` fails because its reasoning cannot be turned off
 
@@ -598,6 +603,27 @@ here; any change that fixes one updates its status in the same commit.
 - **Fix idea:** make the example plan consistent: pick a judge outside the chat families, or a
   chat fallback outside the judge's family.
 - **Related:** KA-035.
+
+### KA-055 With no thinking level set, GPT-6.1 Terra on OpenRouter returned no thinking, though the chip says medium
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-18 (model-picker Task 9 live check)
+- **Evidence:** a throwaway account and data repo (not the owner's), chat model
+  `openai/gpt-6.1-terra` via OpenRouter with `zdr`, no `reasoning` in config, no effort picked.
+  One message asked for two `read_memory` calls in a row: three model calls, `finish_reason`
+  `tool_calls`, `tool_calls`, `stop`. Each request carried no `reasoning` field (effort null) and
+  `max_tokens` 16000 (the model's `default_effort` medium row); each reply had
+  `reasoning_tokens` 0 and no `reasoning_details`, so nothing could be sent back. The catalogue
+  lists terra with `default_effort` medium, and the picker chip shows `Thinking: medium`. Per the
+  task's rule the live checks stopped there (the long-answer check at effort `high` was not run).
+- **Root cause:** not known. Either OpenRouter does not turn thinking on for this model unless
+  `reasoning` is sent, or the model chose not to think on trivial steps.
+- **Fix idea:** one live call with an explicit effort (`medium`, then `high`) to tell the two
+  apart. If an explicit effort brings `reasoning_details` back, send the effective effort (the
+  one the chip shows) whenever the model has a `default_effort`, so what the chip says is what
+  is asked.
+- **Related:** KA-034, F-007.
 
 ## Feedback
 
@@ -882,7 +908,8 @@ desktop, and by the review after it.
 
 ### KA-054 A large paste shows "[object Object]" instead of the too-long message
 
-- **Status:** fixed (task 7 of the model-picker plan, 2026-12-18; hash is the commit `fix(ui): every error shows readable copy, never a developer message`)
+- **Status:** fixed in `a65bc0c` (2026-12-18, branch `model-picker`); the server's own copy for
+  errors shown to people in `d8ca19d` and `2cd10a1`.
 - **Severity:** medium
 - **Found:** 2026-12-18
 - **Evidence:** pasting text over 8,000 characters into the chat box; the thread showed

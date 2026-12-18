@@ -14,7 +14,7 @@ flowchart LR
 
 ## What is stored (`server/agent/loop.py`)
 
-Every assistant message the loop saves, from every caller (chat, loops, `ka chat`), gets `model` (`Reply.model`, the model that answered; empty when the adapter does not say). The adapter maps the provider's answering name back to the id Ka asked for, the chosen model or a fallback sent in that call, matching exactly or the catalogue's dated `canonical_slug` (`openai/gpt-6.1-terra-20261026` becomes `openai/gpt-6.1-terra`); a name matching neither is kept and logged once and, only when the reply had any, `reasoning_details` exactly as returned. The tool-call message and the final answer both carry them. The "stopped after N tool calls" message has no reply, so it stores no `model`. The UI items (`to_items`), search rows and nightly extraction read only `role`, `content` and `tool_calls`; the trace input (`TracedAdapter`) drops `reasoning_details`, so the thinking never reaches the UI or a trace.
+Every assistant message the loop saves, from every caller (chat, loops, `ka chat`), gets `model` and, only when the reply had any, `reasoning_details` exactly as returned. `model` is `Reply.model`, the model that answered (empty when the adapter does not say). The adapter maps the provider's answering name back to the id Ka asked for (the chosen model or a fallback sent in that call), matching exactly or by the catalogue's dated `canonical_slug` (`openai/gpt-6.1-terra-20261026` becomes `openai/gpt-6.1-terra`); a name matching neither is kept as is and logged once. The tool-call message and the final answer both carry them. The "stopped after N tool calls" message has no reply, so it stores no `model`. The UI items (`to_items`), search rows and nightly extraction read only `role`, `content` and `tool_calls`; the trace input (`TracedAdapter`) drops `reasoning_details`, so the thinking never reaches the UI or a trace.
 
 ## What is sent (`context.thinking_for`)
 
@@ -28,6 +28,7 @@ Chat model `m1`, two tool calls then an answer. Call 1 sends no thinking; call 2
 
 | Case | Result |
 |---|---|
+| Reply has no `reasoning_details` | Nothing stored, nothing sent; seen live 2026-12-18 on terra with no effort set ([KA-055](../../issues/tracker.md)) |
 | Reply has no `model` | Stored with `model: ""`; its thinking is never sent |
 | Adapter has no `model` | Asked model is empty: no thinking is sent |
 | Provider refuses the thinking (400) | The adapter repeats the call once without it ([models](index.md)) |

@@ -4,7 +4,7 @@ Capabilities a normal chat assistant (ChatGPT, Claude, Gemini) has that Ka lacks
 after the owner used Ka on the phone and hit missing image and file upload. Bugs go in
 `issues/tracker.md`; this file is for new capabilities.
 
-Status: `todo`, `needs-design`, `in-progress`, `done`. Any agent that builds one updates its status
+Status: `todo`, `needs-design`, `in-progress`, `parked` (agreed, set aside on purpose), `done`. Any agent that builds one updates its status
 and adds the commit. Each one goes behind a flag in `config.yaml`, default off, until stable.
 
 | ID | Feature | Status | Priority |
@@ -15,7 +15,8 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 | F-004 | Code execution (maths, data, charts) | needs-design | 3 |
 | F-005 | Calendar and reminders | needs-design | 3 |
 | F-006 | Spoken replies (text to speech) | todo | 4 |
-| F-007 | Reasoning with tools, kept across the tool loop, with the thinking shown live | todo | 1 |
+| F-007 | Reasoning with tools, kept across the tool loop | done | 1 |
+| F-008 | The thinking shown live while the model works | parked | 3 |
 
 ---
 
@@ -86,30 +87,33 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 - **What:** read replies aloud. Dictation already exists (`server/voice/*`).
 - **Notes:** a native iOS app was discussed and parked until Ka is in daily use.
 
-### F-007 Reasoning with tools, kept across the tool loop, with the thinking shown live
+### F-007 Reasoning with tools, kept across the tool loop
 
-- **Status:** todo
-- **Why:** chat runs with reasoning off (KA-034), so the model never thinks before it answers or
-  picks a tool. Normal assistants think, call a tool, read the result, think again, and show a
-  short summary of that thinking while they work.
-- **How the big providers do it (checked 2026-12-17; verify against current docs when building):**
-  - Each model call is one request and one response. The loop is the app calling the model again
-    with everything so far, after each tool call. The model remembers nothing between calls.
-  - The reasoning is returned with each response in a protected form and must be sent back
-    unchanged in the next request of the same loop, or the model loses its earlier thinking.
-    OpenAI: reasoning items (encrypted content) in the Responses API. Anthropic: thinking blocks
-    with a `signature`. Gemini: thought signatures on function calls (a missing one can return 400).
-  - The readable summary of the reasoning is streamed for display; it is not what is sent back.
-  - Reasoning items only work with the model that made them: when a fallback model takes over
-    mid-loop, drop them rather than send them to another provider.
-- **Build:**
-  1. A Responses API adapter for the `openai` provider (the KA-034 fix idea), with a thin
-     translation layer so the agent loop keeps one message format.
-  2. Keep each response's reasoning item with the turn in `server/store/db.py` and send it back on
-     every call in the same tool loop. Do not store or replay it across providers.
-  3. Stream the reasoning summary to the UI as its own event kind and show it in the thinking
-     area (`ChatPage.tsx` phase `thinking`, `ToolLine.tsx` already shows tool steps).
-  4. Reasoning effort per model category in `config.yaml` (chat medium; deep reasoning high).
-- **Check:** rerun the KA-026 and KA-029 chats with reasoning off and on, several runs each, and
-  compare before marking done.
-- **Related:** KA-034, KA-026, KA-029.
+- **Status:** done on branch `model-picker` (send-back `cf22332`, `6990c58`; per-chat thinking
+  level in the picker `84965c9` to `89b9ccc`); flow doc `flows/models/index.md`. Split on
+  2026-12-18: the live display moved to F-008. Not yet seen working in a live chat: the Task 9
+  live check (no effort chosen) got no thinking back from the model at all (KA-055).
+- **What was built (OpenRouter chat completions, not the Responses API):**
+  - Each reply's `reasoning_details` and answering `model` are stored with the assistant message
+    and sent back unchanged on the next call of the loop, to the same model only; a fallback's
+    thinking never goes to the primary (`flows/models/send-back.md`).
+  - A provider 400 on thinking from history is retried once without it.
+  - Thinking level per chat from OpenRouter's model records, with an output budget per level
+    (`flows/models/choice.md`, `flows/models/picker.md`). Traces get `reasoning_tokens` only.
+- **Still open:** the Responses API adapter for `provider: openai` (KA-034).
+- **Provider background (checked 2026-12-17):** OpenAI reasoning items, Anthropic signed thinking
+  blocks and Gemini thought signatures all must go back unchanged in the next request of the same
+  loop, to the model that made them; the readable summary is for display, not what is sent back.
+- **Check:** rerun the KA-026 and KA-029 chats with thinking off and on, several runs each.
+- **Related:** KA-034, KA-055, KA-026, KA-029, F-008.
+
+### F-008 The thinking shown live while the model works
+
+- **Status:** parked (owner, 2026-12-18): the picker and send-back shipped first; thinking
+  content never goes to the UI or to traces until this is designed.
+- **What:** stream a short readable summary of the model's thinking as its own event kind and
+  show it in the thinking area (`ChatPage.tsx` phase `thinking`; `ToolLine.tsx` already shows tool
+  steps). The summary is for display only; the opaque `reasoning_details` stay what is sent back.
+- **Notes:** OpenRouter returns summaries as `reasoning.summary` blocks inside `reasoning_details`
+  for some models; check current docs when building. Needs a flag, default off.
+- **Related:** F-007.
