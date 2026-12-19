@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ka design sheet v4</title>
+<style>
+  :root {
+    --bg:#1B1C1F; --surf:#222327; --surf2:#2B2C31; --line:rgba(255,255,255,.09);
+    --t1:#E7E8EB; --t2:#A9ACB3; --t3:#8D9098;
+    --lapis:#6384F0; --lapis-hi:#A9BDFF; --lapis-btn:#4263D9; --lapis-wash:rgba(99,132,240,.14);
+    --sage:#8FB59A; --rust:#E08A7A;
+    --sh-card: 0 1px 0 rgba(255,255,255,.04) inset, 0 8px 24px rgba(0,0,0,.22);
+    --sh-row: 0 1px 0 rgba(255,255,255,.03) inset, 0 4px 14px rgba(0,0,0,.16);
+    --sh-pop: 0 12px 32px rgba(0,0,0,.4);
+    --r-card:16px; --r-row:14px; --r-ctl:12px; --r-tile:10px; --r-sm:8px;
+  }
+  [data-theme="light"] {
+    --bg:#F6F6F7; --surf:#FFFFFF; --surf2:#ECECEF; --line:rgba(0,0,0,.1);
+    --t1:#1D1E21; --t2:#55585F; --t3:#6A6D75;
+    --lapis:#2F4FC4; --lapis-hi:#2F4FC4; --lapis-btn:#2F4FC4; --lapis-wash:rgba(47,79,196,.1);
+    --sage:#3F6B4D; --rust:#A4442F;
+    --sh-card: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06);
+    --sh-row: 0 1px 2px rgba(0,0,0,.06);
+    --sh-pop: 0 12px 32px rgba(0,0,0,.14);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--t1); font: 16px/1.6 Inter, system-ui, sans-serif; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  header.top { position: sticky; top: 0; z-index: 9; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 12px 24px; background: var(--bg); border-bottom: 1px solid var(--line); }
+  header.top b { font-weight: 500; }
+  nav.jump { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+  nav.jump a { color: var(--t2); text-decoration: none; }
+  .toggle { height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: transparent; cursor: pointer; flex: none; }
+  main { max-width: 1180px; margin: 0 auto; padding: 8px 24px 80px; }
+  h1.sec { margin: 48px 0 4px; font-size: 22px; font-weight: 500; }
+  p.secnote { margin: 0 0 20px; color: var(--t2); font-size: 14px; }
+  h3.grp { margin: 28px 0 12px; font-size: 13px; font-weight: 500; color: var(--t3); text-transform: uppercase; letter-spacing: .06em; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+  .opt { display: flex; flex-direction: column; gap: 14px; padding: 6px; border-radius: 18px; cursor: pointer; }
+  .opt h2::after { content: ''; } .opt[data-picked] h2::after { content: '✓ picked'; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--surf2); color: var(--t2); font-size: 11.5px; font-weight: 400; }
+  .opt h2 { margin: 0; font-size: 15px; font-weight: 500; }
+  .opt p.note { margin: -8px 0 0; font-size: 13px; color: var(--t3); }
+  .new { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 999px; background: var(--lapis-wash); color: var(--lapis-hi); font-size: 11.5px; vertical-align: 2px; }
+  .tag { font-size: 12px; color: var(--t3); text-transform: uppercase; letter-spacing: .06em; margin-top: 4px; }
+  .ic { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+  .row { display: flex; align-items: center; gap: 12px; }
+  .wrap { flex-wrap: wrap; }
+  .grow { flex: 1; min-width: 0; }
+  .ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+  .lbl { font-size: 12.5px; color: var(--t3); }
+
+  /* ===== shared new pieces (D language) ===== */
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; font-size: 12.5px; color: var(--t2); background: var(--surf2); white-space: nowrap; }
+  .chip.lapis { color: var(--lapis-hi); background: var(--lapis-wash); }
+  .chip.sage { color: var(--sage); background: color-mix(in srgb, var(--sage) 16%, transparent); }
+  .chip.rust { color: var(--rust); background: color-mix(in srgb, var(--rust) 16%, transparent); }
+  .chip .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .meta { font-size: 13.5px; color: var(--t3); }
+  .title { font-size: 17px; line-height: 1.45; font-weight: 500; }
+  .body { font-size: 15px; color: var(--t2); }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+
+  /* ===== baseline + A/B/C (unchanged from first sheet) ===== */
+  .cur .card { padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--surf); display: flex; flex-direction: column; gap: 16px; }
+  .cur .kind { font-size: 14px; color: var(--t2); }
+  .cur .ptext { font-size: 20px; line-height: 1.4; }
+  .cur .src { font-size: 14px; color: var(--t3); }
+  .cur .btns { display: flex; gap: 8px; }
+  .cur .btns button { height: 44px; padding: 0 18px; border-radius: 10px; border: 1px solid var(--line); background: transparent; }
+  .cur .btns button.p { background: var(--lapis-btn); border-color: var(--lapis-btn); color: #fff; }
+  .xbtn { height: 40px; padding: 0 16px; border: 0; border-radius: 12px; background: transparent; color: var(--t2); cursor: pointer; }
+  .xbtn.p { background: var(--lapis-btn); color: #fff; }
+  .A .c { padding: 20px; border-radius: 16px; background: var(--surf); display: flex; flex-direction: column; gap: 14px; }
+  .B .c { padding: 20px; border: 1px solid var(--line); border-radius: 14px; display: flex; flex-direction: column; gap: 14px; }
+  .C .c { padding: 18px; border-radius: 20px; background: linear-gradient(180deg, var(--surf2), var(--surf)); box-shadow: var(--sh-card); display: flex; flex-direction: column; gap: 14px; }
+  .C .ctile { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 12px; background: var(--lapis-wash); color: var(--lapis-hi); }
+  .C .xbtn { border-radius: 999px; }
+
+  /* ===== D: raised (C) with A's corners ===== */
+  .card { padding: 18px; border-radius: var(--r-card); background: linear-gradient(180deg, var(--surf2), var(--surf)); box-shadow: var(--sh-card); display: flex; flex-direction: column; gap: 14px; }
+  .card.accent { }
+  .tile { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: var(--r-tile); background: var(--lapis-wash); color: var(--lapis-hi); }
+  .tile.sage { background: color-mix(in srgb, var(--sage) 16%, transparent); color: var(--sage); }
+  .tile.grey { background: var(--surf2); color: var(--t2); }
+  .tile.sm { width: 28px; height: 28px; border-radius: var(--r-sm); }
+  .lrow { padding: 12px 14px; border-radius: var(--r-row); background: var(--surf); box-shadow: var(--sh-row); display: flex; align-items: center; gap: 12px; }
+  .btn { height: 40px; padding: 0 16px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--t2); cursor: pointer; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .btn.p { background: var(--lapis-btn); color: #fff; }
+  .btn.q { background: var(--surf2); color: var(--t1); }
+  .btn.o { box-shadow: inset 0 0 0 1px var(--line); color: var(--t1); }
+  .btn.d { color: var(--rust); }
+  .btn.sm { height: 32px; padding: 0 12px; font-size: 14px; border-radius: 10px; }
+  .btn:disabled { opacity: .45; cursor: default; }
+  .iconb { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: var(--r-tile); background: transparent; color: var(--t2); cursor: pointer; position: relative; }
+  .iconb.on { background: var(--surf2); color: var(--t1); }
+  .badge { position: absolute; top: 0; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--lapis-btn); color: #fff; font-size: 11.5px; line-height: 18px; text-align: center; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field > span { font-size: 13.5px; color: var(--t2); }
+  .field .hint { font-size: 13px; color: var(--t3); }
+  .field .hint.err { color: var(--rust); }
+  .in { width: 100%; height: 46px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--bg); outline: none; }
+  textarea.in { height: auto; padding: 12px 14px; resize: vertical; line-height: 1.6; }
+  select.in { appearance: none; padding-right: 40px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%238A8F98' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; }
+  .in.focus, .in:focus { border-color: var(--lapis); box-shadow: 0 0 0 3px var(--lapis-wash); }
+  .in.bad { border-color: var(--rust); }
+  .check { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; }
+  .check i { width: 20px; height: 20px; border-radius: 6px; box-shadow: inset 0 0 0 1px var(--line); background: var(--bg); display: grid; place-items: center; }
+  .check i.on { background: var(--lapis-btn); box-shadow: none; color: #fff; }
+  .sw { width: 44px; height: 26px; border-radius: 13px; background: var(--surf2); box-shadow: inset 0 0 0 1px var(--line); position: relative; flex: none; }
+  .sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--t2); transition: transform .2s; }
+  .sw.on { background: var(--lapis-btn); box-shadow: none; }
+  .sw.on::after { transform: translateX(18px); background: #fff; }
+  .seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: var(--r-ctl); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+  .seg button { height: 30px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--t2); font-size: 14px; }
+  .seg button.on { background: var(--surf2); color: var(--t1); box-shadow: var(--sh-row); }
+  .srow { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+  .srow + .srow { border-top: 1px solid var(--line); }
+  .notice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-row); background: var(--surf2); font-size: 14.5px; color: var(--t1); }
+  .notice.err { background: color-mix(in srgb, var(--rust) 12%, transparent); }
+  .notice.err .ic { color: var(--rust); }
+  .notice.ok .ic { color: var(--sage); }
+  .pop { width: 260px; padding: 6px; border-radius: var(--r-row); background: var(--surf2); box-shadow: var(--sh-pop), inset 0 0 0 1px var(--line); }
+  .pop-item { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: 10px; font-size: 14.5px; color: var(--t1); }
+  .pop-item.hov { background: color-mix(in srgb, var(--t1) 7%, transparent); }
+  .pop-item.danger { color: var(--rust); }
+  .pop hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+  .navi { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 10px; color: var(--t2); font-size: 15px; }
+  .navi.cur { background: var(--surf2); color: var(--t1); }
+  .navi .count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--lapis-btn); color: #fff; font-size: 12px; line-height: 20px; text-align: center; }
+  .side { width: 260px; padding: 12px; border-radius: var(--r-card); background: var(--surf); box-shadow: var(--sh-row); display: flex; flex-direction: column; gap: 4px; }
+  .side .grp2 { padding: 12px 10px 4px; font-size: 12.5px; color: var(--t3); }
+  .bubble { align-self: flex-end; max-width: 80%; padding: 10px 14px; border-radius: var(--r-card); border-bottom-right-radius: 6px; background: var(--surf2); }
+  .actrow { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: var(--r-ctl); background: var(--surf); box-shadow: var(--sh-row); font-size: 14.5px; color: var(--t2); width: fit-content; }
+  .tool { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; color: var(--t2); }
+  .code { border-radius: var(--r-ctl); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+  .code .bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px 6px 14px; font-size: 12.5px; color: var(--t3); border-bottom: 1px solid var(--line); }
+  .code pre { margin: 0; padding: 12px 14px; font: 13.5px/1.6 ui-monospace, Menlo, monospace; color: var(--t1); overflow-x: auto; }
+  .composer { display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 20px; background: linear-gradient(180deg, var(--surf2), var(--surf)); box-shadow: var(--sh-card); }
+  .composer .ph { flex: 1; padding: 8px 0; color: var(--t3); }
+  .att { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 6px 0 6px; border-radius: 10px; background: var(--surf2); font-size: 13.5px; }
+  .att .thumb { width: 24px; height: 24px; border-radius: 6px; background: linear-gradient(135deg, #6c7a9a, #3c4660); }
+  .stats { display: flex; gap: 8px; flex-wrap: wrap; }
+  .stats > div { flex: 1 1 120px; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--bg); }
+  .stats > div span { display: block; font-size: 12.5px; color: var(--t3); }
+  .stats > div b { font-weight: 500; }
+  .empty { padding: 32px 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: var(--t2); }
+  .swatch { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--t3); }
+  .swatch i { width: 64px; height: 44px; border-radius: var(--r-tile); box-shadow: inset 0 0 0 1px var(--line); }
+  .rsample { width: 64px; height: 44px; background: var(--surf2); }
+
+  /* ===== loading choices ===== */
+  .ring { color: var(--t2); }
+  .ring .edge { fill: none; stroke: currentColor; stroke-width: 1.6; opacity: .55; }
+  .ring .arc { fill: none; stroke: var(--lapis-hi); stroke-width: 2.2; stroke-linecap: round; }
+  .dots { display: inline-flex; gap: 4px; }
+  .dots i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: bl 1.2s infinite ease-in-out; }
+  .dots i:nth-child(2) { animation-delay: .15s; } .dots i:nth-child(3) { animation-delay: .3s; }
+  @keyframes bl { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+  .spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid color-mix(in srgb, currentColor 25%, transparent); border-top-color: currentColor; animation: sp .8s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  .sk { border-radius: 8px; background: linear-gradient(90deg, var(--surf2) 0%, color-mix(in srgb, var(--surf2) 60%, var(--t3)) 50%, var(--surf2) 100%); background-size: 200% 100%; animation: sh 1.4s infinite linear; }
+  @keyframes sh { to { background-position: -200% 0; } }
+  .bar-indet { height: 3px; border-radius: 2px; background: var(--surf2); overflow: hidden; position: relative; }
+  .bar-indet::after { content: ''; position: absolute; inset: 0; width: 40%; background: var(--lapis); border-radius: 2px; animation: bi 1.3s infinite var(--E, ease); }
+  @keyframes bi { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <b>Ka design sheet v4 · component names</b>
+  <nav class="jump"><a href="#cards">1 Cards</a><a href="#loading">2 Loading</a><a href="#tokens">3 Tokens</a><a href="#controls">4 Controls</a><a href="#containers">5 Cards &amp; rows</a><a href="#nav">6 Menus &amp; nav</a><a href="#chat">7 Chat</a><a href="#feedback">8 Notices</a></nav>
+  <button class="toggle" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'">Light / dark</button>
+</header>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-bulb" viewBox="0 0 16 16"><path d="M8 2.5a4 4 0 0 0-4 4c0 1.6.9 2.5 1.6 3.2.4.4.6.9.6 1.4v.4h3.6v-.4c0-.5.2-1 .6-1.4.7-.7 1.6-1.6 1.6-3.2a4 4 0 0 0-4-4ZM6.4 13.5h3.2"/></symbol>
+  <symbol id="i-loop" viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v2.5h-2.5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 16 16"><circle cx="3" cy="8" r=".8"/><circle cx="8" cy="8" r=".8"/><circle cx="13" cy="8" r=".8"/></symbol>
+  <symbol id="i-play" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 16 16"><path d="M5.5 3.5v9M10.5 3.5v9"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 16 16"><path d="m3.5 8.5 3 3 6-7"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 5v3.5M8 11h0"/></symbol>
+  <symbol id="i-info" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><path d="M8 7.5V11M8 5h0"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16"><rect x="5" y="5" width="8" height="8" rx="2"/><path d="M3 10.5V4a1 1 0 0 1 1-1h6.5"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 16 16"><path d="m6 4 4 4-4 4"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><path d="m4 6 4 4 4-4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 16 16"><path d="M2.5 9.5 4 3.5h8l1.5 6v3h-11zM2.5 9.5H6l.5 1.5h3l.5-1.5h3.5"/></symbol>
+  <symbol id="i-chat" viewBox="0 0 16 16"><path d="M3 3.5h10v7H7l-3 2.5v-2.5H3z"/></symbol>
+  <symbol id="i-list" viewBox="0 0 16 16"><path d="M5.5 4.5h7.5M5.5 8h7.5M5.5 11.5h7.5M3 4.5h0M3 8h0M3 11.5h0"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 16 16"><circle cx="8" cy="8" r="2"/><path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M3.6 12.4l1.2-1.2M11.2 4.8l1.2-1.2"/></symbol>
+  <symbol id="i-file" viewBox="0 0 16 16"><path d="M4 2.5h5l3 3v8H4zM9 2.5v3h3"/></symbol>
+  <symbol id="i-up" viewBox="0 0 16 16"><path d="M8 13V3M4 7l4-4 4 4"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 16 16"><path d="m10.5 5-4.6 4.6a1.4 1.4 0 0 0 2 2l5-5a2.8 2.8 0 0 0-4-4l-5 5a4.2 4.2 0 0 0 6 6l4-4"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 16 16"><rect x="6" y="2" width="4" height="7.5" rx="2"/><path d="M3.5 8a4.5 4.5 0 0 0 9 0M8 12.5V14"/></symbol>
+  <symbol id="i-thumb" viewBox="0 0 16 16"><path d="M5 7v6.5H3V7zM5 7l2.5-4.5c1 0 1.5.7 1.3 1.7L8.5 6.5h3.8c.8 0 1.4.8 1.2 1.6l-1 4.2c-.2.7-.8 1.2-1.5 1.2H5"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 16 16"><path d="M3.5 2.5h9v11h-9zM6 6h4M6 8.5h4M6 11h2.5"/></symbol>
+</svg>
+
+<main>
+
+<!-- ============ 1 CARD OPTIONS ============ -->
+<h1 class="sec" id="cards">1 · Card style</h1>
+<p class="secnote">Earlier options kept. D is new: C's raised panel, gradient, shadow and icon tiles, with A's corners (cards 16, rows 14, buttons and fields 12, tiles 10). Click one to mark it.</p>
+<div class="grid">
+  <section class="opt cur" data-choice="now"><h2>Now</h2><p class="note">Border + fill, 12px corners.</p>
+    <div class="card" style="all:unset"></div>
+    <div class="card cur" style="display:none"></div>
+    <div class="cur"><div class="card"><div class="kind">Memory · from chat</div><div class="ptext">Prefers metric units and dates as 19 Dec.</div><div class="src">Said on 17 Dec, “use km please”</div><div class="btns"><button>No</button><button class="p">Yes, remember</button></div></div></div>
+  </section>
+  <section class="opt A" data-choice="a"><h2>A · Soft surface</h2><p class="note">No borders, 16px corners.</p>
+    <div class="c"><div class="row" style="justify-content:space-between"><span class="chip lapis">Memory</span><span class="meta">from chat · 17 Dec</span></div><div class="title">Prefers metric units and dates as 19 Dec.</div><div class="body">“use km please”</div><div class="acts"><button class="xbtn">Not now</button><button class="xbtn p">Remember</button></div></div>
+  </section>
+  <section class="opt B" data-choice="b"><h2>B · Outlined minimal</h2><p class="note">Hairline, no fill, 14px corners.</p>
+    <div class="c"><div class="row" style="justify-content:space-between"><span class="chip lapis">Memory</span><span class="meta">from chat · 17 Dec</span></div><div class="title">Prefers metric units and dates as 19 Dec.</div><div class="body">“use km please”</div><div class="acts"><button class="xbtn">Not now</button><button class="xbtn p">Remember</button></div></div>
+  </section>
+  <section class="opt C" data-choice="c"><h2>C · Raised with icon tile</h2><p class="note">Shadow, gradient, 20px corners, pill buttons.</p>
+    <div class="c"><div class="row"><div class="ctile"><svg class="ic"><use href="#i-bulb"/></svg></div><div class="grow"><div style="font-size:14px;font-weight:500">Memory</div><div class="meta">from chat · 17 Dec</div></div></div><div class="title">Prefers metric units and dates as 19 Dec.</div><div class="body">“use km please”</div><div class="acts"><button class="xbtn">Not now</button><button class="xbtn p">Remember</button></div></div>
+  </section>
+  <section class="opt" data-choice="d" data-picked><h2>D · Raised, A corners <span class="new">new</span></h2><p class="note">C's look, A's corners. Everything below is drawn in D.</p>
+    <div class="card"><div class="row"><div class="tile"><svg class="ic"><use href="#i-bulb"/></svg></div><div class="grow"><div style="font-size:14px;font-weight:500">Memory</div><div class="meta">from chat · 17 Dec</div></div></div><div class="title">Prefers metric units and dates as 19 Dec.</div><div class="body">“use km please”</div><div class="acts"><button class="btn">Not now</button><button class="btn p">Remember</button></div></div>
+  </section>
+</div>
+
+<!-- ============ 2 LOADING ============ -->
+<h1 class="sec" id="loading">2 · Loading — pick one per situation</h1>
+<p class="secnote">Today: the ring in chat, "Running…" text on Loops buttons, "Sending…" text in onboarding, and blank screens while pages or login load. Pick one per row; the pick becomes a rule.</p>
+
+<h3 class="grp">L1 · Ka is working — Ring inside ActivityRow, right under your message. The only mark during a turn.</h3>
+<div class="grid">
+  <section class="opt" data-choice="L1-ring" data-picked><h2>L1a · Signature ring <span class="new">today</span></h2><p class="note">The wobbly ring with the running arc. Keep as Ka's mark.</p>
+    <div class="actrow"><svg class="ring" width="28" height="28" viewBox="-20 -20 40 40"><path class="edge"/><path class="arc"/></svg>Searching the web</div>
+  </section>
+  <section class="opt" data-choice="L1-dots"><h2>L1b · Three dots</h2><p class="note">Generic typing dots.</p>
+    <div class="actrow"><span class="dots" style="padding:0 8px"><i></i><i></i><i></i></span>Searching the web</div>
+  </section>
+</div>
+
+<h3 class="grp">L2 · Button is busy (Run now, Save, Send, Approve)</h3>
+<div class="grid">
+  <section class="opt" data-choice="L2-ring" data-picked><h2>L2a · Small ring + verb</h2><p class="note">16px signature ring replaces the icon; label says what is happening. Button keeps its width.</p>
+    <div class="row wrap"><button class="btn p"><svg class="ring" style="color:#fff" width="18" height="18" viewBox="-20 -20 40 40"><path class="edge"/><path class="arc" style="stroke:#fff"/></svg>Running</button><button class="btn q"><svg class="ring" width="18" height="18" viewBox="-20 -20 40 40"><path class="edge"/><path class="arc"/></svg>Saving</button></div>
+  </section>
+  <section class="opt" data-choice="L2-text"><h2>L2b · Text only <span class="new">today</span></h2><p class="note">"Running…" swaps in. Width jumps.</p>
+    <div class="row wrap"><button class="btn p" disabled>Running…</button><button class="btn q" disabled>Saving…</button></div>
+  </section>
+  <section class="opt" data-choice="L2-spin"><h2>L2c · Plain spinner</h2><p class="note">Standard spinning arc.</p>
+    <div class="row wrap"><button class="btn p"><span class="spin"></span>Running</button><button class="btn q"><span class="spin"></span>Saving</button></div>
+  </section>
+</div>
+
+<h3 class="grp">L3 · Page or list is loading (Pending, Loops, Activity, chat history)</h3>
+<div class="grid">
+  <section class="opt" data-choice="L3-ring" data-picked><h2>L3a · Centred ring</h2><p class="note">Ring in the middle of where content will be, after 300 ms only (no flash on fast loads).</p>
+    <div class="card" style="min-height:150px;align-items:center;justify-content:center"><svg class="ring" width="36" height="36" viewBox="-20 -20 40 40"><path class="edge"/><path class="arc"/></svg></div>
+  </section>
+  <section class="opt" data-choice="L3-skel"><h2>L3b · Skeleton rows</h2><p class="note">Grey shapes where rows will be, shimmering.</p>
+    <div class="stack"><div class="lrow"><div class="sk" style="width:36px;height:36px;border-radius:10px"></div><div class="grow stack" style="gap:6px"><div class="sk" style="height:12px;width:60%"></div><div class="sk" style="height:10px;width:35%"></div></div></div><div class="lrow"><div class="sk" style="width:36px;height:36px;border-radius:10px"></div><div class="grow stack" style="gap:6px"><div class="sk" style="height:12px;width:50%"></div><div class="sk" style="height:10px;width:30%"></div></div></div></div>
+  </section>
+  <section class="opt" data-choice="L3-bar"><h2>L3c · Thin top bar</h2><p class="note">Lapis line under the page title.</p>
+    <div class="stack"><div class="title">Loops</div><div class="bar-indet"></div></div>
+  </section>
+</div>
+
+<h3 class="grp">L4 · Long job with steps (onboarding send, statement import)</h3>
+<div class="grid">
+  <section class="opt" data-choice="L4-ring" data-picked><h2>L4a · Ring + current step</h2><p class="note">Ring with the step name under it.</p>
+    <div class="card" style="align-items:center;text-align:center"><svg class="ring" width="40" height="40" viewBox="-20 -20 40 40"><path class="edge"/><path class="arc"/></svg><div class="body">Reading your resume</div><div class="meta">Step 2 of 4</div></div>
+  </section>
+  <section class="opt" data-choice="L4-steps"><h2>L4b · Step list</h2><p class="note">Checked steps above, ring on the current one.</p>
+    <div class="card" style="gap:8px"><div class="row"><span class="tile sm sage"><svg class="ic"><use href="#i-check"/></svg></span><span class="body">Uploaded 2 files</span></div><div class="row"><span class="tile sm grey"><svg class="ring" width="20" height="20" viewBox="-20 -20 40 40"><path class="edge"/><path class="arc"/></svg></span><span style="color:var(--t1)">Reading your resume</span></div><div class="row" style="opacity:.5"><span class="tile sm grey"></span><span class="body">Making cards</span></div></div>
+  </section>
+</div>
+
+<!-- ============ 3 TOKENS ============ -->
+<h1 class="sec" id="tokens">3 · Tokens</h1>
+<p class="secnote">Ka's existing colours kept. New: one radius scale, two shadows, rust for errors (Ka has no error colour today), pills for status.</p>
+<div class="row wrap" style="gap:16px">
+  <div class="swatch"><i style="background:var(--bg)"></i>bg</div><div class="swatch"><i style="background:var(--surf)"></i>surf</div><div class="swatch"><i style="background:var(--surf2)"></i>surf2</div>
+  <div class="swatch"><i style="background:var(--lapis-btn)"></i>lapis</div><div class="swatch"><i style="background:var(--lapis-wash)"></i>lapis-wash</div>
+  <div class="swatch"><i style="background:var(--sage)"></i>sage (ok)</div><div class="swatch"><i style="background:var(--rust)"></i>rust (error) <span class="new">new</span></div>
+</div>
+<h3 class="grp">Radius scale</h3>
+<div class="row wrap" style="gap:16px">
+  <div class="swatch"><i class="rsample" style="border-radius:16px"></i>16 card, composer</div>
+  <div class="swatch"><i class="rsample" style="border-radius:14px"></i>14 row, menu, notice</div>
+  <div class="swatch"><i class="rsample" style="border-radius:12px"></i>12 button, field, code</div>
+  <div class="swatch"><i class="rsample" style="border-radius:10px"></i>10 tile, icon button, menu item</div>
+  <div class="swatch"><i class="rsample" style="border-radius:999px"></i>pill: status chip</div>
+</div>
+<h3 class="grp">Type</h3>
+<div class="stack" style="gap:4px"><div style="font-size:22px;font-weight:500">Page title 22 / 500</div><div class="title">Card title 17 / 500</div><div class="body">Body 15 / t2</div><div class="meta">Meta 13.5 / t3</div></div>
+
+<!-- ============ 4 CONTROLS ============ -->
+<h1 class="sec" id="controls">4 · Controls</h1>
+<div class="grid">
+  <div class="stack"><div class="tag">Button (primary · secondary · outline · quiet · danger) · IconButton · CountBadge</div>
+    <div class="row wrap"><button class="btn p">Primary</button><button class="btn q">Secondary</button><button class="btn o">Outline</button><button class="btn">Quiet</button><button class="btn d">Delete</button></div>
+    <div class="row wrap"><button class="btn p sm"><svg class="ic"><use href="#i-play"/></svg>Run</button><button class="btn q sm"><svg class="ic"><use href="#i-plus"/></svg>New task</button><button class="btn p" disabled>Disabled</button></div>
+    <div class="row wrap"><button class="iconb"><svg class="ic"><use href="#i-more"/></svg></button><button class="iconb on"><svg class="ic"><use href="#i-gear"/></svg></button><button class="iconb"><svg class="ic"><use href="#i-inbox"/></svg><span class="badge">3</span></button><button class="iconb"><svg class="ic"><use href="#i-copy"/></svg></button></div>
+  </div>
+  <div class="stack"><div class="tag">Field (input) — focus and error</div>
+    <label class="field"><span>Name</span><input class="in" value="Weekly statement import"></label>
+    <label class="field"><span>Name (focused)</span><input class="in focus" value="Weekly statement import"><span class="hint">Ring stays inside the page edge: never clipped.</span></label>
+    <label class="field"><span>Email</span><input class="in bad" value="sam@"><span class="hint err">Enter a full email address.</span></label>
+  </div>
+  <div class="stack"><div class="tag">Field (textarea) · Select · Checkbox · Switch · Segmented</div>
+    <label class="field"><span>What to do</span><textarea class="in" rows="3">Check new statements and file them.</textarea></label>
+    <label class="field"><span>When</span><select class="in"><option>Weekly</option></select></label>
+    <div class="row wrap" style="gap:20px"><span class="check"><i class="on"><svg class="ic" style="width:12px;height:12px"><use href="#i-check"/></svg></i>May use finance</span><span class="check"><i></i>Ask first</span></div>
+    <div class="row wrap" style="gap:16px"><span class="sw on"></span><span class="sw"></span><div class="seg"><button class="on">Low</button><button>Medium</button><button>High</button></div></div>
+  </div>
+  <div class="stack"><div class="tag">Chip (status)</div>
+    <div class="row wrap"><span class="chip sage"><span class="dot"></span>Active</span><span class="chip"><span class="dot"></span>Paused</span><span class="chip rust"><span class="dot"></span>Failed</span><span class="chip lapis">Shadow mode</span><span class="chip">Built in</span></div>
+    <div class="tag">AttachmentChip</div>
+    <div class="row wrap"><span class="att"><span class="thumb"></span>receipt.jpg<button class="iconb" style="width:24px;height:24px"><svg class="ic" style="width:12px;height:12px"><use href="#i-plus" transform="rotate(45 8 8)"/></svg></button></span><span class="att"><span class="tile sm grey" style="width:24px;height:24px;border-radius:6px"><svg class="ic" style="width:13px;height:13px"><use href="#i-file"/></svg></span>statement.pdf</span></div>
+  </div>
+</div>
+
+<!-- ============ 5 CARDS & ROWS ============ -->
+<h1 class="sec" id="containers">5 · Cards and rows (every card in Ka today)</h1>
+<div class="grid">
+  <div class="stack"><div class="tag">Card + Tile — Pending memory</div>
+    <div class="card"><div class="row"><div class="tile"><svg class="ic"><use href="#i-bulb"/></svg></div><div class="grow"><div style="font-size:14px;font-weight:500">Memory</div><div class="meta">from chat · 17 Dec</div></div><span class="meta">1 of 16</span></div><div class="title">Prefers metric units and dates as 19 Dec.</div><div class="body">“use km please”</div><div class="acts"><button class="btn">Not now</button><button class="btn p">Remember</button></div></div>
+  </div>
+  <div class="stack"><div class="tag">Card + Stats — Pending record change</div>
+    <div class="card"><div class="row"><div class="tile"><svg class="ic"><use href="#i-doc"/></svg></div><div class="grow"><div style="font-size:14px;font-weight:500">Update profile</div><div class="meta">from setup · resume</div></div></div>
+      <div class="stats"><div><span>Now</span>Software developer</div><div style="box-shadow:inset 0 0 0 1px var(--lapis-wash)"><span>After</span>Senior software developer</div></div>
+      <div class="acts"><button class="btn">Not now</button><button class="btn p">Approve</button></div></div>
+  </div>
+  <div class="stack"><div class="tag">Card + Stats — Pending statement</div>
+    <div class="card"><div class="row"><div class="tile sage"><svg class="ic"><use href="#i-file"/></svg></div><div class="grow"><div style="font-size:14px;font-weight:500">Statement · Nov 2026</div><div class="meta">chequing ···1234</div></div></div>
+      <div class="stats"><div><span>Rows</span><b>84</b></div><div><span>Money in</span><b>$4,210.00</b></div><div><span>Money out</span><b>$3,902.18</b></div></div>
+      <div class="acts"><button class="btn">Skip</button><button class="btn p">Import 84 rows</button></div></div>
+  </div>
+  <div class="stack"><div class="tag">Card — ApprovalCard (no border; lapis Tile marks it)</div>
+    <div class="card accent"><div class="row"><div class="tile"><svg class="ic"><use href="#i-alert"/></svg></div><div class="grow"><div style="font-size:14px;font-weight:500">Ka wants to save this</div><div class="meta">writes to your profile</div></div></div><div class="body">Add “portfolio: example.dev” to links.</div><div class="acts"><button class="btn">Leave as is</button><button class="btn p">Approve</button></div></div>
+  </div>
+  <div class="stack"><div class="tag">Row — Loops task</div>
+    <div class="lrow"><div class="tile"><svg class="ic"><use href="#i-loop"/></svg></div><div class="grow"><div class="ell" style="font-weight:500">Statement import</div><div class="meta ell">Weekly, Mon 08:00 · next Mon · last ok</div></div><span class="chip sage"><span class="dot"></span>Active</span><button class="btn q sm"><svg class="ic"><use href="#i-play"/></svg>Run</button><button class="iconb"><svg class="ic"><use href="#i-more"/></svg></button></div>
+    <div class="lrow"><div class="tile grey"><svg class="ic"><use href="#i-loop"/></svg></div><div class="grow"><div class="ell" style="font-weight:500">Job digest</div><div class="meta ell">Daily 07:30 · last failed</div></div><span class="chip"><span class="dot"></span>Paused</span><button class="btn q sm"><svg class="ic"><use href="#i-play"/></svg>Run</button><button class="iconb"><svg class="ic"><use href="#i-more"/></svg></button></div>
+  </div>
+  <div class="stack"><div class="tag">Card + SettingRow — Settings</div>
+    <div class="card" style="gap:0;padding:6px 18px"><div class="srow"><div class="grow"><div>Light mode</div><div class="meta">Soft dark grey is the default.</div></div><span class="sw"></span></div><div class="srow"><div class="grow"><div>Pause all loops</div><div class="meta">Scheduled tasks stop until you resume.</div></div><span class="sw on"></span></div><div class="srow"><div class="grow">Activity log</div><svg class="ic" style="color:var(--t3)"><use href="#i-chev"/></svg></div></div>
+  </div>
+  <div class="stack"><div class="tag">Card + SettingRow — Activity log</div>
+    <div class="card" style="gap:0;padding:6px 18px"><div class="srow"><span class="tile sm grey"><svg class="ic"><use href="#i-loop"/></svg></span><div class="grow"><div class="ell">extracted 18 Dec: 4 chats read, 0 facts found</div><div class="meta">00:28</div></div></div><div class="srow"><span class="tile sm sage"><svg class="ic"><use href="#i-check"/></svg></span><div class="grow"><div class="ell">Approved: metric units</div><div class="meta">09:12</div></div></div></div>
+  </div>
+  <div class="stack"><div class="tag">EmptyState</div>
+    <div class="card"><div class="empty"><div class="tile sage"><svg class="ic"><use href="#i-check"/></svg></div><div class="title" style="color:var(--t1)">All caught up</div><div class="body">Nothing waits for you.</div></div></div>
+  </div>
+</div>
+
+<!-- ============ 6 MENUS & NAV ============ -->
+<h1 class="sec" id="nav">6 · Menus and navigation</h1>
+<div class="grid">
+  <div class="stack"><div class="tag">Sidebar + NavItem (desktop fixed, phone drawer)</div>
+    <div class="side">
+      <div class="row" style="padding:4px 6px 10px"><b style="font-weight:500;flex:1">Ka</b></div>
+      <button class="btn q" style="justify-content:flex-start"><svg class="ic"><use href="#i-plus"/></svg>New chat</button>
+      <div style="height:6px"></div>
+      <div class="navi"><svg class="ic"><use href="#i-inbox"/></svg>Pending<span class="count">3</span></div>
+      <div class="navi cur"><svg class="ic"><use href="#i-loop"/></svg>Loops</div>
+      <div class="navi"><svg class="ic"><use href="#i-list"/></svg>Activity</div>
+      <div class="grp2">This week</div>
+      <div class="navi"><span class="ell">Doomsday clock question</span></div>
+      <div class="navi"><span class="ell">OpenRouter model list</span></div>
+      <div class="grp2">Earlier</div>
+      <div class="navi"><span class="ell">Statement for November</span></div>
+      <div style="height:10px"></div>
+      <div class="navi" style="border-top:1px solid var(--line);border-radius:0;padding-top:6px;height:46px"><svg class="ic"><use href="#i-gear"/></svg>Settings<span class="meta" style="margin-left:auto">username</span></div>
+    </div>
+  </div>
+  <div class="stack"><div class="tag">Menu (⋯ on a loop) · ModelPicker menu</div>
+    <div class="pop"><div class="pop-item hov"><svg class="ic"><use href="#i-pause"/></svg><span>Pause</span></div><div class="pop-item"><svg class="ic"><use href="#i-check"/></svg><span>Allow direct writes</span></div><div class="pop-item"><svg class="ic"><use href="#i-list"/></svg><span>Show runs</span></div><hr><div class="pop-item danger"><svg class="ic"><use href="#i-trash"/></svg><span>Delete</span></div></div>
+    <div class="pop"><div class="pop-item hov"><span class="grow">GPT-6.1 Terra</span><svg class="ic" style="color:var(--lapis-hi)"><use href="#i-check"/></svg></div><div class="pop-item"><span class="grow">GLM 5.3</span></div><hr><div class="row" style="padding:4px 10px 6px"><span class="meta grow">Thinking</span><div class="seg"><button>Low</button><button class="on">Med</button><button>High</button></div></div></div>
+  </div>
+  <div class="stack"><div class="tag">PageHeader</div>
+    <div class="row"><div class="grow"><div style="font-size:22px;font-weight:500">Loops</div><div class="body">Tasks Ka runs on its own. Their changes wait in Pending until you trust them.</div></div><button class="btn p"><svg class="ic"><use href="#i-plus"/></svg>New task</button></div>
+  </div>
+</div>
+
+<!-- ============ 7 CHAT ============ -->
+<h1 class="sec" id="chat">7 · Chat pieces</h1>
+<div class="grid">
+  <div class="stack"><div class="tag">Bubble · ActivityRow (running, then done) · ToolLine · ReplyActions</div>
+    <div class="bubble">is there snow this weekend in toronto?</div>
+    <div class="actrow"><svg class="ring" width="28" height="28" viewBox="-20 -20 40 40"><path class="edge"/><path class="arc"/></svg>Searching the web</div>
+    <div class="actrow"><span class="tile sm grey" style="width:28px;height:28px"><svg class="ic"><use href="#i-down"/></svg></span>Searched the web, read 2 pages · 4 steps</div>
+    <div class="card" style="padding:12px 14px;gap:4px"><div class="tool"><svg class="ic"><use href="#i-search"/></svg>Searched the web<span class="meta" style="margin-left:auto">toronto snow weekend</span></div><div class="tool"><svg class="ic"><use href="#i-doc"/></svg>Read a page<span class="meta ell" style="margin-left:auto;max-width:50%">weather.gc.ca</span></div></div>
+    <div class="body" style="color:var(--t1)">Light snow Saturday night, 2–4 cm. Sunday clears.</div>
+    <div class="row" style="gap:2px"><button class="iconb"><svg class="ic"><use href="#i-copy"/></svg></button><button class="iconb"><svg class="ic"><use href="#i-thumb"/></svg></button><button class="iconb"><svg class="ic" style="transform:scaleY(-1)"><use href="#i-thumb"/></svg></button></div>
+  </div>
+  <div class="stack"><div class="tag">CodeBlock</div>
+    <div class="code"><div class="bar">python<button class="iconb" style="width:28px;height:28px"><svg class="ic" style="width:14px;height:14px"><use href="#i-copy"/></svg></button></div><pre>total = sum(r.amount for r in rows)
+print(total)</pre></div>
+    <div class="tag">Composer · ModelChip — no ring here while Ka works</div>
+    <div class="composer"><button class="iconb"><svg class="ic"><use href="#i-clip"/></svg></button><div class="ph">Message Ka</div><button class="iconb"><svg class="ic"><use href="#i-mic"/></svg></button><button class="iconb" style="background:var(--lapis-btn);color:#fff"><svg class="ic"><use href="#i-up"/></svg></button></div>
+    <div class="row"><span class="btn sm" style="color:var(--t2);padding:0 8px">GPT-6.1 Terra · Medium <svg class="ic" style="width:12px;height:12px"><use href="#i-down"/></svg></span></div>
+  </div>
+</div>
+
+<!-- ============ 8 NOTICES ============ -->
+<h1 class="sec" id="feedback">8 · Notices and errors</h1>
+<div class="grid">
+  <div class="stack"><div class="tag">Notice (info · error · success)</div><div class="notice"><svg class="ic"><use href="#i-info"/></svg>Nothing is sent yet. The same fact from two assistants is kept once.</div>
+    <div class="notice err"><svg class="ic"><use href="#i-alert"/></svg>Something went wrong. Try again.</div>
+    <div class="notice ok"><svg class="ic"><use href="#i-check"/></svg>Saved. Ka runs it next Monday.</div></div>
+  <div class="stack"><div class="tag">Card + Field — FeedbackNote</div>
+    <div class="card" style="gap:10px"><label class="field"><span>What went wrong?</span><textarea class="in focus" rows="3">It used miles.</textarea></label><div class="acts"><button class="btn">Cancel</button><button class="btn p">Send note</button></div></div></div>
+</div>
+
+</main>
+
+<script>
+  // port of ui/src/features/chat/ringPath.ts, so the ring is the real one
+  const N = 96, W = 0.155
+  const disp = (s, t, k) => { const a = s * 2 * Math.PI; return k * (Math.sin(a * 2 + t * 0.9) * 0.6 + Math.sin(a * 3 - t * 0.6 + 1.7) * 0.4 + Math.sin(a * 5 + t * 1.3) * 0.18) }
+  const pt = (r, s) => { const an = s * 2 * Math.PI - Math.PI / 2; return [r * Math.cos(an), r * Math.sin(an), Math.cos(an), Math.sin(an)] }
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  function ringPath(t) {
+    const r = 9 + (still ? 0 : Math.sin(t * 5) * 1.5), k = still ? 0 : r * W
+    let ring = ''
+    for (let i = 0; i <= N; i++) { const s = i / N, [x, y, nx, ny] = pt(r, s), d = disp(s, t, k); ring += (i ? 'L' : 'M') + (x + nx * d).toFixed(1) + ' ' + (y + ny * d).toFixed(1) }
+    let arc = ''; const u = still ? 0 : t * 0.45
+    for (let i = 0; i <= 24; i++) { const [x, y] = pt(r, u + (i / 24) * 0.28); arc += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1) }
+    return { ring: ring + 'Z', arc }
+  }
+  const rings = [...document.querySelectorAll('svg.ring')]
+  const t0 = performance.now()
+  ;(function frame(now) { const p = ringPath((now - t0) / 1000); rings.forEach((s) => { s.querySelector('.edge').setAttribute('d', p.ring); s.querySelector('.arc').setAttribute('d', p.arc) }); if (!still) requestAnimationFrame(frame) })(t0)
+  // one pick per group
+  document.querySelectorAll('.opt').forEach((o) => o.addEventListener('click', (e) => {
+    if (e.target.closest('button')) return
+    o.parentElement.querySelectorAll('.opt').forEach((x) => x.removeAttribute('data-picked'))
+    o.setAttribute('data-picked', '')
+  }))
+</script>
+</body>
+</html>
