@@ -41,8 +41,9 @@ The owner uses Ka daily on an iPhone (installed web app) and on a computer. Toda
 - **Icon library: `lucide-react` (ISC licence).** Same thin-line look as the current hand-drawn
   icons, imported one by one so the bundle only gets the icons used. Rejected: Heroicons (fewer
   icons, two weights to keep in step), `react-icons` (bundles many sets, mixed styles). Root fix,
-  not a side path: `ui/src/lib/icons.tsx` is deleted and its 10 icons move to Lucide, so the app
-  has one icon system. The phone app is the same React build, so phone and web match.
+  not a side path: the hand-drawn paths in `ui/src/lib/icons.tsx` are deleted and the file becomes
+  the one map from Ka's icon names to Lucide components, behind the same `<Icon name=...>` call, so
+  the app has one icon system. The phone app is the same React build, so phone and web match.
 - **Busy indicator.** `pendingReply` decides the ring for the whole turn: shown while the phase is
   `thinking` or `searching` and no Ka reply or open approval has arrived. `entityMode` returns
   `docked` whenever the ring is in the thread, for both phases. The entity's own ring and sweep
@@ -55,8 +56,8 @@ The owner uses Ka daily on an iPhone (installed web app) and on a computer. Toda
 - **Message ids for user messages.** History items and the live stream carry the database id of
   each user message, so the UI can name the message to edit. Messages saved before this change
   get theirs from history.
-- **Edit keeps attachments.** The edited message is sent with the same attachment ids; the user
-  can remove chips before sending.
+- **Edit keeps attachments.** Edit changes the text only; the edited message's attachments go
+  with it unchanged (the UI sends their ids again). Removing a file means sending a new message.
 - **Long paste.** Done in the composer's paste handler: over 8,000 characters, the text becomes a
   `File` and goes through the existing upload path (`files.pick`). The server's 8,000-character
   limit stays as the guard.
