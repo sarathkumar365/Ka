@@ -25,7 +25,8 @@ export type ChatAction =
   | { type: 'decide'; approvalId: string; approve: boolean }
   /** resend the user message at `index` with new text: it and everything after it go */
   | { type: 'edit'; index: number; text: string; attachments?: AttachmentRef[] }
-  | { type: 'load'; conversationId: string | null; items: ChatItem[] }
+  /** `notice`: an error to keep under the history, e.g. after a refused edit reloads the chat */
+  | { type: 'load'; conversationId: string | null; items: ChatItem[]; notice?: string }
 
 /** True while a turn runs and has no answer text yet, so the ring marks where the reply will land. */
 export function pendingReply(items: ChatItem[], phase: Phase): boolean {
@@ -33,6 +34,11 @@ export function pendingReply(items: ChatItem[], phase: Phase): boolean {
   const turn = items.slice(items.findLastIndex((x) => x.kind === 'user') + 1)
   if (items.length === 0 || items.every((x) => x.kind !== 'user')) return false
   return !turn.some((x) => x.kind === 'assistant' || x.kind === 'notice' || (x.kind === 'approval' && !x.decision))
+}
+
+/** Edit changes text only, so a files-only message has nothing to edit; an unsaved one has no id yet. */
+export function editable(it: ChatItem): it is Extract<ChatItem, { kind: 'user' }> & { messageId: number } {
+  return it.kind === 'user' && it.messageId !== undefined && it.text.trim() !== ''
 }
 
 export const initialState: ChatState = { items: [], phase: 'idle', conversationId: null }
@@ -47,7 +53,11 @@ export function reduce(state: ChatState, a: ChatAction): ChatState {
     attachments?.length ? { kind: 'user', text, attachments } : { kind: 'user', text }
   switch (a.type) {
     case 'load':
-      return { items: a.items, phase: 'idle', conversationId: a.conversationId }
+      return {
+        items: a.notice ? [...a.items, { kind: 'notice', text: a.notice }] : a.items,
+        phase: 'idle',
+        conversationId: a.conversationId,
+      }
     case 'send':
       return add(userItem(a.text, a.attachments), 'thinking')
     case 'edit':

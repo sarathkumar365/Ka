@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { initialState, pendingReply, reduce, type ChatAction, type ChatItem } from './state'
+import { editable, initialState, pendingReply, reduce, type ChatAction, type ChatItem } from './state'
 
 const run = (actions: ChatAction[]) => actions.reduce(reduce, initialState)
 
@@ -73,4 +73,16 @@ test('edit drops the message and everything after it', () => {
   const s = reduce({ ...initialState, items }, { type: 'edit', index: 2, text: 'c2' })
   expect(s.items.map((i) => i.kind === 'user' || i.kind === 'assistant' ? i.text : '')).toEqual(['a', 'b', 'c2'])
   expect(s.phase).toBe('thinking')
+})
+
+test('a reload after a refused edit keeps the error under the history', () => {
+  const items: ChatItem[] = [{ kind: 'user', text: 'a', messageId: 1 }, { kind: 'assistant', text: 'b' }]
+  const s = reduce(initialState, { type: 'load', conversationId: 'C-1', items, notice: "That message can't be edited." })
+  expect(s.items).toEqual([...items, { kind: 'notice', text: "That message can't be edited." }])
+  expect(s.phase).toBe('idle')
+})
+test('only a sent message with text can be edited', () => {
+  expect(editable({ kind: 'user', text: 'a', messageId: 1 })).toBe(true)
+  expect(editable({ kind: 'user', text: 'a' })).toBe(false)
+  expect(editable({ kind: 'user', text: ' ', messageId: 2, attachments: [{ id: 'f', kind: 'image', name: 'x.png' }] })).toBe(false)
 })

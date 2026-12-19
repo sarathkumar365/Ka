@@ -18,7 +18,7 @@ import { entityMode } from './entityStyle'
 import { Markdown } from './Markdown'
 import { afterSend, changes, NO_CHOICE, type Choice } from './modelChoice'
 import { ModelPicker } from './ModelPicker'
-import { initialState, pendingReply, reduce, type AttachmentRef, type ChatItem, type Phase } from './state'
+import { editable, initialState, pendingReply, reduce, type AttachmentRef, type ChatItem, type Phase } from './state'
 import { ThinkingRing } from './ThinkingRing'
 import { ToolLine } from './ToolLine'
 import { useTypewriter } from './useTypewriter'
@@ -95,6 +95,43 @@ export function ChatPage() {
 
   useEffect(() => () => abort.current?.abort(), [])
 
+  // Load a chat's history from the server. `notice` stays under it: a refused edit reloads the
+  // chat so the screen matches the database again, then keeps the error in view.
+  const openChat = useCallback(
+    (chatId: string, notice?: string) => {
+      let cancelled = false
+      setLoading(true)
+      api.conversation(chatId).then(
+        (c) => {
+          if (cancelled) return
+          setLoading(false)
+          const items: ChatItem[] = c.items.map((i) => {
+            if (i.kind === 'tool') return { ...i, result: i.result ?? undefined }
+            if (i.kind === 'assistant') return { kind: 'assistant', text: i.text, messageId: i.id, feedback: i.feedback }
+            return { kind: 'user', text: i.text, messageId: i.id, ...(i.attachments?.length ? { attachments: i.attachments } : {}) }
+          })
+          setBase(items.length)
+          const kept = { model: c.model, effort: c.effort }
+          setStored(kept)
+          setChoice(kept)
+          following.current = jump.current = true
+          lastTop.current = 0
+          dispatch({ type: 'load', conversationId: chatId, items, notice })
+        },
+        () => {
+          if (cancelled) return
+          setLoading(false)
+          if (notice) dispatch({ type: 'error', message: notice }) // the error still shows
+          else nav('/chat', { replace: true })
+        },
+      )
+      return () => {
+        cancelled = true
+      }
+    },
+    [nav],
+  )
+
   useEffect(() => {
     if ((id ?? null) === loaded.current) return
     abort.current?.abort()
@@ -109,35 +146,8 @@ export function ChatPage() {
       lastTop.current = 0
       return dispatch({ type: 'load', conversationId: null, items: [] })
     }
-    let cancelled = false
-    setLoading(true)
-    api.conversation(id).then(
-      (c) => {
-        if (cancelled) return
-        setLoading(false)
-        const items: ChatItem[] = c.items.map((i) => {
-          if (i.kind === 'tool') return { ...i, result: i.result ?? undefined }
-          if (i.kind === 'assistant') return { kind: 'assistant', text: i.text, messageId: i.id, feedback: i.feedback }
-          return { kind: 'user', text: i.text, messageId: i.id, ...(i.attachments?.length ? { attachments: i.attachments } : {}) }
-        })
-        setBase(items.length)
-        const kept = { model: c.model, effort: c.effort }
-        setStored(kept)
-        setChoice(kept)
-        following.current = jump.current = true
-      lastTop.current = 0
-        dispatch({ type: 'load', conversationId: id, items })
-      },
-      () => {
-        if (cancelled) return
-        setLoading(false)
-        nav('/chat', { replace: true })
-      },
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [id, nav])
+    return openChat(id)
+  }, [id, openChat])
 
   // Follow the stream only while the reader is at the end; scrolling up to read stops it.
   const toEnd = useCallback(() => {
@@ -167,8 +177,7 @@ export function ChatPage() {
     setEditing(null) // switching chats ends the edit; set during render, no paint with the strip
     setFill({ text: '', key: (fill?.key ?? 0) + 1 })
   }
-  const startEdit = (index: number, it: Extract<ChatItem, { kind: 'user' }>) => {
-    if (it.messageId === undefined) return
+  const startEdit = (index: number, it: Extract<ChatItem, { kind: 'user' }> & { messageId: number }) => {
     setEditing({ index, messageId: it.messageId, attachments: it.attachments, chat: id ?? null })
     setFill({ text: it.text, key: Date.now() })
   }
@@ -196,6 +205,7 @@ export function ChatPage() {
       }
       const ctl = new AbortController()
       abort.current = ctl
+      let claimed = false // the server took the message: a later error leaves the edit in place
       const sent = models ? changes(models, stored, choice) : {}
       streamChat(
         {
@@ -209,6 +219,7 @@ export function ChatPage() {
         (e) => {
           if (e.type === 'answer') live.current = true
           if (e.type === 'conversation') {
+            claimed = true
             loaded.current = e.id
             adoptFiles(e.id)
             setStored(afterSend(stored, sent)) // the turn claim saved it with the message
@@ -219,10 +230,13 @@ export function ChatPage() {
         },
         ctl.signal,
       ).catch((err) => {
-        if (!ctl.signal.aborted) dispatch({ type: 'error', message: errorText(err) })
+        if (ctl.signal.aborted) return
+        // a refused or failed edit: the page already dropped rows the database still has
+        if (editing && !claimed && state.conversationId) openChat(state.conversationId, errorText(err))
+        else dispatch({ type: 'error', message: errorText(err) })
       })
     },
-    [state.conversationId, nav, qc, readyRefs, clearFiles, adoptFiles, choice, stored, models, editing],
+    [state.conversationId, nav, qc, readyRefs, clearFiles, adoptFiles, choice, stored, models, editing, openChat],
   )
 
   // a dictated message waits for files still uploading (KA-052); a failed one keeps the words
@@ -280,7 +294,7 @@ export function ChatPage() {
               {it.attachments?.length ? <SentAttachments items={it.attachments} /> : null}
               {it.text}
             </div>
-            {it.messageId !== undefined && !busy && (
+            {editable(it) && !busy && (
               <button type="button" className="edit-msg" aria-label="Edit message" onClick={() => startEdit(i, it)}>
                 <Icon name="edit" size={16} />
               </button>
