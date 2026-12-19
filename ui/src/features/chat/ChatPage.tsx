@@ -103,7 +103,7 @@ export function ChatPage() {
       setLoading(true)
       api.conversation(chatId).then(
         (c) => {
-          if (cancelled) return
+          if (cancelled || loaded.current !== chatId) return // another chat opened meanwhile: never load over it
           setLoading(false)
           const items: ChatItem[] = c.items.map((i) => {
             if (i.kind === 'tool') return { ...i, result: i.result ?? undefined }
@@ -119,7 +119,7 @@ export function ChatPage() {
           dispatch({ type: 'load', conversationId: chatId, items, notice })
         },
         () => {
-          if (cancelled) return
+          if (cancelled || loaded.current !== chatId) return // another chat opened meanwhile: never load over it
           setLoading(false)
           if (notice) dispatch({ type: 'error', message: notice }) // the error still shows
           else nav('/chat', { replace: true })
