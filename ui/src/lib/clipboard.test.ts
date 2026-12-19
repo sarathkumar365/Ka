@@ -30,3 +30,11 @@ test('copyText rejects when the fallback fails', async () => {
   document.execCommand = vi.fn().mockReturnValue(false)
   await expect(copyText('hi')).rejects.toThrow()
 })
+
+test('copyText falls back when the clipboard API refuses', async () => {
+  const writeText = vi.fn().mockRejectedValue(new Error('not allowed'))
+  Object.assign(navigator, { clipboard: { writeText } })
+  document.execCommand = vi.fn().mockReturnValue(true)
+  await copyText('hi')
+  expect(document.execCommand).toHaveBeenCalledWith('copy')
+})

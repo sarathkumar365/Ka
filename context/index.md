@@ -22,7 +22,7 @@
 | nightly-extraction | `flows/nightly-extraction.md` | `server/memory/extract.py`, `server/scheduler.py`, `server/cli.py`, `server/jobs.py`, `server/api/app.py` |
 | review-pending | `flows/review-pending.md` | `server/memory/pending.py`, `server/toolkits/core/memory.py`, `server/cli.py` |
 | evals | `flows/evals.md` | `tests/evals/*` |
-| chat | `flows/chat/index.md` (entity and composer: `flows/chat/entity.md`; feedback: `flows/chat/feedback.md`) | `server/api/{chat,approvals,describe,conversations,feedback}.py`, `server/agent/loop.py`, `ui/src/features/chat/*`, `ui/src/app/Sidebar.tsx`, `ui/src/lib/stream.ts`, `ui/src/lib/api.ts`, `ui/src/lib/icons.tsx` |
+| chat | `flows/chat/index.md` (entity and composer: `flows/chat/entity.md`; feedback: `flows/chat/feedback.md`) | `server/api/{chat,approvals,describe,conversations,feedback}.py`, `server/agent/loop.py`, `ui/src/features/chat/*`, `ui/src/app/Sidebar.tsx`, `ui/src/lib/stream.ts`, `ui/src/lib/api.ts`, `ui/src/lib/icons.tsx`, `ui/src/lib/clipboard.ts` |
 | pending (UI) | `flows/pending.md` | `server/api/pending.py`, `ui/src/features/pending/*` |
 | google | `flows/google.md` | `server/integrations/google/*`, `server/finance/{drive_inbox,sheet_copy}.py`, `server/api/google.py`, `server/google_settings.py`, `ui/src/features/settings/GoogleSection.tsx`, `ui/src/features/pending/StatementCard.tsx`, `server/jobs.py`, `server/api/app.py` |
 | activity | `flows/activity.md` | `server/api/{activity,describe}.py`, `ui/src/features/activity/*` |

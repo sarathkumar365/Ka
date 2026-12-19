@@ -63,11 +63,15 @@ def test_bad_edit_changes_nothing(tmp_path):
     db.end_turn(cid)
     other, o1 = db.start_turn(None, {"role": "user", "content": "x"}, "c9", [], NOW, 2)
     db.end_turn(other)
-    for bad in (a, o1, 99999):
+    u2 = Db(tmp_path / "ka.db", "u2")
+    theirs, t1 = u2.start_turn(None, {"role": "user", "content": "t"}, "c2", [], NOW, 2)
+    u2.end_turn(theirs)
+    for bad in (a, o1, t1, 99999):
         with pytest.raises(KeyError):
             db.start_turn(cid, {"role": "user", "content": "new"}, None, [], NOW, 2, edit_of=bad)
     assert [m["content"] for m in db.messages(cid)] == ["one", "a1"]
     assert _count(db, "turns") == 0
+    assert [m["content"] for m in u2.messages(theirs)] == ["t"]
 
 
 def test_edit_while_a_turn_runs_is_busy_and_supersedes_nothing(tmp_path):

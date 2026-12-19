@@ -230,10 +230,14 @@ export function ChatPage() {
         },
         ctl.signal,
       ).catch((err) => {
+        // aborted only by leaving the chat or the page (there is no Stop): the next open reloads it
         if (ctl.signal.aborted) return
-        // a refused or failed edit: the page already dropped rows the database still has
-        if (editing && !claimed && state.conversationId) openChat(state.conversationId, errorText(err))
-        else dispatch({ type: 'error', message: errorText(err) })
+        if (editing && !claimed && state.conversationId) {
+          // a refused or failed edit: the page already dropped rows the database still has; the
+          // reload puts them back, the edited words go back in the box (the composer cleared them)
+          openChat(state.conversationId, errorText(err))
+          setFill({ text, key: Date.now() })
+        } else dispatch({ type: 'error', message: errorText(err) })
       })
     },
     [state.conversationId, nav, qc, readyRefs, clearFiles, adoptFiles, choice, stored, models, editing, openChat],
