@@ -78,7 +78,8 @@ def test_attachment_only_message_is_stored_and_listed(make_client, db):
     cid = next(d["id"] for e, d in events if e == "conversation")
     items = c.get(f"/api/conversations/{cid}").json()["items"]
     assert items[0] == {
-        "kind": "user", "text": "", "attachments": [{"id": att, "kind": "image", "name": "p.png"}]
+        "kind": "user", "text": "", "attachments": [{"id": att, "kind": "image", "name": "p.png"}],
+        "id": next(d["message_id"] for e, d in events if e == "conversation"),
     }
     assert db.get_attachment(att).conversation_id == cid
 

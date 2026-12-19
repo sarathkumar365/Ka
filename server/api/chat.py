@@ -18,7 +18,7 @@ from server.agent.loop import Event, run_turn
 from server.agent.tools import PendingWrite, ToolContext
 from server.config import Effort, ModelChoice
 from server.finance.store import CsvFinanceStore
-from server.store.db import Db, DuplicateMessage, TooManyTurns, TurnBusy
+from server.store.db import Db, DuplicateMessage, NotEditable, TooManyTurns, TurnBusy
 from server.usage import limited
 
 from .describe import describe_call
@@ -38,6 +38,8 @@ class ChatBody(BaseModel):
     attachments: list[str] = Field(default=[], max_length=4)  # ids from POST /api/attachments
     # made by the browser per message; a repeat is refused, so a resend never runs twice
     client_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{8,64}$")
+    # a user message of this chat to replace: it and everything after it are superseded
+    edit_of: int | None = Field(default=None, ge=1)
 
     # the picker's choice for this chat; ignored while the picker is off (api/models.py)
     model: str | None = Field(default=None, max_length=200)
@@ -54,6 +56,8 @@ class ChatBody(BaseModel):
     def _something_to_send(self):
         if not self.text.strip() and not self.attachments:
             raise ValueError("a message needs text or an attachment")
+        if self.edit_of is not None and not self.conversation_id:
+            raise ValueError("edit_of needs a conversation_id")
         return self
 
 
@@ -114,12 +118,13 @@ def chat(body: ChatBody, request: Request):
             user["attachments"] = refs
         # one transaction: chat, message, file links and the running-turn row, or nothing
         try:
-            conv_id, _ = probe.start_turn(
+            conv_id, message_id = probe.start_turn(
                 body.conversation_id, user, body.client_id, body.attachments, datetime.now(),
                 MAX_TURNS,
                 lambda stored: requested_choice(
                     cfg, state.catalog, stored, body.model, body.effort
                 ),
+                edit_of=body.edit_of,
             )  # fmt: skip
         except TurnBusy:
             raise HTTPException(409, "a turn is already running in this conversation") from None
@@ -129,6 +134,8 @@ def chat(body: ChatBody, request: Request):
             raise HTTPException(
                 429, "Another chat is still answering. Try again in a moment."
             ) from None
+        except NotEditable:
+            raise HTTPException(404, "That message can't be edited.") from None
         except KeyError:  # claimed by another chat between the check and now
             raise HTTPException(404, "no such attachment") from None
     finally:
@@ -151,7 +158,7 @@ def chat(body: ChatBody, request: Request):
     def work() -> None:
         db: Db | None = None
         last_args: dict = {}
-        out.put(("conversation", {"id": conv_id}))
+        out.put(("conversation", {"id": conv_id, "message_id": message_id}))
 
         def on_event(e: Event) -> None:
             nonlocal last_args

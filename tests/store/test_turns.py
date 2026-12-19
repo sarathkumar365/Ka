@@ -37,3 +37,42 @@ def test_turn_claim_is_all_or_nothing(tmp_path):
     db.end_turn(cid)
     db.start_turn(cid, {"role": "user", "content": "again"}, "c6", [], NOW, 2)  # free again
     assert Db.system(tmp_path / "ka.db").clear_turns() == 2
+
+
+def test_edit_supersedes_the_message_and_everything_after(tmp_path):
+    db = Db(tmp_path / "ka.db", "u1")
+    cid, m1 = db.start_turn(None, {"role": "user", "content": "one"}, "c1", [], NOW, 2)
+    db.add_message(cid, {"role": "assistant", "content": "a1"}, NOW)
+    db.end_turn(cid)
+    _, m2 = db.start_turn(cid, {"role": "user", "content": "two"}, "c2", [], NOW, 2)
+    db.add_message(cid, {"role": "assistant", "content": "a2"}, NOW)
+    db.end_turn(cid)
+    msg = {"role": "user", "content": "two, fixed"}
+    _, m3 = db.start_turn(cid, msg, "c3", [], NOW, 2, edit_of=m2)
+    assert [m["content"] for m in db.messages(cid)] == ["one", "a1", "two, fixed"]
+    assert db.user_ids(cid) == [m1, m3]
+    assert len(db.assistant_ids(cid)) == 1
+    assert db.search("two")[0].message_id == m3
+    assert len(db.search("two")) == 1
+
+
+def test_bad_edit_changes_nothing(tmp_path):
+    db = Db(tmp_path / "ka.db", "u1")
+    cid, _ = db.start_turn(None, {"role": "user", "content": "one"}, "c1", [], NOW, 2)
+    a = db.add_message(cid, {"role": "assistant", "content": "a1"}, NOW)
+    db.end_turn(cid)
+    other, o1 = db.start_turn(None, {"role": "user", "content": "x"}, "c9", [], NOW, 2)
+    db.end_turn(other)
+    for bad in (a, o1, 99999):
+        with pytest.raises(KeyError):
+            db.start_turn(cid, {"role": "user", "content": "new"}, None, [], NOW, 2, edit_of=bad)
+    assert [m["content"] for m in db.messages(cid)] == ["one", "a1"]
+    assert _count(db, "turns") == 0
+
+
+def test_edit_while_a_turn_runs_is_busy_and_supersedes_nothing(tmp_path):
+    db = Db(tmp_path / "ka.db", "u1")
+    cid, m1 = db.start_turn(None, {"role": "user", "content": "one"}, "c1", [], NOW, 2)
+    with pytest.raises(TurnBusy):
+        db.start_turn(cid, {"role": "user", "content": "new"}, None, [], NOW, 2, edit_of=m1)
+    assert [m["content"] for m in db.messages(cid)] == ["one"]

@@ -197,9 +197,16 @@ def _m8_chat_model(conn: sqlite3.Connection) -> None:
             conn.execute(f"alter table conversations add column {column} text")
 
 
+def _m9_superseded(conn: sqlite3.Connection) -> None:
+    """When an edit replaced this message (it and every later one in its chat); null = live.
+    Kept, not deleted: feedback and traces on old replies stay."""
+    if "superseded_at" not in _columns(conn, "messages"):
+        conn.execute("alter table messages add column superseded_at text")
+
+
 STEPS: list[Callable[[sqlite3.Connection], None]] = [
     _m1_users, _m2_loops, _m3_fts_user, _m4_feedback, _m5_model_usage, _m6_attachments,
-    _m7_turns, _m8_chat_model,
+    _m7_turns, _m8_chat_model, _m9_superseded,
 ]  # fmt: skip
 
 

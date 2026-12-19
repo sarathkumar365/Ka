@@ -221,3 +221,46 @@ def test_missing_key_frame_is_plain_copy(make_client):
 
     ev = frames(make_client(factory=NoKey), {"text": "hi"})
     assert ev[1][1]["message"] == "The chat model is not set up. Check the server settings."
+
+
+def test_edit_resends_and_history_shows_the_edited_thread(make_client, db):
+    from server.agent.adapters.fake import FakeAdapter
+
+    model = FakeAdapter([LOAD, Reply(text="first"), Reply(text="second")])  # one script, both turns
+    client = make_client(factory=lambda: model)
+    [(_, conv)] = [f for f in frames(client, {"text": "hi"}) if f[0] == "conversation"]
+    items = client.get(f"/api/conversations/{conv['id']}").json()["items"]
+    user_id = next(i["id"] for i in items if i["kind"] == "user")
+    assert conv["message_id"] == user_id
+    frames(client, {"conversation_id": conv["id"], "text": "hello", "edit_of": user_id})
+    items = client.get(f"/api/conversations/{conv['id']}").json()["items"]
+    said = [(i["kind"], i["text"]) for i in items if i["kind"] in ("user", "assistant")]
+    assert said == [("user", "hello"), ("assistant", "second")]
+    seen = [m.get("content") for m in model.calls[-1] if m["role"] != "system"]
+    assert seen[-1].endswith(" hello") and "first" not in seen  # the edited thread only
+    assert not any(str(c).endswith(" hi") or c == "hi" for c in seen)
+    assert [c.title for c in db.list_conversations()] == ["hello"]
+
+
+def test_edit_of_unknown_message_is_404(make_client, db):
+    client = make_client([LOAD, Reply(text="first")])
+    [(_, conv)] = [f for f in frames(client, {"text": "hi"}) if f[0] == "conversation"]
+    before = db.conn.execute("select count(*) from messages").fetchone()[0]
+    r = client.post(
+        "/api/chat", json={"conversation_id": conv["id"], "text": "x", "edit_of": 99999}
+    )
+    assert (r.status_code, r.json()["detail"]) == (404, "That message can't be edited.")
+    assert db.conn.execute("select count(*) from messages").fetchone()[0] == before
+    assert client.post("/api/chat", json={"text": "x", "edit_of": 1}).status_code == 422
+
+
+def test_to_items_pairs_user_ids_past_empty_rows():
+    from server.api.conversations import to_items
+
+    msgs = [
+        {"role": "user", "content": ""},
+        {"role": "user", "content": "a"},
+        {"role": "assistant", "content": "b"},
+    ]
+    items = to_items(msgs, [7], {}, [1, 2])
+    assert items[0] == {"kind": "user", "text": "a", "id": 2}

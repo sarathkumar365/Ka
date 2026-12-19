@@ -102,6 +102,10 @@ class DuplicateMessage(Exception):
     """A message with this browser-made id was already sent."""
 
 
+class NotEditable(KeyError):
+    """edit_of is not a live user message of this account in this chat."""
+
+
 class Db:
     def __init__(
         self,
@@ -219,12 +223,15 @@ class Db:
         now: datetime,
         max_turns: int,
         choice: Callable[[ModelChoice], ModelChoice | None] | None = None,
+        edit_of: int | None = None,
     ) -> tuple[str, int]:
         """Claim a turn in one transaction: the chat (made when conv_id is None), its model
         choice (`choice` gets the stored one and returns what to store, or None to leave it; it
         runs inside the claim, so two tabs cannot merge from a stale read), the user message, its files and the
-        running-turn row. Any refusal leaves nothing behind.
-        Raises TurnBusy, TooManyTurns, DuplicateMessage or KeyError."""
+        running-turn row. `edit_of` names a live user message of this chat: it and everything
+        after it are marked superseded before the new message lands (NotEditable otherwise).
+        Any refusal leaves nothing behind.
+        Raises TurnBusy, TooManyTurns, DuplicateMessage or KeyError (NotEditable is one)."""
         if self.conn.in_transaction:
             self.conn.commit()
         self.conn.execute("begin immediate")  # one writer at a time: two tabs cannot both pass
@@ -245,6 +252,18 @@ class Db:
                 "select 1 from messages where user_id=? and client_id=?", (self.user_id, client_id)
             ).fetchone():
                 raise DuplicateMessage(client_id)
+            if edit_of is not None:
+                if conv_id is None or not self.conn.execute(
+                    "select 1 from messages where id=? and conversation_id=? and user_id=?"
+                    " and role='user' and superseded_at is null",
+                    (edit_of, conv_id, self.user_id),
+                ).fetchone():
+                    raise NotEditable(edit_of)
+                self.conn.execute(
+                    "update messages set superseded_at=? where conversation_id=? and user_id=?"
+                    " and id>=? and superseded_at is null",
+                    (now.isoformat(), conv_id, self.user_id, edit_of),
+                )
             if conv_id is None:
                 conv_id = f"C-{now:%Y%m%d}-{secrets.token_hex(8)}"
                 self.conn.execute(
@@ -285,10 +304,20 @@ class Db:
 
     def messages(self, conv_id: str) -> list[dict]:
         rows = self.conn.execute(
-            "select body from messages where conversation_id=? and user_id=? order by id",
+            "select body from messages where conversation_id=? and user_id=?"
+            " and superseded_at is null order by id",
             (conv_id, self.user_id),
         ).fetchall()
         return _repair([json.loads(r[0]) for r in rows])
+
+    def user_ids(self, conv_id: str) -> list[int]:
+        """Ids of the chat's live user messages, in order (the UI names one to edit)."""
+        rows = self.conn.execute(
+            "select id from messages where conversation_id=? and user_id=? and role='user'"
+            " and superseded_at is null order by id",
+            (conv_id, self.user_id),
+        ).fetchall()
+        return [r[0] for r in rows]
 
     def add_attachment(self, a: Attachment) -> None:
         with self.conn:
@@ -377,7 +406,7 @@ class Db:
     def assistant_ids(self, conv_id: str) -> list[int]:
         rows = self.conn.execute(
             "select id from messages where conversation_id=? and user_id=? and role='assistant'"
-            " order by id",
+            " and superseded_at is null order by id",
             (conv_id, self.user_id),
         ).fetchall()
         return [r[0] for r in rows]
@@ -432,14 +461,17 @@ class Db:
             "select f.conversation_id, f.message_id, f.role,"
             " snippet(message_fts, 0, '[', ']', '…', 12), f.at"
             " from message_fts f join conversations c on c.id = f.conversation_id"
-            " where message_fts match ? and f.user_id=? and c.user_id=? order by rank limit ?",
+            " join messages m on m.id = f.message_id"
+            " where message_fts match ? and f.user_id=? and c.user_id=?"
+            " and m.superseded_at is null order by rank limit ?",
             (match, self.user_id, self.user_id, limit),
         ).fetchall()
         return [SearchHit(*r) for r in rows]
 
     def conversations_on(self, day: date) -> list[str]:
         rows = self.conn.execute(
-            "select distinct conversation_id from messages where at like ? and user_id=? order by 1",
+            "select distinct conversation_id from messages where at like ? and user_id=?"
+            " and superseded_at is null order by 1",
             (f"{day.isoformat()}%", self.user_id),
         ).fetchall()
         return [r[0] for r in rows]
@@ -490,10 +522,11 @@ class Db:
         rows = self.conn.execute(
             "select c.id, c.started_at,"
             " coalesce((select max(at) from messages m"
-            "  where m.conversation_id=c.id and m.user_id=c.user_id), c.started_at),"
+            "  where m.conversation_id=c.id and m.user_id=c.user_id"
+            "  and m.superseded_at is null), c.started_at),"
             " (select json_extract(body, '$.content') from messages m"
             "  where m.conversation_id=c.id and m.user_id=c.user_id and m.role='user'"
-            "  order by m.id limit 1)"
+            "  and m.superseded_at is null order by m.id limit 1)"
             " from conversations c where c.user_id=? order by 3 desc, c.id desc limit ?",
             (self.user_id, limit),
         ).fetchall()

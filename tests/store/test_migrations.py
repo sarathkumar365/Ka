@@ -53,3 +53,28 @@ def test_server_code_always_names_the_user():
         if re.search(r"\bDb\((?!.*user)", line) and "class Db" not in line
     ]
     assert bad == []
+
+
+def test_version_8_gains_superseded_and_keeps_rows(tmp_path):
+    from server.store.migrations import STEPS
+
+    path = tmp_path / "k.db"
+    conn = sqlite3.connect(path)
+    for n, step in enumerate(STEPS[:8], start=1):
+        step(conn)
+        conn.execute(f"pragma user_version = {n}")
+    conn.commit()
+    cols = [r[1] for r in conn.execute("pragma table_info(messages)")]
+    assert "superseded_at" not in cols
+    conn.execute(
+        "insert into conversations (id, started_at, user_id) values ('C-1', '2031-04-05', 'avery')"
+    )
+    conn.execute(
+        "insert into messages (conversation_id, role, body, at, user_id)"
+        " values ('C-1', 'user', '{\"role\": \"user\", \"content\": \"kept\"}', '2031-04-05', 'avery')"
+    )
+    conn.commit()
+    conn.close()
+    db = Db(path, "avery")
+    assert "superseded_at" in [r[1] for r in db.conn.execute("pragma table_info(messages)")]
+    assert [m["content"] for m in db.messages("C-1")] == ["kept"]
