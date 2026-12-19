@@ -3,8 +3,8 @@ import type { ModelList } from '../../lib/api'
 import { Icon } from '../../lib/icons'
 import { chipLabel, effortLabel, pickModel, shown, type Choice } from './modelChoice'
 
-/** The chip above the composer and its sheet: the offered models, and under the selected one its
- *  thinking levels. The choice stays local until the next send carries it. */
+/** The model button above the composer and its small menu: the offered models, then the thinking
+ *  levels of the selected one. The choice stays local until the next send carries it. */
 export function ModelPicker({
   list,
   choice,
@@ -18,7 +18,7 @@ export function ModelPicker({
   disabled: boolean
 }) {
   const [open, setOpen] = useState(false)
-  if (open && disabled) setOpen(false) // a turn started: the sheet must not pop back after it
+  if (open && disabled) setOpen(false) // a turn started: the menu must not pop back after it
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
@@ -27,58 +27,67 @@ export function ModelPicker({
   }, [open])
   if (!list?.enabled || !list.models.length) return null
   const now = shown(list, choice)
+  const label = chipLabel(now.model, now.effort)
+  const picked = now.model
+  const efforts = picked ? picked.efforts.filter((e) => e !== 'none' || picked.can_turn_off) : []
   return (
     <>
       <button
         type="button"
         className="model-chip"
         disabled={disabled}
+        aria-label={label}
         aria-haspopup="dialog"
         aria-expanded={open}
-        onClick={() => setOpen(true)}
+        onClick={() => setOpen((o) => !o)}
       >
-        {chipLabel(now.model, now.effort)}
+        <span className="model-chip-name">{label.split(' · ')[0]}</span>
+        {now.effort !== null && efforts.length > 0 && (
+          <span className="model-chip-effort">{effortLabel(now.effort)}</span>
+        )}
+        <Icon name="chevronDown" size={14} />
       </button>
       {open && (
         <>
-          <button className="scrim" data-open="true" aria-label="Close model picker" onClick={() => setOpen(false)} />
-          <div className="sheet" role="dialog" aria-label="Model">
+          <button className="pop-catch" aria-label="Close model picker" onClick={() => setOpen(false)} />
+          <div className="pop" role="dialog" aria-label="Model">
             {list.models.map((m) => {
-              const picked = m.id === now.model?.id
-              const efforts = m.efforts.filter((e) => e !== 'none' || m.can_turn_off)
+              const on = m.id === picked?.id
               return (
-                <div key={m.id} className="sheet-model">
-                  <button
-                    type="button"
-                    className="sheet-name"
-                    aria-pressed={picked}
-                    onClick={() => !picked && onChange(pickModel(list, m.id))}
-                  >
-                    <span>{m.name}</span>
-                    {m.vision && (
-                      <span className="sheet-vision" title="Takes images" aria-label="takes images">
-                        <Icon name="image" size={16} />
-                      </span>
-                    )}
-                    {picked && <Icon name="check" />}
-                  </button>
-                  {picked && efforts.length > 0 && (
-                    <div className="seg" role="group" aria-label="Thinking">
-                      {efforts.map((e) => (
-                        <button
-                          key={e}
-                          type="button"
-                          aria-pressed={e === now.effort}
-                          onClick={() => onChange({ model: m.id, effort: e })}
-                        >
-                          {effortLabel(e)}
-                        </button>
-                      ))}
-                    </div>
+                <button
+                  key={m.id}
+                  type="button"
+                  className="pop-item"
+                  aria-pressed={on}
+                  onClick={() => !on && onChange(pickModel(list, m.id))}
+                >
+                  <span>{m.name.replace(/^[^:/]+:\s+(?=\S)/, '')}</span>
+                  {m.vision && (
+                    <span className="pop-vision" title="Takes images" aria-label="takes images">
+                      <Icon name="image" size={14} />
+                    </span>
                   )}
-                </div>
+                  <span className="pop-check">{on && <Icon name="check" size={16} />}</span>
+                </button>
               )
             })}
+            {picked && efforts.length > 0 && (
+              <>
+                <div className="pop-label">Thinking</div>
+                <div className="pop-seg" role="group" aria-label="Thinking">
+                  {efforts.map((e) => (
+                    <button
+                      key={e}
+                      type="button"
+                      aria-pressed={e === now.effort}
+                      onClick={() => onChange({ model: picked.id, effort: e })}
+                    >
+                      {effortLabel(e)}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         </>
       )}

@@ -1,6 +1,6 @@
 # Models: the picker in the chat (UI)
 
-Part of [models](index.md). A chip above the composer shows the model and thinking level the open chat answers with; tapping it opens a sheet to pick another offered model and, when the model has them, a thinking level. The pick stays in the page until the next send carries it, and the server saves it with that turn ([choice](choice.md)).
+Part of [models](index.md). A chip above the composer shows the model and thinking level the open chat answers with; tapping it opens a small menu just above it, as in the Claude apps, to pick another offered model and, when the model has them, a thinking level. The pick stays in the page until the next send carries it, and the server saves it with that turn ([choice](choice.md)).
 
 ```mermaid
 flowchart LR
@@ -17,14 +17,14 @@ flowchart LR
 ## Pieces (`ui/src/features/chat/`)
 
 - **`modelChoice.ts`:** `Choice` is `{model, effort}`, null meaning the default, as the server returns it. `shown` turns a choice into what the server would use (`routing._chosen`): no model is the configured one; no effort is the configured level on the configured model, else the model's own `default_effort` (shown only: with no effort chosen the request names none, the provider applies it). `chipLabel` drops OpenRouter's `Vendor: ` prefix (text before the first colon, no slash, followed by a space and more text; otherwise the full name) and adds `· Thinking: <word>` (`off` for `none`), or the name alone when the model has no efforts. `pickModel` resets the effort to where a fresh chat starts: the configured level for the configured model, else the new model's `default_effort`, so a level from the old model never carries over.
-- **`ModelPicker.tsx`:** the chip and the sheet. Each model row shows its full name and an image icon when `vision`; under the selected one a segmented row of its `efforts` in the server's order, `none` shown as `Off` and only when `can_turn_off`. Hidden when `enabled` is false (local modes, non-OpenRouter chat model); the chip is disabled while a turn runs. Closes on the scrim or Escape, and when a turn starts (set during render, so it does not reopen after the turn).
+- **`ModelPicker.tsx`:** the chip (a plain text button: model name, level, a down arrow; its accessible name is the full `chipLabel`) and the menu anchored above it (a popup, not a full-width sheet, so the chat stays in view). Each model row shows its name, an image icon when `vision` and a check on the selected one; below the list a Thinking row of the selected model's `efforts` in the server's order, `none` shown as `Off` and only when `can_turn_off`. Hidden when `enabled` is false (local modes, non-OpenRouter chat model); the chip is disabled while a turn runs. Closes on a tap outside (a clear click-catcher, no dimming), on the chip again, or on Escape, and when a turn starts (set during render, so it does not reopen after the turn).
 - **`ChatPage.tsx`:** keeps `stored` (from the conversation view, or nothing for a new chat) and `choice`. A send adds `changes(list, stored, choice)`: `model` when the shown model differs; `effort` when the shown level differs from what the server would store without it (on a switch that is null, the new model's starting level). The `conversation` frame means the turn claim saved it, so `stored` becomes `afterSend(stored, sent)`, the same pair the server stored.
 
 **Why compare what is shown, not the raw fields.** Raw `null` and the default's id mean the same model; sending them anyway would store a choice the owner never made. Comparing the resolved pair sends nothing when nothing would answer differently.
 
 ## Worked example
 
-Config chat model `openai/gpt-6.1-terra` (default effort medium), choice `anthropic/claude-opus-5.5`. A new chat shows `GPT-6.1 Terra · Thinking: medium`. The owner picks Opus: the row resets to `high` (its default); they tap `low`, and the chip reads `Claude Opus 5.5 · Thinking: low`. The send carries `model` and `effort` (a switch alone would store Opus's default); the next send in that chat carries neither. Had they kept `high`, the send would carry `model` only. Reopening the chat loads `model: opus, effort: low` from the conversation view. Switching back to Terra and tapping `Off` sends `effort: none`.
+Config chat model `openai/gpt-6.1-terra` (default effort medium), choice `anthropic/claude-opus-5.5`. A new chat shows `GPT-6.1 Terra · Thinking: medium`. The owner picks Opus: the Thinking row resets to `high` (its default); they tap `low`, and the chip reads `Claude Opus 5.5 · Thinking: low`. The send carries `model` and `effort` (a switch alone would store Opus's default); the next send in that chat carries neither. Had they kept `high`, the send would carry `model` only. Reopening the chat loads `model: opus, effort: low` from the conversation view. Switching back to Terra and tapping `Off` sends `effort: none`.
 
 ## Failure cases
 

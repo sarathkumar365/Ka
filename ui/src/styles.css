@@ -188,19 +188,25 @@ button:disabled { cursor: default; }
 .edit-strip { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 2; display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 2px 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surf); color: var(--t2); font-size: 13px; }
 .composer .edit-strip button { position: static; width: 28px; height: 28px; }
 .chat[data-picker="true"] .edit-strip { bottom: calc(100% + 48px); }
-.model-chip { position: absolute; z-index: 2; left: 20px; bottom: calc(88px + var(--dock-b)); max-width: calc(100% - 40px); height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surf); color: var(--t2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: opacity 200ms ease; }
-.model-chip:disabled { opacity: .5; cursor: default; }
-.chat .scrim { z-index: 40; }
-.sheet { position: absolute; z-index: 41; left: 0; right: 0; bottom: 0; max-height: 70%; overflow-y: auto; padding: 8px 12px calc(12px + var(--dock-b)); border: 1px solid var(--line); border-bottom: 0; border-radius: 16px 16px 0 0; background: var(--surf); animation: ka-sheet 260ms var(--E) both; }
-@keyframes ka-sheet { from { transform: translateY(24px); opacity: 0; } }
-.sheet-model + .sheet-model { border-top: 1px solid var(--line); }
-.sheet-name { width: 100%; min-height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; background: transparent; text-align: left; }
-.sheet-name > span:first-child { flex: 1; }
-.sheet-name[aria-pressed="true"] { font-weight: 500; }
-.sheet-vision { color: var(--t3); }
-.seg { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 8px 12px; padding: 4px; border-radius: 10px; background: var(--bg); }
-.seg button { flex: 1 0 auto; min-width: 56px; height: 36px; padding: 0 10px; border: 0; border-radius: 8px; background: transparent; color: var(--t2); font-size: 14px; }
-.seg button[aria-pressed="true"] { background: var(--surf2); color: var(--t1); }
+.model-chip { position: absolute; z-index: 2; left: 20px; bottom: calc(88px + var(--dock-b)); max-width: calc(100% - 40px); height: 30px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--t2); font-size: 13px; white-space: nowrap; transition: background 150ms ease, opacity 200ms ease; }
+.model-chip:hover, .model-chip[aria-expanded="true"] { background: var(--surf2); color: var(--t1); }
+.model-chip:disabled { opacity: .5; cursor: default; background: transparent; }
+.model-chip-name { overflow: hidden; text-overflow: ellipsis; }
+.model-chip-effort { color: var(--t3); text-transform: capitalize; }
+/* the menu: small, anchored just above the model button; a clear click-catcher closes it */
+.pop-catch { position: absolute; inset: 0; z-index: 40; border: 0; padding: 0; background: transparent; }
+.pop { position: absolute; z-index: 41; left: 20px; bottom: calc(122px + var(--dock-b)); width: min(280px, calc(100% - 40px)); max-height: min(60%, 440px); overflow-y: auto; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: var(--surf); box-shadow: 0 8px 28px rgba(0,0,0,.28); transform-origin: bottom left; animation: ka-pop 140ms ease-out both; }
+@keyframes ka-pop { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+.pop-item { width: 100%; min-height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; border-radius: 8px; background: transparent; color: var(--t1); font-size: 14px; text-align: left; }
+.pop-item:hover { background: var(--surf2); }
+.pop-item > span:first-child { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop-vision { color: var(--t3); display: inline-flex; }
+.pop-check { width: 16px; display: inline-flex; color: var(--t1); }
+.pop-label { margin: 6px 8px 4px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--t3); font-size: 12px; }
+.pop-seg { display: flex; flex-wrap: wrap; gap: 2px; padding: 0 4px 4px; }
+.pop-seg button { height: 28px; padding: 0 10px; border: 0; border-radius: 7px; background: transparent; color: var(--t2); font-size: 13px; text-transform: capitalize; }
+.pop-seg button:hover { background: var(--surf2); }
+.pop-seg button[aria-pressed="true"] { background: var(--surf2); color: var(--t1); }
 
 /* the Ka entity, as in the design prototype: positioned inside the 720px chat area */
 .entity-stage { position: absolute; inset: 0 20px var(--dock-b); pointer-events: none; z-index: 1; } /* bottom inset here, not in each top: a resize starts no transition */

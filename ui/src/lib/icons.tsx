@@ -1,6 +1,7 @@
 import {
   ArrowUp,
   Check,
+  ChevronDown,
   ChevronRight,
   Copy,
   FileText,
@@ -29,6 +30,7 @@ const icons = {
   plus: Plus,
   close: X,
   chevron: ChevronRight,
+  chevronDown: ChevronDown,
   send: ArrowUp,
   paperclip: Paperclip,
   mic: Mic,
