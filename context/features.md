@@ -11,7 +11,7 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 |---|---|---|---|
 | F-001 | Image upload in chat | in-progress | 1 |
 | F-002 | File upload and reading in chat (PDF, Word, spreadsheets) | in-progress | 1 |
-| F-003 | Chat basics: copy, edit and resend, regenerate, search past chats | todo | 2 |
+| F-003 | Chat basics: copy, edit and resend, regenerate, search past chats | in-progress | 2 |
 | F-004 | Code execution (maths, data, charts) | needs-design | 3 |
 | F-005 | Calendar and reminders | needs-design | 3 |
 | F-006 | Spoken replies (text to speech) | todo | 4 |
@@ -59,7 +59,7 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 
 ### F-003 Chat basics
 
-- **Status:** todo
+- **Status:** in-progress (copy and edit done; regenerate and search to come)
 - **What:** copy a reply; edit a sent message and resend (drops the turns after it); regenerate
   the last reply; search past chats from the sidebar. Stopping a reply mid-way already exists
   (`AbortController` in `ui/src/features/chat/ChatPage.tsx`); check it on the phone.

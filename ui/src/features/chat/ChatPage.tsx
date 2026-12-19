@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, errorText, keys } from '../../lib/api'
+import { Icon } from '../../lib/icons'
 import { newClientId } from '../../lib/ids'
 import { streamChat } from '../../lib/stream'
 import { ApprovalCard } from './ApprovalCard'
@@ -17,7 +18,7 @@ import { entityMode } from './entityStyle'
 import { Markdown } from './Markdown'
 import { afterSend, changes, NO_CHOICE, type Choice } from './modelChoice'
 import { ModelPicker } from './ModelPicker'
-import { initialState, pendingReply, reduce, type ChatItem, type Phase } from './state'
+import { initialState, pendingReply, reduce, type AttachmentRef, type ChatItem, type Phase } from './state'
 import { ThinkingRing } from './ThinkingRing'
 import { ToolLine } from './ToolLine'
 import { useTypewriter } from './useTypewriter'
@@ -61,6 +62,9 @@ function placeholderFor(phase: Phase, hasItems: boolean, tool?: string, voice?: 
   if (phase === 'waiting') return 'Answer yes or no above' // the box cannot send until then
   return hasItems ? 'Reply or ask something else' : 'Ask Ka anything'
 }
+
+/** a user row being edited: sending replaces it and everything after it (design: edit keeps attachments) */
+type Editing = { index: number; messageId: number; attachments?: AttachmentRef[]; chat: string | null }
 
 function Answer({ text, animate }: { text: string; animate: boolean }) {
   return <Markdown text={useTypewriter(text, animate)} />
@@ -114,7 +118,7 @@ export function ChatPage() {
         const items: ChatItem[] = c.items.map((i) => {
           if (i.kind === 'tool') return { ...i, result: i.result ?? undefined }
           if (i.kind === 'assistant') return { kind: 'assistant', text: i.text, messageId: i.id, feedback: i.feedback }
-          return i
+          return { kind: 'user', text: i.text, messageId: i.id, ...(i.attachments?.length ? { attachments: i.attachments } : {}) }
         })
         setBase(items.length)
         const kept = { model: c.model, effort: c.effort }
@@ -156,6 +160,23 @@ export function ChatPage() {
   const { refs: readyRefs, clear: clearFiles } = files
   const adoptFiles = useClearOnChatChange(id, clearFiles)
 
+  // words to put in the box: a dictated message that could not be sent, or the message being edited
+  const [fill, setFill] = useState<{ text: string; key: number }>()
+  const [editing, setEditing] = useState<Editing | null>(null)
+  if (editing && editing.chat !== (id ?? null)) {
+    setEditing(null) // switching chats ends the edit; set during render, no paint with the strip
+    setFill({ text: '', key: (fill?.key ?? 0) + 1 })
+  }
+  const startEdit = (index: number, it: Extract<ChatItem, { kind: 'user' }>) => {
+    if (it.messageId === undefined) return
+    setEditing({ index, messageId: it.messageId, attachments: it.attachments, chat: id ?? null })
+    setFill({ text: it.text, key: Date.now() })
+  }
+  const cancelEdit = () => {
+    setEditing(null)
+    setFill({ text: '', key: Date.now() })
+  }
+
   const takeHeld = useRef<() => string | null>(() => null)
   const send = useCallback(
     (typed: string) => {
@@ -163,9 +184,16 @@ export function ChatPage() {
       // spoken words still waiting for uploads go with this message, not after it as a second send
       const waiting = takeHeld.current()
       const text = waiting ? (typed ? `${waiting} ${typed}` : waiting) : typed
-      const attachments = readyRefs
-      clearFiles()
-      dispatch({ type: 'send', text, attachments })
+      // an edit changes the text only: the row's own files go again, picked ones wait for the next message
+      const attachments = editing ? (editing.attachments ?? []) : readyRefs
+      if (editing) {
+        setEditing(null)
+        setBase((b) => Math.min(b, editing.index)) // the replacement row opens like any new one
+        dispatch({ type: 'edit', index: editing.index, text, attachments })
+      } else {
+        clearFiles()
+        dispatch({ type: 'send', text, attachments })
+      }
       const ctl = new AbortController()
       abort.current = ctl
       const sent = models ? changes(models, stored, choice) : {}
@@ -175,6 +203,7 @@ export function ChatPage() {
           text,
           client_id: newClientId(),
           ...(attachments.length ? { attachments: attachments.map((a) => a.id) } : {}),
+          ...(editing ? { edit_of: editing.messageId } : {}),
           ...sent,
         },
         (e) => {
@@ -193,11 +222,10 @@ export function ChatPage() {
         if (!ctl.signal.aborted) dispatch({ type: 'error', message: errorText(err) })
       })
     },
-    [state.conversationId, nav, qc, readyRefs, clearFiles, adoptFiles, choice, stored, models],
+    [state.conversationId, nav, qc, readyRefs, clearFiles, adoptFiles, choice, stored, models, editing],
   )
 
   // a dictated message waits for files still uploading (KA-052); a failed one keeps the words
-  const [fill, setFill] = useState<{ text: string; key: number }>()
   const sendLive = useRef(send)
   useEffect(() => {
     sendLive.current = send
@@ -252,6 +280,11 @@ export function ChatPage() {
               {it.attachments?.length ? <SentAttachments items={it.attachments} /> : null}
               {it.text}
             </div>
+            {it.messageId !== undefined && !busy && (
+              <button type="button" className="edit-msg" aria-label="Edit message" onClick={() => startEdit(i, it)}>
+                <Icon name="edit" size={16} />
+              </button>
+            )}
           </div>
         )
       case 'tool':
@@ -391,7 +424,9 @@ export function ChatPage() {
             : undefined
         }
         fill={fill}
-        attach={{
+        strip={editing ? { label: 'Editing message', onCancel: cancelEdit } : undefined}
+        // an edit re-sends the row's own files; picking new ones waits until it is done
+        attach={editing ? undefined : {
           items: files.items,
           onPick: files.pick,
           onRemove: files.remove,

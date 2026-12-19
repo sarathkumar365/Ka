@@ -11,12 +11,14 @@ type ChatRequest = {
   /** the picker's choice, sent only when it differs from the chat's stored one */
   model?: string
   effort?: string
+  /** id of the user message this one replaces; it and everything after it are superseded */
+  edit_of?: number
 }
 
 function toEvent(name: string, d: Record<string, unknown>): ChatEvent | null {
   switch (name) {
     case 'conversation':
-      return { type: 'conversation', id: String(d.id) }
+      return { type: 'conversation', id: String(d.id), messageId: typeof d.message_id === 'number' ? d.message_id : undefined }
     case 'tool_call':
       return { type: 'tool_call', name: String(d.name), args: (d.args as Record<string, unknown>) ?? {} }
     case 'tool_result':

@@ -96,7 +96,11 @@ main.screen > * { animation: ka-screen-o 220ms ease both, ka-screen-t 380ms var(
 .msgs { position: absolute; inset: 0 20px calc(96px + var(--dock-b)); overflow-y: auto; padding-top: 16px; scrollbar-width: none; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
 .msgs::-webkit-scrollbar { display: none; }
 .user { display: flex; justify-content: flex-end; margin-bottom: 20px; }
+/* a sent message: its bubble, then the edit button under it */
 .user > div { max-width: 85%; padding: 10px 14px; border-radius: 12px; background: var(--surf2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.user { flex-direction: column; align-items: flex-end; }
+.user > .edit-msg { width: 28px; height: 28px; margin-top: 4px; display: inline-flex; align-items: center; justify-content: center; padding: 0; background: none; border: 0; border-radius: 6px; color: var(--t3); cursor: pointer; }
+.user > .edit-msg:hover { color: var(--t2); }
 .toolline { padding-bottom: 12px; }
 .toolline button { min-height: 44px; margin-left: -8px; padding: 0 8px; display: flex; align-items: center; gap: 8px; border: 0; border-radius: 8px; background: transparent; color: var(--t2); font-size: 14px; text-align: left; }
 .chev { display: grid; transition: transform 300ms var(--S); }
@@ -180,6 +184,10 @@ button:disabled { cursor: default; }
 /* model picker: a chip above the composer; picked files rise above it; the sheet opens from the bottom */
 .chat[data-picker="true"] .msgs { bottom: calc(136px + var(--dock-b)); }
 .chat[data-picker="true"] .att-chips { bottom: calc(100% + 48px); }
+/* "Editing message" with its cancel, above the box where picked files would sit */
+.edit-strip { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); z-index: 2; display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 0 2px 0 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surf); color: var(--t2); font-size: 13px; }
+.composer .edit-strip button { position: static; width: 28px; height: 28px; }
+.chat[data-picker="true"] .edit-strip { bottom: calc(100% + 48px); }
 .model-chip { position: absolute; z-index: 2; left: 20px; bottom: calc(88px + var(--dock-b)); max-width: calc(100% - 40px); height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: 16px; background: var(--surf); color: var(--t2); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: opacity 200ms ease; }
 .model-chip:disabled { opacity: .5; cursor: default; }
 .chat .scrim { z-index: 40; }

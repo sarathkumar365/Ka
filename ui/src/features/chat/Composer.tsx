@@ -27,6 +27,7 @@ export function Composer({
   voice,
   attach,
   fill,
+  strip,
 }: {
   disabled: boolean
   onSend: (t: string) => void
@@ -39,8 +40,10 @@ export function Composer({
   voice?: { state: Dictation; onToggle: () => void; onDiscard: () => void; level?: () => number }
   /** paperclip, picker and chips */
   attach?: ComposerAttach
-  /** words to put in the box (a dictated message that could not be sent); a new key refills */
+  /** words to put in the box (a dictated message that could not be sent, a message to edit); a new key refills */
   fill?: { text: string; key: number }
+  /** a line above the box naming a mode the next send is in (editing a message), with its cancel */
+  strip?: { label: string; onCancel: () => void }
 }) {
   const [text, setText] = useState('')
   const [filled, setFilled] = useState<number>()
@@ -81,6 +84,14 @@ export function Composer({
       data-busy={disabled}
       data-attach={attach !== undefined}
     >
+      {strip && (
+        <div className="edit-strip">
+          <span>{strip.label}</span>
+          <button type="button" aria-label="Cancel edit" onClick={strip.onCancel} disabled={disabled}>
+            <Icon name="close" size={16} />
+          </button>
+        </div>
+      )}
       {attach && <PendingChips items={attach.items} onRemove={attach.onRemove} />}
       {voice?.level && (voice.state.s === 'recording' || voice.state.s === 'sending') && (
         <Wave level={voice.level} frozen={voice.state.s !== 'recording'} />

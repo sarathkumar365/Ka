@@ -60,3 +60,17 @@ test('the ring stays in the thread through tool steps until a reply comes', () =
   expect(pendingReply(items, 'searching')).toBe(true)
   expect(pendingReply([...items, { kind: 'assistant', text: 'a' }], 'thinking')).toBe(false)
 })
+
+test('conversation event gives the sent message its id', () => {
+  const s = reduce(reduce(initialState, { type: 'send', text: 'q' }), { type: 'conversation', id: 'C-1', messageId: 7 })
+  expect(s.items[0]).toMatchObject({ kind: 'user', messageId: 7 })
+})
+test('edit drops the message and everything after it', () => {
+  const items: ChatItem[] = [
+    { kind: 'user', text: 'a', messageId: 1 }, { kind: 'assistant', text: 'b' },
+    { kind: 'user', text: 'c', messageId: 3 }, { kind: 'assistant', text: 'd' },
+  ]
+  const s = reduce({ ...initialState, items }, { type: 'edit', index: 2, text: 'c2' })
+  expect(s.items.map((i) => i.kind === 'user' || i.kind === 'assistant' ? i.text : '')).toEqual(['a', 'b', 'c2'])
+  expect(s.phase).toBe('thinking')
+})
