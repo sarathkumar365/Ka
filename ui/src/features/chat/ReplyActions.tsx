@@ -1,27 +1,15 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { GENERIC } from '../../lib/api'
-import { copyText } from '../../lib/clipboard'
 import { Icon } from '../../lib/icons'
+import { S } from '../../lib/strings'
+import { useCopy } from './useCopy'
 
 // one row under a reply: copy, then the feedback buttons; .feedback supplies the look
 export function ReplyActions({ text, children }: { text: string; children?: ReactNode }) {
-  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
-
-  const copy = async () => {
-    clearTimeout(timer.current)
-    try {
-      await copyText(text)
-      setState('copied')
-      timer.current = setTimeout(() => setState('idle'), 1500)
-    } catch {
-      setState('failed')
-    }
-  }
+  const { state, copy } = useCopy()
   return (
     <div className="feedback">
-      <button type="button" aria-label={state === 'copied' ? 'Copied' : 'Copy reply'} onClick={copy}>
+      <button type="button" aria-label={state === 'copied' ? S.copy.copied : S.copy.reply} onClick={() => copy(text)}>
         <Icon name={state === 'copied' ? 'check' : 'copy'} size={16} />
       </button>
       {children}

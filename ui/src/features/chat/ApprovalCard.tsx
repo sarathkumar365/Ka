@@ -1,4 +1,5 @@
 import { Icon } from '../../lib/icons'
+import { S } from '../../lib/strings'
 
 export function ApprovalCard({
   summary,
@@ -18,7 +19,7 @@ export function ApprovalCard({
       {decision ? (
         <div className={`decided ${decision}`}>
           <Icon name={decision === 'yes' ? 'check' : 'dash'} />
-          <span>{decision === 'yes' ? `Approved. ${summary}` : 'Left as it was.'}</span>
+          <span>{decision === 'yes' ? S.approved(summary) : S.leftAsIs}</span>
         </div>
       ) : (
         <>

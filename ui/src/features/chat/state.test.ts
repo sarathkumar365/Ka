@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { editable, initialState, pendingReply, reduce, type ChatAction, type ChatItem } from './state'
+import { editable, initialState, reduce, type ChatAction, type ChatItem } from './state'
 
 const run = (actions: ChatAction[]) => actions.reduce(reduce, initialState)
 
@@ -34,31 +34,6 @@ test('an error becomes a notice and returns to idle', () => {
   const s = run([{ type: 'send', text: 'x' }, { type: 'error', message: 'no credits' }])
   expect(s.phase).toBe('idle')
   expect(s.items.at(-1)).toEqual({ kind: 'notice', text: 'no credits' })
-})
-
-test('pendingReply: on for the whole wait, off for answer, pending approval, error and idle', () => {
-  const sent = run([{ type: 'send', text: 'hi' }])
-  expect(pendingReply(sent.items, sent.phase)).toBe(true)
-  const tool = reduce(sent, { type: 'tool_call', name: 't', args: {} })
-  expect(pendingReply(tool.items, tool.phase)).toBe(true)
-  const asked = reduce(tool, { type: 'approval', approvalId: 'A', summary: 's', diff: 'd' })
-  expect(pendingReply(asked.items, asked.phase)).toBe(false)
-  const decided = reduce(asked, { type: 'decide', approvalId: 'A', approve: true })
-  expect(decided.phase).toBe('thinking')
-  expect(pendingReply(decided.items, decided.phase)).toBe(true)
-  const ans = reduce(decided, { type: 'answer', text: 'yo' })
-  expect(pendingReply(ans.items, ans.phase)).toBe(false)
-  const err = reduce(sent, { type: 'error', message: 'boom' })
-  expect(pendingReply(err.items, err.phase)).toBe(false)
-  const done = reduce(ans, { type: 'done' })
-  expect(pendingReply(done.items, done.phase)).toBe(false)
-})
-
-test('the ring stays in the thread through tool steps until a reply comes', () => {
-  const items: ChatItem[] = [{ kind: 'user', text: 'q' }, { kind: 'tool', name: 'web_search', args: {}, result: 'r' }]
-  expect(pendingReply(items, 'thinking')).toBe(true)
-  expect(pendingReply(items, 'searching')).toBe(true)
-  expect(pendingReply([...items, { kind: 'assistant', text: 'a' }], 'thinking')).toBe(false)
 })
 
 test('conversation event gives the sent message its id', () => {

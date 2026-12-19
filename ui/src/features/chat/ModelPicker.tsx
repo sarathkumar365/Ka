@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ModelList } from '../../lib/api'
 import { Icon } from '../../lib/icons'
 import { chipLabel, effortLabel, pickModel, shown, type Choice } from './modelChoice'
+import { S } from '../../lib/strings'
 
 /** The model button above the composer and its small menu: the offered models, then the thinking
  *  levels of the selected one. The choice stays local until the next send carries it. */
@@ -49,8 +50,8 @@ export function ModelPicker({
       </button>
       {open && (
         <>
-          <button className="pop-catch" aria-label="Close model picker" onClick={() => setOpen(false)} />
-          <div className="pop" role="dialog" aria-label="Model">
+          <button className="pop-catch" aria-label={S.picker.close} onClick={() => setOpen(false)} />
+          <div className="pop" role="dialog" aria-label={S.picker.title}>
             {list.models.map((m) => {
               const on = m.id === picked?.id
               return (
@@ -63,7 +64,7 @@ export function ModelPicker({
                 >
                   <span>{m.name.replace(/^[^:/]+:\s+(?=\S)/, '')}</span>
                   {m.vision && (
-                    <span className="pop-vision" title="Takes images" aria-label="takes images">
+                    <span className="pop-vision" title={S.picker.vision} aria-label={S.picker.vision}>
                       <Icon name="image" size={14} />
                     </span>
                   )}
@@ -73,8 +74,8 @@ export function ModelPicker({
             })}
             {picked && efforts.length > 0 && (
               <>
-                <div className="pop-label">Thinking</div>
-                <div className="pop-seg" role="group" aria-label="Thinking">
+                <div className="pop-label">{S.picker.thinking}</div>
+                <div className="pop-seg" role="group" aria-label={S.picker.thinking}>
                   {efforts.map((e) => (
                     <button
                       key={e}

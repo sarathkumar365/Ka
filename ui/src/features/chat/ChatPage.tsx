@@ -3,6 +3,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, errorText, keys } from '../../lib/api'
 import { Icon } from '../../lib/icons'
+import { S } from '../../lib/strings'
 import { newClientId } from '../../lib/ids'
 import { streamChat } from '../../lib/stream'
 import { ApprovalCard } from './ApprovalCard'
@@ -18,49 +19,27 @@ import { entityMode } from './entityStyle'
 import { Markdown } from './Markdown'
 import { afterSend, changes, NO_CHOICE, type Choice } from './modelChoice'
 import { ModelPicker } from './ModelPicker'
-import { editable, initialState, pendingReply, reduce, type AttachmentRef, type ChatItem, type Phase } from './state'
+import { editable, initialState, reduce, type AttachmentRef, type ChatItem, type Phase } from './state'
 import { ThinkingRing } from './ThinkingRing'
 import { ToolLine } from './ToolLine'
+import { layout } from './activity'
+import { ActivityRow } from './ActivityRow'
 import { useTypewriter } from './useTypewriter'
 import type { Dictation } from '../voice/dictation'
 import { useDictation } from '../voice/useDictation'
 
-/** The composer doubles as the status line while Ka works (design: Thinking, Searching). */
-const RUNNING: Record<string, string> = {
-  finance_search_transactions: 'Searching transactions',
-  finance_sum_transactions: 'Adding up transactions',
-  finance_summary: 'Looking at your spending',
-  finance_list_statements: 'Listing statements',
-  profile_search_conversations: 'Searching past chats',
-  profile_work_history: 'Reading your jobs',
-  profile_get: 'Reading your profile',
-  jobs_find_postings: 'Searching job postings',
-  finance_coverage: 'Checking which dates the data covers',
-  profile_propose_change: 'Preparing a change',
-  propose_memory: 'Preparing a memory',
-  remember: 'Preparing a memory',
-  finance_import_statement: 'Preparing a statement import',
-  files_read: 'Reading a file',
-  files_search: 'Searching a file',
-  // names before the finance_ prefix, still in older saved chats
-  search_transactions: 'Searching transactions',
-  sum_transactions: 'Adding up transactions',
-  list_statements: 'Listing statements',
-  import_statement: 'Preparing a statement import',
-}
-
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
-function placeholderFor(phase: Phase, hasItems: boolean, tool?: string, voice?: Dictation, seconds = 0): string {
+/** The box is not a status line: Ka's work shows in the activity row; only dictation and a
+ *  pending approval change what the box says. */
+function placeholderFor(phase: Phase, hasItems: boolean, voice?: Dictation, seconds = 0): string {
   if (phase === 'idle' && voice) {
-    if (voice.s === 'starting' || voice.s === 'recording') return `Listening ${clock(seconds)}`
-    if (voice.s === 'sending') return 'Transcribing'
+    if (voice.s === 'starting' || voice.s === 'recording') return S.composer.listening(clock(seconds))
+    if (voice.s === 'sending') return S.composer.transcribing
     if (voice.s === 'failed') return voice.message
   }
-  if (phase === 'thinking') return 'Thinking'
-  if (phase === 'searching') return (tool && RUNNING[tool]) || 'Working'
-  if (phase === 'waiting') return 'Answer yes or no above' // the box cannot send until then
-  return hasItems ? 'Reply or ask something else' : 'Ask Ka anything'
+  if (phase === 'waiting') return S.composer.waiting
+  return hasItems ? S.composer.reply : S.composer.empty
 }
 
 /** a user row being edited: sending replaces it and everything after it (design: edit keeps attachments) */
@@ -270,7 +249,7 @@ export function ChatPage() {
   const decide = (approvalId: string, approve: boolean) => {
     dispatch({ type: 'decide', approvalId, approve })
     api.answerApproval(approvalId, approve).catch(() =>
-      dispatch({ type: 'error', message: 'That approval is no longer open.' }),
+      dispatch({ type: 'error', message: S.approvalGone }),
     )
   }
 
@@ -278,7 +257,6 @@ export function ChatPage() {
   const [dropping, setDropping] = useState(false)
   const canDrop = attachWhileDictating(dictation.state.s)
   const empty = state.items.length === 0
-  const lastTool = state.items.findLast((i): i is Extract<ChatItem, { kind: 'tool' }> => i.kind === 'tool')?.name
   const lastAssistant = state.items.findLastIndex((i) => i.kind === 'assistant')
   // only a turn's last assistant text is its answer; text before a tool call is not rated
   const isAnswer = (i: number) => {
@@ -299,7 +277,7 @@ export function ChatPage() {
               {it.text}
             </div>
             {editable(it) && !busy && (
-              <button type="button" className="edit-msg" aria-label="Edit message" onClick={() => startEdit(i, it)}>
+              <button type="button" className="edit-msg" aria-label={S.editMessage} onClick={() => startEdit(i, it)}>
                 <Icon name="edit" size={16} />
               </button>
             )}
@@ -362,13 +340,7 @@ export function ChatPage() {
       }}
     >
       <Entity
-        mode={entityMode(
-          state.phase,
-          !empty,
-          typing,
-          dictating && dictation.state.s !== 'failed',
-          pendingReply(state.items, state.phase),
-        )}
+        mode={entityMode(state.phase, !empty, typing, dictating && dictation.state.s !== 'failed')}
       />
       <div
         className="msgs"
@@ -386,15 +358,23 @@ export function ChatPage() {
         }}
       >
         <div ref={thread}>
-          {state.items.map((it, i) => (
-            // new rows open from 0fr to 1fr and fade in (design: 380ms var(--E), opacity 220ms)
-            <div key={i} className={i >= base ? 'reveal' : undefined}>
-              <div>{row(it, i)}</div>
-            </div>
-          ))}
-          {pendingReply(state.items, state.phase) && (
-            <div className="reply-pending" role="status" aria-label="Ka is replying">
-              <ThinkingRing />
+          {layout(state.items, state.phase).map((r) =>
+            r.kind === 'item' ? (
+              // new rows open from 0fr to 1fr and fade in (design: 380ms var(--E), opacity 220ms)
+              <div key={r.index} className={r.index >= base ? 'reveal' : undefined}>
+                <div>{row(r.item, r.index)}</div>
+              </div>
+            ) : (
+              <div key={`act-${r.steps[0]?.index ?? 'new'}`} className="reveal">
+                <div>
+                  <ActivityRow steps={r.steps} running={r.running} status={r.status} />
+                </div>
+              </div>
+            ),
+          )}
+          {loading && state.items.length === 0 && (
+            <div className="activity" role="status" aria-label={S.replying}>
+              <ThinkingRing size={32} />
             </div>
           )}
         </div>
@@ -421,14 +401,14 @@ export function ChatPage() {
       )}
       {/* the placeholder is the visible status; this line reads it out to screen readers */}
       <div className="vh" role="status">
-        {busy || dictating ? placeholderFor(state.phase, !empty, lastTool, dictation.state, dictation.seconds) : ''}
+        {busy || dictating ? placeholderFor(state.phase, !empty, dictation.state, dictation.seconds) : ''}
       </div>
       <ModelPicker list={models} choice={choice} onChange={setChoice} disabled={busy} />
       <Composer
         disabled={busy}
         onSend={send}
         docked={state.phase !== 'searching' && (!empty || busy || dictating)}
-        placeholder={placeholderFor(state.phase, !empty, lastTool, dictation.state, dictation.seconds)}
+        placeholder={placeholderFor(state.phase, !empty, dictation.state, dictation.seconds)}
         chrome={!empty || busy || dictating ? 'on' : typing ? 'off' : 'dim'}
         onFocusChange={setTyping}
         voice={
@@ -442,7 +422,7 @@ export function ChatPage() {
             : undefined
         }
         fill={fill}
-        strip={editing ? { label: 'Editing message', onCancel: cancelEdit } : undefined}
+        strip={editing ? { label: S.editing, onCancel: cancelEdit } : undefined}
         // an edit re-sends the row's own files; picking new ones waits until it is done
         attach={editing ? undefined : {
           items: files.items,

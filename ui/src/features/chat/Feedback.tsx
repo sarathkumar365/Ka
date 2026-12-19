@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { sendFeedback } from '../../lib/api'
 import { Icon } from '../../lib/icons'
+import { S } from '../../lib/strings'
 
 type Rating = 'up' | 'down'
 // renders inside ReplyActions' .feedback row
@@ -46,14 +47,14 @@ export function Feedback({ messageId, initial }: Props) {
 
   return (
     <>
-      <button type="button" aria-label="Good reply" aria-pressed={rating === 'up'} onClick={() => rate('up')}>
+      <button type="button" aria-label={S.feedback.good} aria-pressed={rating === 'up'} onClick={() => rate('up')}>
         <Icon name="thumbsUp" size={16} />
       </button>
-      <button type="button" aria-label="Bad reply" aria-pressed={rating === 'down'} onClick={() => rate('down')}>
+      <button type="button" aria-label={S.feedback.bad} aria-pressed={rating === 'down'} onClick={() => rate('down')}>
         <Icon name="thumbsDown" size={16} />
       </button>
       {rating === 'down' && !noting && (
-        <button type="button" aria-label={noteSent ? 'Edit note' : 'Add a note'} onClick={() => setNoting(true)}>
+        <button type="button" aria-label={noteSent ? S.feedback.editNote : S.feedback.addNote} onClick={() => setNoting(true)}>
           <Icon name="note" size={16} />
         </button>
       )}
@@ -65,17 +66,17 @@ export function Feedback({ messageId, initial }: Props) {
           }}
         >
           <textarea
-            aria-label="Note"
+            aria-label={S.feedback.note}
             value={note}
             maxLength={500}
             onChange={(e) => setNote(e.target.value)}
           />
           <button type="submit" disabled={send.isPending || !note.trim()}>
-            Send note
+            {S.feedback.sendNote}
           </button>
         </form>
       )}
-      {send.isError && <span role="alert">Could not save that.</span>}
+      {send.isError && <span role="alert">{S.feedback.saveFailed}</span>}
     </>
   )
 }

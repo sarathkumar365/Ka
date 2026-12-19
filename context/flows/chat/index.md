@@ -23,7 +23,7 @@ The person types "relabel account A-01". The model calls `profile_propose_change
 
 ## The Ka entity and the composer
 
-One element, the Ka entity, changes shape per phase: a blob on the empty home, the composer's border while typing, a ring while thinking, a sliding bar while a tool runs, a halo while waiting for a yes. The composer's placeholder carries the status. Everything is measured from one bottom value so it lines up on iPhones, and the thread follows new text only while the reader is at the end. Details: [entity.md](entity.md).
+One element, the Ka entity, changes shape per phase: a blob on the empty home, the composer's border while typing, a resting ring in the box (still while Ka works), a halo while waiting for a yes. The composer is not a status line: while Ka works it says "Reply or ask something else", disabled. Everything is measured from one bottom value so it lines up on iPhones, and the thread follows new text only while the reader is at the end. Details: [entity.md](entity.md).
 
 An empty chat shows one line, `HEADLINE` in `emptyState.ts` ("Hello world", 17 Dec), or the Set up card while onboarding is needed.
 
@@ -39,13 +39,13 @@ Each Ka reply carries a thumbs up or down that is saved and scored in Langfuse (
 
 Each sent message with an id (from the `conversation` frame's `message_id`, or `id` on history user items) shows a pencil under it while Ka is idle, unless it has no text (files only: edit changes text only). Tapping it puts the text in the composer and a strip above it, "Editing message" with a cancel. Sending then posts `edit_of` with that id; the page drops that row and everything after it (`edit` in `state.ts`) and the server supersedes the same rows ([ask-question](../ask-question.md)). An edit changes the text only: the row's own files go again by id, the paperclip is hidden, and files picked before the edit wait for the next message. Cancel or switching chats ends the edit and empties the box; an empty box cannot send, as usual.
 
-After a send, the thinking ring sits in the thread under the owner's message (`pendingReply`), so the wait shows where the reply will land. While it shows, the composer keeps its resting ring instead of a second thinking ring (`entityMode(..., ringInThread)`; the owner asked for one spinner, at the top, 17 Dec). The ring in the thread is the only busy indicator: a running tool leaves the entity docked. It stays through tool lines and after an approval is decided, and goes when answer text or an error arrives or while an approval waits for a yes.
+After a send, one collapsible activity row under the owner's message holds the turn's steps and the only loading ring; code blocks have a copy button, and chat text comes from `ui/src/lib/strings.ts`. Details: [activity.md](activity.md).
 
 iPhone home-screen check (owner, not yet run). Log any failure in `context/issues/tracker.md`:
 - [ ] The composer stays pinned with no lag while the keyboard opens and closes.
 - [ ] No scroll bar shows.
 - [ ] The thread follows the reply and stops following when scrolled up.
-- [ ] The ring sits under the sent message and goes when the reply starts.
+- [ ] The ring sits in the activity row under the sent message, stays while steps run, and goes when the turn ends.
 
 ## Why this way
 

@@ -28,14 +28,6 @@ export type ChatAction =
   /** `notice`: an error to keep under the history, e.g. after a refused edit reloads the chat */
   | { type: 'load'; conversationId: string | null; items: ChatItem[]; notice?: string }
 
-/** True while a turn runs and has no answer text yet, so the ring marks where the reply will land. */
-export function pendingReply(items: ChatItem[], phase: Phase): boolean {
-  if (phase !== 'thinking' && phase !== 'searching') return false
-  const turn = items.slice(items.findLastIndex((x) => x.kind === 'user') + 1)
-  if (items.length === 0 || items.every((x) => x.kind !== 'user')) return false
-  return !turn.some((x) => x.kind === 'assistant' || x.kind === 'notice' || (x.kind === 'approval' && !x.decision))
-}
-
 /** Edit changes text only, so a files-only message has nothing to edit; an unsaved one has no id yet. */
 export function editable(it: ChatItem): it is Extract<ChatItem, { kind: 'user' }> & { messageId: number } {
   return it.kind === 'user' && it.messageId !== undefined && it.text.trim() !== ''

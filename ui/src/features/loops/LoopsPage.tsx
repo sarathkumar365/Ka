@@ -84,15 +84,15 @@ function NewTaskForm() {
   return (
     <form className="card" onSubmit={submit} aria-label="New scheduled task">
       <div className="kind">New scheduled task (starts in shadow mode)</div>
-      <label>
+      <label className="field">
         <span>Name</span>
         <input value={name} onChange={(e) => setName(e.target.value)} />
       </label>
-      <label>
+      <label className="field">
         <span>What to do</span>
         <textarea value={brief} onChange={(e) => setBrief(e.target.value)} rows={3} />
       </label>
-      <label>
+      <label className="field">
         <span>When</span>
         <select value={when.every} onChange={(e) => setWhen({ ...when, every: e.target.value as TriggerForm['every'] })}>
           <option value="hours">Every few hours</option>
@@ -101,18 +101,18 @@ function NewTaskForm() {
         </select>
       </label>
       {when.every === 'hours' ? (
-        <label>
+        <label className="field">
           <span>Every how many hours</span>
           <input type="number" min={1} value={when.hours} onChange={(e) => setWhen({ ...when, hours: Number(e.target.value) })} />
         </label>
       ) : (
-        <label>
+        <label className="field">
           <span>At</span>
           <input type="time" value={when.time} onChange={(e) => setWhen({ ...when, time: e.target.value })} />
         </label>
       )}
       {when.every === 'weekly' && (
-        <label>
+        <label className="field">
           <span>Day</span>
           <select value={when.day} onChange={(e) => setWhen({ ...when, day: e.target.value })}>
             {['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'].map((d) => (
@@ -123,7 +123,7 @@ function NewTaskForm() {
           </select>
         </label>
       )}
-      <label>
+      <label className="check">
         <input type="checkbox" checked={finance} onChange={(e) => setFinance(e.target.checked)} /> <span>May use finance</span>
       </label>
       {create.error && (

@@ -1,12 +1,13 @@
 import { Icon } from '../../lib/icons'
 import type { PendingAttachment } from './attachments'
 import type { AttachmentRef } from './state'
+import { S } from '../../lib/strings'
 
 /** Picked files above the composer: thumbnail or name, upload state, remove. */
 export function PendingChips({ items, onRemove }: { items: PendingAttachment[]; onRemove: (key: string) => void }) {
   if (!items.length) return null
   return (
-    <div className="att-chips" aria-label="Attached files">
+    <div className="att-chips" aria-label={S.attached}>
       {items.map((x) => (
         <div key={x.key} className="att-chip" data-state={x.error ? 'error' : x.ref ? 'ready' : 'uploading'} title={x.error ?? x.name}>
           {x.previewUrl ? <img src={x.previewUrl} alt="" /> : <span className="att-name">{x.name}</span>}

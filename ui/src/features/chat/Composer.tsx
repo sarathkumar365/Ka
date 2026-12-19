@@ -6,6 +6,7 @@ import { MicButton } from '../voice/MicButton'
 import { Wave } from '../voice/Wave'
 import { ACCEPT, attachWhileDictating, filesFrom, pastedFile, type PendingAttachment } from './attachments'
 import { PendingChips } from './AttachmentChips'
+import { S } from '../../lib/strings'
 
 export type ComposerAttach = {
   items: PendingAttachment[]
@@ -87,7 +88,7 @@ export function Composer({
       {strip && (
         <div className="edit-strip">
           <span>{strip.label}</span>
-          <button type="button" aria-label="Cancel edit" onClick={strip.onCancel} disabled={disabled}>
+          <button type="button" aria-label={S.cancelEdit} onClick={strip.onCancel} disabled={disabled}>
             <Icon name="close" size={16} />
           </button>
         </div>
@@ -98,7 +99,7 @@ export function Composer({
       )}
       <input
         type="text"
-        aria-label="Message Ka"
+        aria-label={S.messageKa}
         placeholder={placeholder}
         value={text}
         readOnly={speaking}
@@ -141,7 +142,7 @@ export function Composer({
           <button
             type="button"
             className="attach"
-            aria-label="Attach files"
+            aria-label={S.attach}
             disabled={disabled || speaking}
             onClick={() => picker.current?.click()}
           >
@@ -152,7 +153,7 @@ export function Composer({
       {showMic ? (
         <MicButton state={voice.state} disabled={disabled} onToggle={voice.onToggle} />
       ) : (
-        <button type="button" aria-label="Send" onClick={submit} disabled={disabled || !canSend}>
+        <button type="button" aria-label={S.send} onClick={submit} disabled={disabled || !canSend}>
           <Icon name="send" />
         </button>
       )}

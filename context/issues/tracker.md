@@ -87,6 +87,8 @@ here; any change that fixes one updates its status in the same commit.
 | KA-059 | Feedback | Feedback typed in chat goes nowhere; Ka says it cannot pass it on | low | open |
 | KA-060 | Chat | A reply that is just a number and a dot shows as blank | low | open |
 | KA-061 | Memory | Nightly extraction showed nothing about what it read or got back; an unreadable reply counted as "no facts" | medium | fixed |
+| KA-062 | Chat | The loading ring sometimes vanished while Ka was still working; a busy turn showed a row per tool step | medium | fixed |
+| KA-063 | Chat | Selects and text boxes had cut edges (feedback note, Settings, Loops form) | low | fixed |
 
 ## Buckets
 
@@ -1034,6 +1036,32 @@ desktop, and by the review after it.
   `react-markdown`; an empty ordered list item is valid Markdown.
 - **Fix idea:** in the reply renderer, treat a whole reply that matches `^\d+[.)]\s*$` as plain
   text, or escape the dot before rendering.
+
+### KA-062 The loading ring sometimes vanished while Ka was still working
+
+- **Status:** fixed (branch `chat-activity`)
+- **Severity:** medium
+- **Found:** 2026-12-19, owner: "sometimes I don't see anything, even if I hit enter"; screenshot of a
+  turn with 12 tool rows, "Thinking" inside the input box and the ring floating over the first row
+- **Root cause:** `pendingReply` hid the ring as soon as any model text arrived in the turn, though
+  the model often writes a line before calling more tools. The ring was a separate row placed with
+  the entity's absolute position, so it drifted to the bottom. The composer placeholder doubled as
+  the status, and the entity slid a search bar inside the box.
+- **Fix:** one activity row per turn under the message (`activity.ts`, `ActivityRow.tsx`) holds the
+  steps and the inline ring, and runs on the phase alone until the turn ends. The composer and the
+  entity stay still. See `context/flows/chat/activity.md`.
+
+### KA-063 Selects and text boxes had cut edges
+
+- **Status:** fixed (branch `chat-activity`)
+- **Severity:** low
+- **Found:** 2026-12-19, owner screenshots of the feedback note and the Settings model list; the
+  Loops form had the same problem
+- **Root cause:** the native select arrow drew over the select's right border; the note box had no
+  style, and its focus outline was clipped by the row's opening animation (`overflow: hidden`);
+  the Loops form labels did not use the shared `.field` style.
+- **Fix:** one base style for every `select` and `textarea` in `styles.css`; animated chat rows keep
+  6 px of room on each side; the Loops form uses `.field`.
 
 ## Security
 
