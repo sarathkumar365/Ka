@@ -357,3 +357,10 @@ a.wordmark { color: inherit; text-decoration: none; }
 .morerow .who { color: var(--t3); font-size: 14px; }
 /* iOS keyboard: keep the focused field and the bottom button scrollable into view */
 main.screen { scroll-padding-bottom: calc(96px + var(--safe-b)); }
+
+.feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; }
+.feedback > button { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; padding: 0; background: none; border: 0; border-radius: 6px; color: var(--t3); cursor: pointer; }
+.feedback > button:hover { color: var(--t2); }
+.feedback > button[aria-pressed="true"] { color: var(--t1); }
+.feedback form { flex-basis: 100%; display: flex; flex-direction: column; gap: 6px; }
+.feedback [role="alert"] { color: var(--t3); font-size: 13px; }

@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { sendFeedback } from '../../lib/api'
+import { Icon } from '../../lib/icons'
 
 type Rating = 'up' | 'down'
 type Props = { messageId: number; initial: { rating?: Rating; note?: string | null } }
@@ -45,14 +46,14 @@ export function Feedback({ messageId, initial }: Props) {
   return (
     <div className="feedback">
       <button type="button" aria-label="Good reply" aria-pressed={rating === 'up'} onClick={() => rate('up')}>
-        Up
+        <Icon name="thumbsUp" size={16} />
       </button>
       <button type="button" aria-label="Bad reply" aria-pressed={rating === 'down'} onClick={() => rate('down')}>
-        Down
+        <Icon name="thumbsDown" size={16} />
       </button>
       {rating === 'down' && !noting && (
-        <button type="button" onClick={() => setNoting(true)}>
-          {noteSent ? 'Edit note' : 'Add a note'}
+        <button type="button" aria-label={noteSent ? 'Edit note' : 'Add a note'} onClick={() => setNoting(true)}>
+          <Icon name="note" size={16} />
         </button>
       )}
       {rating === 'down' && noting && (

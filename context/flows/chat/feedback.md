@@ -20,7 +20,7 @@ A turn runs inside `turn_span`, which now yields the 32-hex trace id (None when 
 
 ## UI
 
-`ui/src/features/chat/Feedback.tsx` renders under every reply. It shows only under the last assistant text of a turn (the answer): earlier text before a tool call also has a message id but is not what the owner rates. Ids come from the `answer` frame live and from `items[].id` on reload; `items[].feedback` seeds the selected thumb and note. The thumb shows selected at once and reverts if the save fails. The note box stays closed until "Add a note" is tapped, and exists only after a thumbs down.
+`ui/src/features/chat/Feedback.tsx` renders under every reply. It shows only under the last assistant text of a turn (the answer): earlier text before a tool call also has a message id but is not what the owner rates. Ids come from the `answer` frame live and from `items[].id` on reload; `items[].feedback` seeds the selected thumb and note. The thumb shows selected at once and reverts if the save fails. The buttons are Lucide icons (`thumbsUp`, `thumbsDown`, `note` from `ui/src/lib/icons.tsx`) with `aria-label`s, 28px square ghost buttons in `--t3` that turn `--t1` when pressed, in a row under the reply on every screen width. The note box stays closed until the note icon ("Add a note", "Edit note" once sent) is tapped, and exists only after a thumbs down; it stacks under the row.
 
 ## Why this way
 
@@ -39,4 +39,4 @@ A turn runs inside `turn_span`, which now yields the 32-hex trace id (None when 
 | Langfuse down or keys missing | rating saved, send dropped silently |
 | Note over 500 characters | 422 |
 
-Source: `server/api/feedback.py`, `server/tracing.py` (`turn_span`, `send_score`), `server/store/db.py`, `server/agent/loop.py`, `ui/src/features/chat/Feedback.tsx`
+Source: `server/api/feedback.py`, `server/tracing.py` (`turn_span`, `send_score`), `server/store/db.py`, `server/agent/loop.py`, `ui/src/features/chat/Feedback.tsx`, `ui/src/lib/icons.tsx`
