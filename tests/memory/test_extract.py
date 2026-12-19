@@ -1,8 +1,10 @@
 import json
 from datetime import UTC, date, datetime
 
+import pytest
+
 from server.agent.adapters import FakeAdapter
-from server.agent.core import Reply
+from server.agent.core import AdapterError, Reply
 from server.integrations.data_repo.loader import load_data
 from server.memory.extract import extract_memories
 from server.store.db import Db
@@ -34,18 +36,45 @@ def test_extract_queues_new_fact_and_skips_duplicates():
         {"type": "fact", "text": "Lives in Lisbon", "replaces": None},
         {"type": "preference", "text": "prefers remote roles", "replaces": None},
     ]
-    n = extract_memories(DAY, db, load_data(FIXTURE), FakeAdapter([reply(items)]), NOW)
-    assert n == 1
+    result = extract_memories(DAY, db, load_data(FIXTURE), FakeAdapter([reply(items)]), NOW)
+    assert (result.chats, result.found, result.queued, result.known, result.dropped) == (1, 2, 1, 1, 0)
+    assert result.summary() == "1 chat read, 2 facts found: 1 queued, 1 already known"
     [item] = db.list_pending()
     assert item.payload["text"] == "Lives in Lisbon" and item.source == cid
 
 
-def test_extract_bad_json_queues_nothing():
+def test_unreadable_reply_is_not_taken_as_no_facts():
+    """A reply with no JSON array must not mark the chat done: the day is tried again."""
     db = Db(":memory:", "avery")
     conversation(db)
     adapter = FakeAdapter([Reply(text="sorry, no json")])
-    assert extract_memories(DAY, db, load_data(FIXTURE), adapter, NOW) == 0
-    assert db.list_pending() == []
+    with pytest.raises(AdapterError) as e:
+        extract_memories(DAY, db, load_data(FIXTURE), adapter, NOW)
+    assert "could not be read" in e.value.user_text
+    assert db.list_pending() == [] and db.get_state(f"extraction_done:{DAY}") is None
+
+
+def test_empty_array_is_recorded_as_no_facts():
+    db = Db(":memory:", "avery")
+    cid = conversation(db)
+    result = extract_memories(DAY, db, load_data(FIXTURE), FakeAdapter([Reply(text="[]")]), NOW)
+    assert result.summary() == "1 chat read, 0 facts found"
+    assert json.loads(db.get_state(f"extraction_done:{DAY}")) == [cid]
+
+
+def test_every_chat_keeps_what_went_in_and_came_out():
+    """With no tracing, zero facts must still be checkable: the sent text and the raw reply."""
+    db = Db(":memory:", "avery")
+    cid = conversation(db)
+    with pytest.raises(AdapterError):
+        extract_memories(DAY, db, load_data(FIXTURE), FakeAdapter([Reply(text="sorry, no json")]), NOW)
+    extract_memories(DAY, db, load_data(FIXTURE), FakeAdapter([Reply(text="[]")]), NOW)
+    runs = db.extraction_log(DAY)
+    assert [(r.conversation_id, r.status, r.output) for r in runs] == [
+        (cid, "unreadable", "sorry, no json"),
+        (cid, "ok", "[]"),
+    ]
+    assert "I moved to Lisbon" in runs[0].input and runs[1].found == 0
 
 
 def test_extract_never_sends_finance_tool_output():
@@ -128,7 +157,8 @@ def test_private_conversation_number_guard(ctx):
 
     model = Count()
     data = load_data(ctx.config.data_repo)
-    n = extract_memories(date(2031, 4, 9), db, data, model, at)
+    result = extract_memories(date(2031, 4, 9), db, data, model, at)
+    n = result.queued
     assert model.calls == 1  # one extraction model for every chat; the marker drives the guard
     assert n == 1  # the item with a number from a private chat is dropped
 
@@ -154,8 +184,8 @@ def test_extract_passes_topic_and_drops_bad_topic():
         {"topic": "home_city", "type": "fact", "text": "Lives in Lisbon"},
         {"topic": "Bad Topic!", "type": "fact", "text": "Likes tea"},
     ]
-    n = extract_memories(DAY, db, load_data(FIXTURE), FakeAdapter([reply(items)]), NOW)
-    assert n == 1
+    result = extract_memories(DAY, db, load_data(FIXTURE), FakeAdapter([reply(items)]), NOW)
+    assert result.queued == 1
     [item] = db.list_pending()
     assert item.payload["topic"] == "home_city"
 

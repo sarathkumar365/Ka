@@ -20,7 +20,7 @@
 | tools | `flows/tools.md` | `server/toolkits/*/*.py`, `server/agent/tools/registry.py`, `server/finance/{queries,statements}.py`, `server/integrations/data_repo/writer.py` |
 | agent core | `flows/agent-core/index.md` (worked example: `worked-example.md`; Ka harness: `harness.md`; failures: `failures.md`) | `server/agent/core/{loop,types}.py`, `server/agent/turn.py`, `tests/agent/core/*` |
 | ask-question | `flows/ask-question.md` | `server/agent/{turn,prompt}.py`, `server/agent/core/*`, `server/usage.py`, `server/agent/prompt.md`, `server/agent/adapters/*.py`, `server/store/db.py`, `server/chat.py` |
-| nightly-extraction | `flows/nightly-extraction.md` | `server/memory/extract.py`, `server/scheduler.py`, `server/cli.py`, `server/jobs.py`, `server/api/app.py` |
+| nightly-extraction | `flows/nightly-extraction/index.md` (worked example: `worked-example.md`; failures: `failures.md`) | `server/memory/extract.py`, `server/scheduler.py`, `server/cli.py`, `server/jobs.py`, `server/api/app.py` |
 | review-pending | `flows/review-pending.md` | `server/memory/pending.py`, `server/toolkits/core/memory.py`, `server/cli.py` |
 | evals | `flows/evals.md` | `tests/evals/*` |
 | chat | `flows/chat/index.md` (entity and composer: `flows/chat/entity.md`; feedback: `flows/chat/feedback.md`) | `server/api/{chat,approvals,describe,conversations,feedback}.py`, `server/agent/turn.py`, `ui/src/features/chat/*`, `ui/src/app/Sidebar.tsx`, `ui/src/lib/stream.ts`, `ui/src/lib/api.ts`, `ui/src/lib/icons.tsx`, `ui/src/lib/clipboard.ts` |

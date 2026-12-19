@@ -45,6 +45,21 @@ class ConversationRow:
 
 
 @dataclass
+class ExtractionLogRow:
+    """status: ok (reply read), unreadable (no JSON array in it), failed (model call failed)."""
+
+    conversation_id: str
+    at: str
+    status: str
+    input: str
+    output: str
+    found: int
+    queued: int
+    known: int
+    dropped: int
+
+
+@dataclass
 class ActivityRow:
     id: int
     at: str
@@ -544,6 +559,23 @@ class Db:
                 (now.isoformat(), kind, text, conversation_id, self.user_id),
             )
         return cur.lastrowid
+
+    def add_extraction_log(self, day: date, now: datetime, row: ExtractionLogRow) -> None:
+        with self.conn:
+            self.conn.execute(
+                "insert into extraction_log (user_id, day, conversation_id, at, status, input,"
+                " output, found, queued, known, dropped) values (?,?,?,?,?,?,?,?,?,?,?)",
+                (self.user_id, day.isoformat(), row.conversation_id, now.isoformat(), row.status,
+                 row.input, row.output, row.found, row.queued, row.known, row.dropped),
+            )  # fmt: skip
+
+    def extraction_log(self, day: date) -> list[ExtractionLogRow]:
+        rows = self.conn.execute(
+            "select conversation_id, at, status, input, output, found, queued, known, dropped"
+            " from extraction_log where user_id=? and day=? order by id",
+            (self.user_id, day.isoformat()),
+        ).fetchall()
+        return [ExtractionLogRow(*r) for r in rows]
 
     def list_activity(self, limit: int = 200) -> list[ActivityRow]:
         rows = self.conn.execute(

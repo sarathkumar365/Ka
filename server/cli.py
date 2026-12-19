@@ -348,8 +348,14 @@ def _extract(args: argparse.Namespace) -> int:
         print("error: no models.local in config.yaml")
         return 2
     day = date.fromisoformat(args.date) if args.date else date.today()
+    if args.log:  # what each chat sent and got back; works with tracing off
+        for r in Db(cfg.db_path, cfg.user_id).extraction_log(day):
+            print(f"== {r.conversation_id} {r.at} {r.status}: {r.found} found, {r.queued} queued,"
+                  f" {r.known} known, {r.dropped} dropped")  # fmt: skip
+            print(f"-- in:\n{r.input}\n-- out:\n{r.output}\n")
+        return 0
     try:
-        n = extract_memories(
+        done = extract_memories(
             day,
             Db(cfg.db_path, cfg.user_id),
             load_data(cfg.data_repo),
@@ -361,7 +367,7 @@ def _extract(args: argparse.Namespace) -> int:
     except (AdapterError, ConfigError) as e:
         print(f"error: {e}")
         return 1
-    print(f"queued {n} item(s) from {day}")
+    print(f"{day}: {done.summary()}")
     return 0
 
 
@@ -543,6 +549,7 @@ def main(argv: list[str] | None = None) -> int:
     ext = sub.add_parser("extract", help="queue new memories from a day's chats")
     ext.add_argument("--date", help="YYYY-MM-DD, default today")
     ext.add_argument("--local", action="store_true")
+    ext.add_argument("--log", action="store_true", help="show what each chat sent and got back")
     ext.set_defaults(func=_extract)
     pend = sub.add_parser("pending", help="list, approve or reject queued memories")
     pend.add_argument("action", nargs="?", choices=["approve", "reject"])

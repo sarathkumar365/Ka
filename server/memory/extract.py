@@ -4,11 +4,12 @@ import json
 import logging
 import re
 from contextlib import nullcontext
+from dataclasses import dataclass
 from datetime import date, datetime
 
 from server.agent.core import Adapter, AdapterError
 from server.integrations.data_repo.loader import KaData
-from server.store.db import Db
+from server.store.db import Db, ExtractionLogRow
 from server.tracing import private_content
 
 from .pending import PendingError, queue_memory
@@ -35,15 +36,44 @@ def _transcript(messages: list[dict]) -> str:
     return "\n".join(f"user: {m['content']}" for m in messages if m["role"] == "user" and m.get("content"))
 
 
-def parse_items(text: str) -> list[dict]:
+def read_items(text: str) -> list[dict] | None:
+    """The items in a reply; None when it holds no JSON array, so "no facts" (an empty array)
+    stays different from a reply that could not be read."""
     start, end = text.find("["), text.rfind("]")
     if start < 0 or end < start:
-        return []
+        return None
     try:
         items = json.loads(text[start : end + 1])
     except json.JSONDecodeError:
-        return []
+        return None
+    if not isinstance(items, list):
+        return None
     return [i for i in items if isinstance(i, dict) and isinstance(i.get("text"), str)]
+
+
+def parse_items(text: str) -> list[dict]:
+    return read_items(text) or []
+
+
+@dataclass
+class Extracted:
+    """What one day's run did: chats read, items the model returned, and where each went."""
+
+    chats: int = 0
+    found: int = 0
+    queued: int = 0
+    known: int = 0  # already in memory or already pending
+    dropped: int = 0  # a number from a private chat, a bad topic, or refused by the queue
+
+    def summary(self) -> str:
+        chats = f"{self.chats} chat{'' if self.chats == 1 else 's'} read"
+        facts = f"{self.found} fact{'' if self.found == 1 else 's'} found"
+        if not self.found:
+            return f"{chats}, {facts}"
+        parts = [f"{self.queued} queued"]
+        parts += [f"{self.known} already known"] if self.known else []
+        parts += [f"{self.dropped} dropped"] if self.dropped else []
+        return f"{chats}, {facts}: {', '.join(parts)}"
 
 
 def extract_memories(
@@ -52,7 +82,7 @@ def extract_memories(
     data: KaData,
     adapter: Adapter,
     now: datetime,
-) -> int:
+) -> Extracted:
     existing = (
         "\n".join(
             f"{e.id} [{e.topic}]: {e.text}" if e.topic else f"{e.id} (no topic): {e.text}"
@@ -61,8 +91,8 @@ def extract_memories(
         )
         or "(none)"
     )
-    queued = 0
-    failed = 0
+    result = Extracted()
+    failed = unreadable = 0
     done_key = f"extraction_done:{day.isoformat()}"
     # A retried day skips chats that already succeeded: a second pass rewords facts into duplicates.
     done = set(json.loads(db.get_state(done_key) or "[]"))
@@ -77,14 +107,27 @@ def extract_memories(
             {"role": "system", "content": INSTRUCTION + existing},
             {"role": "user", "content": _transcript(messages)},
         ]
+        row = ExtractionLogRow(cid, now.isoformat(), "ok", prompt[1]["content"], "", 0, 0, 0, 0)
         try:
             with private_content() if private else nullcontext():
                 reply = adapter.complete(prompt, [])
         except AdapterError as e:
             log.warning("extraction skipped for %s: %s", cid, e)
             failed += 1
+            row.status, row.output = "failed", str(e)
+            db.add_extraction_log(day, now, row)
             continue
-        for item in parse_items(reply.text or ""):
+        row.output = reply.text or ""
+        items = read_items(row.output)
+        if items is None:
+            log.warning("extraction reply for %s could not be read", cid)
+            unreadable += 1
+            row.status = "unreadable"
+            db.add_extraction_log(day, now, row)
+            continue
+        row.found = len(items)
+        for item in items:
+            row.dropped += 1  # undone below once the item reaches the queue
             if private and re.search(r"\d", item["text"]):
                 # memories reach every system prompt, default model included: no amounts
                 log.warning("dropped item with a number from private chat %s", cid)
@@ -97,14 +140,31 @@ def extract_memories(
             replaces = item.get("replaces")
             replaces = replaces if isinstance(replaces, str) else None  # a list would crash the day
             try:
-                result = queue_memory(db, data, item["text"], kind, replaces, cid, now, topic=topic)
+                queued = queue_memory(db, data, item["text"], kind, replaces, cid, now, topic=topic)
             except PendingError as e:
                 log.warning("dropped item from %s: %s", cid, e)
                 continue
-            queued += result["queued"]
+            row.dropped -= 1
+            if queued["queued"]:
+                row.queued += 1
+            else:
+                row.known += 1
+        log.info(
+            "extracted %s: %d found, %d queued, %d known, %d dropped",
+            cid, row.found, row.queued, row.known, row.dropped,
+        )  # fmt: skip
+        db.add_extraction_log(day, now, row)
+        result.chats += 1
+        result.found += row.found
+        result.queued += row.queued
+        result.known += row.known
+        result.dropped += row.dropped
         done.add(cid)
         db.set_state(done_key, json.dumps(sorted(done)))
-    if failed:
+    if failed or unreadable:
         # Items already queued stay (the queue dedupes a retry); the day must be tried again.
-        raise AdapterError(f"model unavailable for {failed} conversation(s) on {day}")
-    return queued
+        problems = [f"the model was unavailable for {failed} chat(s)"] if failed else []
+        problems += [f"the reply could not be read for {unreadable} chat(s)"] if unreadable else []
+        text = f"{'; '.join(problems)} on {day}; that day will be tried again"
+        raise AdapterError(text, user=text)
+    return result

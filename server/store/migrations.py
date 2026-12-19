@@ -204,9 +204,26 @@ def _m9_superseded(conn: sqlite3.Connection) -> None:
         conn.execute("alter table messages add column superseded_at text")
 
 
+def _m10_extraction_log(conn: sqlite3.Connection) -> None:
+    """One row per chat the nightly extraction sent to the model: the text that went in, the raw
+    reply that came out, and what came of it, so zero facts can be checked without tracing."""
+    conn.executescript(
+        """
+        create table if not exists extraction_log (
+            id integer primary key, user_id text not null, day text not null,
+            conversation_id text not null, at text not null, status text not null,
+            input text not null, output text not null,
+            found integer not null default 0, queued integer not null default 0,
+            known integer not null default 0, dropped integer not null default 0
+        );
+        create index if not exists extraction_log_day on extraction_log(user_id, day);
+        """
+    )
+
+
 STEPS: list[Callable[[sqlite3.Connection], None]] = [
     _m1_users, _m2_loops, _m3_fts_user, _m4_feedback, _m5_model_usage, _m6_attachments,
-    _m7_turns, _m8_chat_model, _m9_superseded,
+    _m7_turns, _m8_chat_model, _m9_superseded, _m10_extraction_log,
 ]  # fmt: skip
 
 

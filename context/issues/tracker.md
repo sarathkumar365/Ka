@@ -86,6 +86,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-058 | Tools | A large page is summarised from its first 48,000 characters, so a JSON listing is described from a fraction | low | open |
 | KA-059 | Feedback | Feedback typed in chat goes nowhere; Ka says it cannot pass it on | low | open |
 | KA-060 | Chat | A reply that is just a number and a dot shows as blank | low | open |
+| KA-061 | Memory | Nightly extraction showed nothing about what it read or got back; an unreadable reply counted as "no facts" | medium | fixed |
 
 ## Buckets
 
@@ -218,6 +219,22 @@ here; any change that fixes one updates its status in the same commit.
   entries whose scope does not match the channel. Flag an imported rule that contradicts a prompt
   rule at intake. Short term: the owner edits or retires M-0013 and scopes M-0011.
 - **Related:** KA-025, KA-026, KA-027.
+
+### KA-061 Nightly extraction showed nothing about what it read or got back
+
+- **Status:** fixed (branch `extraction-visibility`)
+- **Severity:** medium
+- **Found:** 2026-12-19, checking whether the nightly job had run
+- **Evidence:** the job ran 4 times (16 to 19 Dec) over 14 chats and queued 0 memory cards. The
+  activity page said only "extracted 1 day(s)". With tracing off there was no record of the text
+  sent or the reply, so "no facts in those chats" and "replies were broken" could not be told
+  apart. `parse_items` turned a reply with no JSON array into an empty list, and the chat was
+  marked done, so a broken reply was silently lost.
+- **Fix:** every chat sent to the model gets an `extraction_log` row with the text that went in,
+  the raw reply, its status (`ok`, `unreadable`, `failed`) and counts (found, queued, already
+  known, dropped). `ka extract --date D --log` prints them. An unreadable reply is no longer taken
+  as no facts: the chat is not marked done and the day is retried. Each day adds an activity line
+  such as `extracted 2026-12-18: 4 chats read, 0 facts found`.
 
 ## Tools
 

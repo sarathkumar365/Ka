@@ -2,6 +2,7 @@ from datetime import date, timedelta
 
 from server.agent.core import AdapterError
 from server.config import Config
+from server.memory.extract import Extracted
 from server.scheduler import LAST_DAY, catch_up_extraction, nightly_job
 from server.store.db import Db
 from tests.conftest import add_account
@@ -16,7 +17,7 @@ def test_catch_up_runs_each_missed_day_once(ctx):
 
     def extract(day, db, data, adapter, now, **k):
         days.append(day)
-        return 0
+        return Extracted()
 
     ran = catch_up_extraction(ctx.config, db, lambda: object(), TODAY, extract=extract)
     assert ran == [date(2031, 4, 8), date(2031, 4, 9)] == days
@@ -27,13 +28,13 @@ def test_first_run_and_long_gap_are_bounded(ctx):
     db = Db(":memory:", "avery")
     seen: list[date] = []
     catch_up_extraction(
-        ctx.config, db, lambda: object(), TODAY, extract=lambda d, *a, **k: seen.append(d)
+        ctx.config, db, lambda: object(), TODAY, extract=lambda d, *a, **k: seen.append(d) or Extracted()
     )
     assert seen == [TODAY - timedelta(days=1)]
     db.set_state(LAST_DAY, (TODAY - timedelta(days=30)).isoformat())
     seen.clear()
     catch_up_extraction(
-        ctx.config, db, lambda: object(), TODAY, extract=lambda d, *a, **k: seen.append(d)
+        ctx.config, db, lambda: object(), TODAY, extract=lambda d, *a, **k: seen.append(d) or Extracted()
     )
     assert len(seen) == 7 and seen[-1] == TODAY - timedelta(days=1)
 
@@ -174,3 +175,21 @@ def test_serve_uses_configured_extraction_interval(ctx):
     cfg = cfg.model_copy(update={"extraction": cfg.extraction.model_copy(update={"every_hours": 6})})
     job = next(j for j in _jobs(cfg, lambda: object()) if j.id == "nightly_extraction")
     assert job.trigger == {"trigger": "interval", "hours": 6}
+
+
+def test_each_extracted_day_leaves_its_outcome_in_activity(ctx):
+    from datetime import datetime as dt
+
+    from server.agent.adapters import FakeAdapter
+    from server.agent.core import Reply
+
+    cfg = ctx.config
+    db = Db(cfg.db_path, cfg.user_id)
+    cid = db.new_conversation(dt(2031, 4, 9, 10, 0))
+    db.add_message(cid, {"role": "user", "content": "what's the weather"}, dt(2031, 4, 9, 10, 0))
+    db.conn.close()
+    nightly_job(cfg, lambda: FakeAdapter([Reply(text="[]")]), today=lambda: TODAY).run()
+    db = Db(cfg.db_path, cfg.user_id)
+    assert [a.text for a in db.list_activity(10) if a.kind == "extraction"] == [
+        "extracted 2031-04-09: 1 chat read, 0 facts found"
+    ]

@@ -66,8 +66,9 @@ def catch_up_extraction(
     adapter = adapter_factory()
     data = load_data(cfg.data_repo)
     for day in days:
-        extract(day, db, data, adapter, datetime.now())
+        done = extract(day, db, data, adapter, datetime.now())
         db.set_state(LAST_DAY, day.isoformat())
+        db.add_activity("extraction", f"extracted {day}: {done.summary()}", datetime.now())
     return days
 
 
@@ -89,9 +90,7 @@ def nightly_job(
             # Messages are stamped in server time, so a day is only over once it is over both
             # for the account and for the server.
             day = today() if today else min(users.local_today(cfg), date.today())
-            days = catch_up_extraction(cfg, db, adapter_factory, day)
-            if days:
-                db.add_activity("extraction", f"extracted {len(days)} day(s)", datetime.now())
+            catch_up_extraction(cfg, db, adapter_factory, day)
         except Exception as e:  # a background job must never take the server down
             log.exception("nightly extraction failed")
             reason = e.user_text if isinstance(e, AdapterError) else SOMETHING_WENT_WRONG
