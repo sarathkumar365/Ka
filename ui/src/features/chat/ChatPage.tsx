@@ -11,6 +11,7 @@ import { Composer } from './Composer'
 import { followGrowth, nearBottom } from './follow'
 import { emptyState, HEADLINE } from './emptyState'
 import { Feedback } from './Feedback'
+import { ReplyActions } from './ReplyActions'
 import { Entity } from './Entity'
 import { entityMode } from './entityStyle'
 import { Markdown } from './Markdown'
@@ -274,8 +275,12 @@ export function ChatPage() {
         return (
           <>
             <Answer text={it.text} animate={live.current && i === lastAssistant} />
-            {it.messageId !== undefined && isAnswer(i) && (
-              <Feedback key={it.messageId} messageId={it.messageId} initial={it.feedback ?? {}} />
+            {isAnswer(i) && (
+              <ReplyActions text={it.text}>
+                {it.messageId !== undefined && (
+                  <Feedback key={it.messageId} messageId={it.messageId} initial={it.feedback ?? {}} />
+                )}
+              </ReplyActions>
             )}
           </>
         )

@@ -35,7 +35,7 @@ The body may also name a `model` and an `effort` for the chat (the picker). They
 
 Each stored assistant message also holds the answering `model` and its opaque `reasoning_details`; the conversation view and the stream never return them, and later model calls get them only for the same model ([send-back](../models/send-back.md)).
 
-Each Ka reply carries a thumbs up or down that is saved and scored in Langfuse ([feedback](feedback.md)).
+Each Ka reply carries a thumbs up or down that is saved and scored in Langfuse ([feedback](feedback.md)). A copy button sits first in the same row under every answer, even one without a message id; it uses `navigator.clipboard` and falls back to a hidden textarea with `execCommand('copy')` because the app is sometimes opened over plain `http://` on the home network, where the clipboard API is missing. A failed copy shows the generic error.
 
 After a send, the thinking ring sits in the thread under the owner's message (`pendingReply`), so the wait shows where the reply will land. While it shows, the composer keeps its resting ring instead of a second thinking ring (`entityMode(..., ringInThread)`; the owner asked for one spinner, at the top, 17 Dec); a running tool still shows the composer's sliding bar. It stays through tool lines and after an approval is decided, and goes when answer text or an error arrives or while an approval waits for a yes.
 

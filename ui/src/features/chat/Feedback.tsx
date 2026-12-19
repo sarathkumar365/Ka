@@ -4,6 +4,7 @@ import { sendFeedback } from '../../lib/api'
 import { Icon } from '../../lib/icons'
 
 type Rating = 'up' | 'down'
+// renders inside ReplyActions' .feedback row
 type Props = { messageId: number; initial: { rating?: Rating; note?: string | null } }
 
 export function Feedback({ messageId, initial }: Props) {
@@ -44,7 +45,7 @@ export function Feedback({ messageId, initial }: Props) {
   }
 
   return (
-    <div className="feedback">
+    <>
       <button type="button" aria-label="Good reply" aria-pressed={rating === 'up'} onClick={() => rate('up')}>
         <Icon name="thumbsUp" size={16} />
       </button>
@@ -75,6 +76,6 @@ export function Feedback({ messageId, initial }: Props) {
         </form>
       )}
       {send.isError && <span role="alert">Could not save that.</span>}
-    </div>
+    </>
   )
 }
