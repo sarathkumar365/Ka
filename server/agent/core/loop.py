@@ -1,0 +1,165 @@
+"""The agent loop: model call, tools, approval, repeat. Stdlib only; the system around it plugs in
+through `Session`, so the loop never learns where messages, tools or traces live."""
+
+import json
+from collections.abc import Callable
+from contextlib import AbstractContextManager
+from dataclasses import dataclass, field
+from typing import Literal, Protocol
+
+from .types import Adapter, PendingWrite, ToolCall, ToolInfo
+
+MAX_TOOL_CALLS = 10
+BLOCKED = "blocked: untrusted content was read this turn; ask the owner to confirm in a new message"
+REMEMBER_BLOCKED = (
+    "blocked: outside text from earlier in this conversation is still in view; "
+    "use propose_memory so the owner approves it"
+)
+
+
+@dataclass
+class Event:
+    kind: Literal["tool_call", "tool_result", "approval", "answer", "stopped"]
+    data: dict = field(default_factory=dict)
+
+
+@dataclass
+class Step:
+    messages: list[dict]  # model-ready, system message first
+    tools: list[ToolInfo]  # what the model may call this step
+    specs: list[dict]  # their JSON specs, passed to Adapter.complete
+    earlier_untrusted: bool  # outside text from earlier turns is still in the input
+
+
+class Span(Protocol):
+    def result(self, text: str) -> None: ...
+
+
+class Session(Protocol):
+    def step(self) -> Step: ...
+    def save(self, message: dict) -> int: ...  # returns the stored message id
+    def run_tool(self, name: str, args: dict) -> str | PendingWrite: ...  # never raises
+    def traced(self, name: str, args: dict) -> AbstractContextManager[Span]: ...
+    def blocked(self, name: str) -> None: ...  # a risky call was refused
+    def tool_done(self, name: str) -> None: ...  # after every call to a known tool
+
+
+def _args(call: ToolCall) -> dict | str:
+    """Parsed arguments, or the error text the model gets back instead."""
+    try:
+        args = json.loads(call.arguments or "{}")
+    except json.JSONDecodeError:
+        return "invalid JSON arguments"
+    if not isinstance(args, dict):
+        return "invalid JSON arguments: expected an object"
+    return args
+
+
+def _execute(session: Session, call: ToolCall, approve, emit) -> str:
+    args = _args(call)
+    if isinstance(args, str):
+        return args
+    emit(Event("tool_call", {"name": call.name, "args": args}))
+    with session.traced(call.name, args) as span:
+        text = _run(session, call.name, args, approve, emit)
+        span.result(text)
+    return text
+
+
+def _run(session: Session, name: str, args: dict, approve, emit) -> str:
+    result = session.run_tool(name, args)
+    if not isinstance(result, PendingWrite):
+        return result
+    emit(Event("approval", {"summary": result.summary, "diff": result.diff}))
+    if not approve(result):
+        return "user declined; nothing was changed"
+    return result.apply()  # the session's apply never raises
+
+
+def _queue(session: Session, call: ToolCall, tool: ToolInfo, queue_risky, tainted: bool) -> str:
+    args = _args(call)
+    if isinstance(args, str):
+        return args
+    proposal = None
+    if tool.approval:  # build the diff now; the owner sees it on the card
+        built = session.run_tool(call.name, args)
+        if isinstance(built, str):  # the tool failed: the model sees why
+            return built
+        proposal = built
+    return queue_risky(call.name, args, proposal, tainted)
+
+
+def run_loop(
+    session: Session,
+    adapter: Adapter,
+    *,
+    approve: Callable[[PendingWrite], bool],
+    on_event: Callable[[Event], None] = lambda e: None,
+    queue_risky: Callable[[str, dict, PendingWrite | None, bool], str] | None = None,
+    tainted: bool = False,
+) -> str:
+    """queue_risky set means headless (a loop): no one can answer, so every risky call becomes a
+    card for the owner instead of running, memory tools included, and nothing is blocked.
+    tainted: outside text came in with this turn (an attached file), so it starts tainted."""
+    used = 0
+    last = ""
+    while True:
+        step = session.step()
+        reply = adapter.complete(step.messages, step.specs)
+        tools = {t.name: t for t in step.tools}
+        text = reply.text if reply.tool_calls else (reply.text or "(no answer)")
+        message: dict = {"role": "assistant", "content": text, "model": reply.model}
+        if reply.reasoning_details:  # opaque blocks, stored as returned; never shown or traced
+            message["reasoning_details"] = reply.reasoning_details
+        if reply.tool_calls:
+            message["tool_calls"] = [
+                {
+                    "id": c.id,
+                    "type": "function",
+                    "function": {"name": c.name, "arguments": c.arguments},
+                }
+                for c in reply.tool_calls
+            ]
+        message_id = session.save(message)
+        if not reply.tool_calls:
+            on_event(Event("answer", {"text": text, "message_id": message_id}))
+            return text
+        refused = False
+        # A risky call is blocked once outside text was read this turn, or when another call in
+        # the same reply reads some (the model may have planned both before seeing it). A call
+        # never taints itself, so an untrusted risky tool like a statement import still runs.
+        readers = {c.id for c in reply.tool_calls if c.name in tools and tools[c.name].untrusted}
+        for c in reply.tool_calls:
+            if used >= MAX_TOOL_CALLS:
+                refused, result = True, "step limit reached; no more tool calls this question"
+            else:
+                used += 1
+                last = f"{c.name} {c.arguments}"
+                tool = tools.get(c.name)
+                if tool is None:  # not loaded, flagged off or made up: the model must not reach it
+                    result = f"error: unknown tool: {c.name}"
+                else:
+                    others_read = tainted or bool(readers - {c.id})
+                    # Outside text from earlier turns stays in the model input, so a planted line
+                    # could still steer a memory tool a turn later.
+                    stale = tool.memory and step.earlier_untrusted
+                    risky = tool.risk == "risky"
+                    if risky and queue_risky is not None:
+                        on_event(Event("tool_call", {"name": c.name, "args": {}}))
+                        result = _queue(session, c, tool, queue_risky, others_read or stale)
+                    elif risky and (others_read or stale):
+                        result = BLOCKED if others_read else REMEMBER_BLOCKED
+                        session.blocked(c.name)
+                    else:
+                        result = _execute(session, c, approve, on_event)
+                        tainted = tainted or tool.untrusted
+                    session.tool_done(c.name)
+                on_event(Event("tool_result", {"name": c.name, "result": result}))
+            session.save({"role": "tool", "tool_call_id": c.id, "content": result})
+        if refused:
+            answer = (
+                f"Stopped after {MAX_TOOL_CALLS} tool calls without an answer. Last step: {last}"
+            )
+            message_id = session.save({"role": "assistant", "content": answer})
+            on_event(Event("stopped", {"text": answer, "message_id": message_id}))
+            return answer

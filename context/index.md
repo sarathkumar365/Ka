@@ -18,6 +18,7 @@
 | movies | `flows/movies.md` | `server/toolkits/movies/*`, `server/integrations/tmdb.py` |
 | toolkits | `flows/toolkits.md` | `server/toolkits/*` (core, profile, jobs, loops, finance, movies), `server/agent/tools/registry.py`, `server/agent/loop.py`, `server/api/describe.py` |
 | tools | `flows/tools.md` | `server/toolkits/*/*.py`, `server/agent/tools/registry.py`, `server/finance/{queries,statements}.py`, `server/integrations/data_repo/writer.py` |
+| agent core | `flows/agent-core.md` | `server/agent/core/{loop,types}.py`, `tests/agent/core/*` |
 | ask-question | `flows/ask-question.md` | `server/agent/{loop,prompt}.py`, `server/agent/core/types.py`, `server/usage.py`, `server/agent/prompt.md`, `server/agent/adapters/*.py`, `server/store/db.py`, `server/chat.py` |
 | nightly-extraction | `flows/nightly-extraction.md` | `server/memory/extract.py`, `server/scheduler.py`, `server/cli.py`, `server/jobs.py`, `server/api/app.py` |
 | review-pending | `flows/review-pending.md` | `server/memory/pending.py`, `server/toolkits/core/memory.py`, `server/cli.py` |
