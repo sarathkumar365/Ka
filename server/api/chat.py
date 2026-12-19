@@ -12,8 +12,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from server.agent.adapters import AdapterError
-from server.agent.adapters.base import SOMETHING_WENT_WRONG
+from server.agent.core import SOMETHING_WENT_WRONG, AdapterError
 from server.agent.loop import Event, run_turn
 from server.agent.tools import PendingWrite, ToolContext
 from server.config import Effort, ModelChoice

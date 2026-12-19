@@ -7,12 +7,12 @@ from datetime import datetime
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from server.agent.core import Adapter, ToolCall
 from server.attachments.expand import expand, has_attachments
 from server.store.db import Db
 from server.toolkits.base import available, visible_tools
 from server.tracing import tool_span, turn_span
 
-from .adapters import Adapter, ToolCall, tool_specs
 from .context import (  # wrap_untrusted re-exported: tests import it from here
     REMOVED,
     compact_history,
@@ -22,6 +22,7 @@ from .context import (  # wrap_untrusted re-exported: tests import it from here
 )
 from .prompt import build_system_prompt
 from .tools import REGISTRY, PendingWrite, ToolContext, ToolError, run_tool
+from .tools.registry import tool_specs
 
 MAX_TOOL_CALLS = 10
 BLOCKED = "blocked: untrusted content was read this turn; ask the owner to confirm in a new message"

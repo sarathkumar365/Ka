@@ -5,10 +5,11 @@ import os
 import threading
 from collections.abc import Callable, Mapping
 
+from server.agent.core import Adapter
 from server.config import JOB_CATEGORY, Config, ConfigError, ModelChoice, ModelConfig, ModelMode
 from server.integrations.openrouter_catalog import Capabilities
 
-from .adapters import Adapter, FallbackAdapter, build_adapter
+from .adapters import FallbackAdapter, build_adapter
 from .local_detect import LocalServer, detect_local
 
 log = logging.getLogger(__name__)

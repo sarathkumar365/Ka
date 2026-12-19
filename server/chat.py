@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from datetime import datetime
 
-from server.agent.adapters import Adapter, AdapterError
+from server.agent.core import Adapter, AdapterError
 from server.agent.loop import Event, run_turn
 from server.agent.tools import PendingWrite, ToolContext
 from server.config import Config

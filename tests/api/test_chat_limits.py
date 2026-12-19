@@ -2,7 +2,7 @@ from datetime import datetime
 
 from fastapi.testclient import TestClient
 
-from server.agent.adapters.base import Reply
+from server.agent.core import Reply
 from server.store.db import Db
 from tests.conftest import add_account
 

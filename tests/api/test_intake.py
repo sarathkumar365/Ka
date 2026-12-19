@@ -4,8 +4,8 @@ from datetime import datetime
 
 import pytest
 
-from server.agent.adapters.base import Reply
 from server.agent.adapters.fake import FakeAdapter
+from server.agent.core import Reply
 from server.integrations.data_repo.loader import load_data
 from server.store.db import Db
 from tests.conftest import add_account, git
@@ -151,7 +151,7 @@ def test_onboarding_send_oversize_refused_early(on):
 
 
 def test_missing_key_503_is_user_copy(make_client):
-    from server.agent.adapters.base import AdapterError
+    from server.agent.core import AdapterError
 
     def no_key():
         raise AdapterError("OPENAI_API_KEY not set", user="The chat model is not set up. Check the server settings.")

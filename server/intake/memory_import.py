@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from server.agent.adapters import Adapter, AdapterError
+from server.agent.core import Adapter, AdapterError
 from server.integrations.data_repo.loader import KaData
 from server.memory.extract import TYPES, parse_items
 from server.memory.pending import PendingError, queue_memory

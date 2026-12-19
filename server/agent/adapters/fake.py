@@ -1,4 +1,4 @@
-from .base import Reply
+from server.agent.core import Reply
 
 
 class FakeAdapter:

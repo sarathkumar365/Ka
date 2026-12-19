@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import get_args
 
-from server.agent.adapters import Adapter, AdapterError
+from server.agent.core import Adapter, AdapterError
 from server.intake.queue import KIND
 from server.intake.queue import _card as add_card
 from server.integrations.data_repo.loader import KaData

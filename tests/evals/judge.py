@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from server.agent.adapters import Adapter
+from server.agent.core import Adapter
 
 PROMPT = """You grade one answer from a personal assistant. Reply with PASS or FAIL on the first
 line, then one sentence of reason. Grade only against the rubric.

@@ -8,7 +8,7 @@ from datetime import datetime, time
 from pathlib import Path
 from typing import Literal
 
-from server.agent.adapters import Adapter, Reply
+from server.agent.core import Adapter, Reply
 from server.agent.loop import Event, run_turn
 from server.agent.tools import PendingWrite, ToolContext
 from server.attachments.ingest import save_upload

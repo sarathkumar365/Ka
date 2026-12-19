@@ -3,7 +3,8 @@ from datetime import datetime
 
 import pytest
 
-from server.agent.adapters import AdapterError, FakeAdapter, Reply, ToolCall
+from server.agent.adapters import FakeAdapter
+from server.agent.core import AdapterError, Reply, ToolCall
 from server.agent.loop import MAX_TOOL_CALLS, run_turn
 from server.store.db import Db
 from tests.conftest import git

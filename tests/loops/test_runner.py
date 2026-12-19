@@ -3,8 +3,8 @@ from decimal import Decimal
 
 import pytest
 
-from server.agent.adapters import FakeAdapter, Reply
-from server.agent.adapters.base import Usage
+from server.agent.adapters import FakeAdapter
+from server.agent.core import Reply, Usage
 from server.loops.runner import Budget, BudgetAdapter, LimitHit, run_task
 from server.loops.tasks import RunLimits, ScheduledTask, TaskStore
 from server.store.db import Db

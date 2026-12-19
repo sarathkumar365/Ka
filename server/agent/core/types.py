@@ -1,5 +1,6 @@
-"""Provider-neutral model interface. The loop only ever sees these types."""
+"""Provider-neutral types. The loop only ever sees these; stdlib only."""
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Protocol
@@ -49,18 +50,20 @@ class Adapter(Protocol):
     def complete(self, messages: list[dict], tools: list[dict]) -> Reply: ...
 
 
-def tool_specs(tools) -> list[dict]:
-    """JSON tool specs for the model, from Tool objects (or a name -> Tool dict)."""
-    if isinstance(tools, dict):
-        tools = tools.values()
-    return [
-        {
-            "type": "function",
-            "function": {
-                "name": t.name,
-                "description": f"{t.description} ({t.risk})",
-                "parameters": t.args_model.model_json_schema(),
-            },
-        }
-        for t in tools
-    ]
+
+@dataclass
+class PendingWrite:
+    summary: str
+    diff: str
+    apply: Callable[[], str]  # performs the write, returns a one-line result
+    outbound: bool = False  # sends something out (a link to open), not a write: no loop may approve
+
+
+class ToolInfo(Protocol):
+    """What the loop needs to know about a tool to decide whether to run it."""
+
+    name: str
+    risk: str  # "safe" | "risky"
+    untrusted: bool
+    approval: bool
+    memory: bool  # refused while outside text from earlier turns is in view

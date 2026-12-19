@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from pydantic import ValidationError
 
-from server.agent.adapters import Adapter, AdapterError
+from server.agent.core import Adapter, AdapterError
 
 from .draft import ResumeDraft
 from .readers import IntakeError

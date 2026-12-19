@@ -1,7 +1,8 @@
 import json
 from datetime import UTC, date, datetime
 
-from server.agent.adapters import FakeAdapter, Reply
+from server.agent.adapters import FakeAdapter
+from server.agent.core import Reply
 from server.integrations.data_repo.loader import load_data
 from server.memory.extract import extract_memories
 from server.store.db import Db
@@ -68,8 +69,7 @@ def test_extract_same_topic_queues_as_replacement():
 def test_retry_skips_conversations_already_extracted(ctx):
     from datetime import date, datetime
 
-    from server.agent.adapters import AdapterError
-    from server.agent.adapters.base import Reply
+    from server.agent.core import AdapterError, Reply
     from server.integrations.data_repo.loader import load_data
     from server.memory.extract import extract_memories
     from server.store.db import Db
@@ -104,7 +104,7 @@ def test_retry_skips_conversations_already_extracted(ctx):
 def test_private_conversation_number_guard(ctx):
     from datetime import date, datetime
 
-    from server.agent.adapters.base import Reply
+    from server.agent.core import Reply
     from server.integrations.data_repo.loader import load_data
     from server.memory.extract import extract_memories
     from server.store.db import Db

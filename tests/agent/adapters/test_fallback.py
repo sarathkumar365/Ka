@@ -1,9 +1,9 @@
 import openai
 
-from server.agent.adapters.base import AdapterError, Reply
 from server.agent.adapters.fake import FakeAdapter
 from server.agent.adapters.fallback import FallbackAdapter
 from server.agent.adapters.openai_compat import OpenAICompatAdapter, build_adapter
+from server.agent.core import AdapterError, Reply
 from server.config import ModelConfig
 
 from .test_openai_compat import REQ, FakeClient, httpx

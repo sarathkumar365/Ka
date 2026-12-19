@@ -2,9 +2,8 @@ import json
 
 import pytest
 
-from server.agent.adapters import AdapterError
-from server.agent.adapters.base import Reply
 from server.agent.adapters.fake import FakeAdapter
+from server.agent.core import AdapterError, Reply
 from server.intake.draft import DraftProfile
 from server.intake.extract import MAX_CHARS, extract_resume
 from server.intake.readers import IntakeError

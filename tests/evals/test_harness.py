@@ -1,6 +1,7 @@
 import json
 
-from server.agent.adapters import FakeAdapter, Reply, ToolCall
+from server.agent.adapters import FakeAdapter
+from server.agent.core import Reply, ToolCall
 from tests.evals.cases import CASES
 from tests.evals.harness import Run, answer_has, called, grade, no_commit, run_case
 

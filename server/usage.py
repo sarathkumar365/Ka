@@ -8,7 +8,7 @@ restarts; the day is the server's local day.
 from datetime import date
 from pathlib import Path
 
-from server.agent.adapters import AdapterError
+from server.agent.core import AdapterError
 from server.config import Config
 from server.store.db import Db
 

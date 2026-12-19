@@ -6,7 +6,7 @@ import re
 from contextlib import nullcontext
 from datetime import date, datetime
 
-from server.agent.adapters import Adapter, AdapterError
+from server.agent.core import Adapter, AdapterError
 from server.integrations.data_repo.loader import KaData
 from server.store.db import Db
 from server.tracing import private_content

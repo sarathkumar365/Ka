@@ -2,7 +2,8 @@ from datetime import date
 
 import pytest
 
-from server.agent.adapters import AdapterError, FakeAdapter, Reply
+from server.agent.adapters import FakeAdapter
+from server.agent.core import AdapterError, Reply
 from server.usage import DailyLimitAdapter, take_call
 
 

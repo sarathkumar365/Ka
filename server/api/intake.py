@@ -8,7 +8,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from pydantic import BaseModel, Field, TypeAdapter, ValidationError
 
-from server.agent.adapters import AdapterError
+from server.agent.core import AdapterError
 from server.config import Config
 from server.intake.readers import SUPPORTED
 from server.intake.runner import Basics, run_onboarding_job

@@ -1,7 +1,8 @@
 from datetime import datetime
 
-from server.agent.adapters import AdapterError, FakeAdapter, Reply, ToolCall
+from server.agent.adapters import FakeAdapter
 from server.agent.context import thinking_for
+from server.agent.core import AdapterError, Reply, ToolCall
 from server.agent.loop import run_turn
 from server.store.db import Db
 

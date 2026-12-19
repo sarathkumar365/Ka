@@ -5,7 +5,8 @@ import json
 from pydantic import Field, field_validator
 
 from server.agent.context import conversation_read_untrusted, known_urls, norm_url
-from server.agent.tools.registry import PendingWrite, ToolContext, to_json, tool
+from server.agent.core import PendingWrite
+from server.agent.tools.registry import ToolContext, to_json, tool
 from server.integrations.data_repo.schemas.common import KaModel
 from server.web.guard import refuse_personal
 from server.web.providers import MAX_RESULTS, fetch_page, web_search
@@ -27,7 +28,7 @@ class FetchPageArgs(KaModel):
 
 def _summariser(ctx: ToolContext):
     """Extraction model for long pages, or plain cutting when none can be built."""
-    from server.agent.adapters import AdapterError
+    from server.agent.core import AdapterError
     from server.agent.routing import adapter_for
     from server.config import ConfigError
 

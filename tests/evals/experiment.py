@@ -29,7 +29,8 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from server.agent.adapters import Adapter, Reply, build_adapter
+from server.agent.adapters import build_adapter
+from server.agent.core import Adapter, Reply
 from server.config import JOB_CATEGORY, load_config
 from tests.evals.cases import CASES
 from tests.evals.harness import EvalCase, Run, grade, needed, run_case

@@ -2,8 +2,8 @@ import json
 from datetime import datetime
 from decimal import Decimal
 
-from server.agent.adapters import FakeAdapter, Reply, ToolCall
-from server.agent.adapters.base import Usage
+from server.agent.adapters import FakeAdapter
+from server.agent.core import Reply, ToolCall, Usage
 from server.config import ModelConfig, Price
 from server.loops.agent_task import agent_task_body
 from server.loops.runner import estimate_cost, run_task

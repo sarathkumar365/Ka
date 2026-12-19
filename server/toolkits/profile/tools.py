@@ -5,7 +5,8 @@ from typing import Any
 
 from pydantic import Field
 
-from server.agent.tools.registry import PendingWrite, ToolContext, ToolError, tool
+from server.agent.core import PendingWrite
+from server.agent.tools.registry import ToolContext, ToolError, tool
 from server.integrations.data_repo.loader import KaData
 from server.integrations.data_repo.schemas.common import KaModel
 from server.integrations.data_repo.writer import ChangeError, Patch, apply_change, plan_change

@@ -3,7 +3,8 @@ from datetime import datetime
 
 import pytest
 
-from server.agent.adapters import FakeAdapter, Reply, ToolCall
+from server.agent.adapters import FakeAdapter
+from server.agent.core import Reply, ToolCall
 from server.agent.loop import _queue, run_turn
 from server.store.db import Db
 from server.web.providers import Page, SearchResult

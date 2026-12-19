@@ -12,7 +12,7 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.responses import JSONResponse
 
-from server.agent.adapters import Adapter
+from server.agent.core import Adapter
 from server.agent.routing import RoutingStatus
 from server.config import Config
 from server.integrations.openrouter_catalog import Catalog, configured_openrouter_ids

@@ -1,7 +1,8 @@
 import json
 from datetime import datetime
 
-from server.agent.adapters import FakeAdapter, Reply, ToolCall
+from server.agent.adapters import FakeAdapter
+from server.agent.core import Reply, ToolCall
 from server.agent.loop import BLOCKED, REMEMBER_BLOCKED, run_turn
 from server.store.db import Db
 

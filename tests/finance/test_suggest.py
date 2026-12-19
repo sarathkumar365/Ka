@@ -1,8 +1,8 @@
 import json
 from datetime import date, datetime
 
-from server.agent.adapters.base import Reply
 from server.agent.adapters.fake import FakeAdapter
+from server.agent.core import Reply
 from server.finance.suggest import queue_suggestions, suggest_categories, suggest_types
 from server.intake.approve import approve_bundle
 from server.integrations.data_repo.loader import load_data

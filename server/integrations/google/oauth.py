@@ -13,7 +13,7 @@ from google.auth.transport.requests import AuthorizedSession, Request
 from google.oauth2.credentials import Credentials
 from google_auth_oauthlib.flow import Flow, InstalledAppFlow
 
-from server.agent.adapters.base import SOMETHING_WENT_WRONG
+from server.agent.core import SOMETHING_WENT_WRONG
 from server.config import GoogleConfig
 
 SCOPES = [

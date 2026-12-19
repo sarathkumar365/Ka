@@ -3,8 +3,8 @@ from datetime import datetime
 
 import pytest
 
-from server.agent.adapters.base import Reply
 from server.agent.adapters.fake import FakeAdapter
+from server.agent.core import Reply
 from server.config import Config
 from server.intake.runner import run_documents_job, run_memory_job
 from server.store.db import Db
@@ -106,7 +106,7 @@ def test_memory_job_done(setup):
 
 
 def test_memory_job_several_assistants(setup):
-    from server.agent.adapters import AdapterError
+    from server.agent.core import AdapterError
 
     cfg, db, _ = setup
     job = db.new_intake_job("memory", NOW)
@@ -133,7 +133,7 @@ def test_memory_job_several_assistants(setup):
 
 
 def test_memory_job_all_sources_fail(setup):
-    from server.agent.adapters import AdapterError
+    from server.agent.core import AdapterError
 
     cfg, db, _ = setup
     job = db.new_intake_job("memory", NOW)
@@ -172,7 +172,7 @@ def test_onboarding_job_runs_only_what_was_given(setup):
 
 
 def test_onboarding_job_all_parts(setup):
-    from server.agent.adapters import AdapterError
+    from server.agent.core import AdapterError
     from server.intake.runner import Basics, run_onboarding_job
 
     cfg, db, resume = setup
@@ -202,7 +202,7 @@ def test_onboarding_job_all_parts(setup):
 
 
 def test_onboarding_job_nothing_usable_fails(setup, tmp_path):
-    from server.agent.adapters import AdapterError
+    from server.agent.core import AdapterError
     from server.intake.runner import run_onboarding_job
 
     cfg, db, _ = setup
@@ -251,7 +251,7 @@ def test_onboarding_job_nothing_new_is_done_not_failed(setup):
 
 
 def test_onboarding_job_reports_each_part(setup):
-    from server.agent.adapters import AdapterError
+    from server.agent.core import AdapterError
     from server.intake.runner import Basics, run_onboarding_job
 
     cfg, db, resume = setup

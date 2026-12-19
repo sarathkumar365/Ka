@@ -1,4 +1,5 @@
-from server.agent.adapters import FakeAdapter, Reply
+from server.agent.adapters import FakeAdapter
+from server.agent.core import Reply
 from server.agent.tools import PendingWrite
 from server.chat import chat_loop, terminal_approve
 from server.config import Config

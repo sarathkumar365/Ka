@@ -9,10 +9,9 @@ from urllib.parse import urlsplit
 
 import openai
 
+from server.agent.core import AdapterError, Reply, ToolCall, Usage
 from server.config import ModelConfig
 from server.integrations.openrouter_catalog import Capabilities
-
-from .base import AdapterError, Reply, ToolCall, Usage
 
 log = logging.getLogger(__name__)
 _WARNED: set[str] = set()  # answering names already warned about: every call would repeat it

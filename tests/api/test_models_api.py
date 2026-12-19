@@ -2,7 +2,8 @@ from datetime import datetime
 
 import pytest
 
-from server.agent.adapters import FakeAdapter, Reply
+from server.agent.adapters import FakeAdapter
+from server.agent.core import Reply
 from server.agent.routing import RoutingStatus
 from server.config import ModelChoice, ModelConfig
 from server.integrations.openrouter_catalog import Catalog

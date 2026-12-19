@@ -2,7 +2,8 @@ from datetime import datetime
 
 import pytest
 
-from server.agent.adapters import FakeAdapter, Reply, ToolCall
+from server.agent.adapters import FakeAdapter
+from server.agent.core import Reply, ToolCall
 from server.agent.loop import run_turn
 from server.agent.tools import REGISTRY, registry
 from server.agent.tools.registry import tool

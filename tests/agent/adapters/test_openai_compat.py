@@ -4,12 +4,12 @@ import httpx2 as httpx
 import openai
 import pytest
 
-from server.agent.adapters.base import AdapterError
 from server.agent.adapters.openai_compat import (
     OpenAICompatAdapter,
     build_adapter,
     output_budget,
 )
+from server.agent.core import AdapterError
 from server.config import ModelConfig
 from server.integrations.openrouter_catalog import Capabilities
 

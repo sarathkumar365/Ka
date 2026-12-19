@@ -1,6 +1,6 @@
 from datetime import date, timedelta
 
-from server.agent.adapters import AdapterError
+from server.agent.core import AdapterError
 from server.config import Config
 from server.scheduler import LAST_DAY, catch_up_extraction, nightly_job
 from server.store.db import Db

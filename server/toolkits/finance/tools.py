@@ -5,7 +5,8 @@ from decimal import Decimal
 
 from pydantic import Field, model_validator
 
-from server.agent.tools.registry import PendingWrite, ToolContext, ToolError, tool
+from server.agent.core import PendingWrite
+from server.agent.tools.registry import ToolContext, ToolError, tool
 from server.finance.importer import ImportFailed, commit_import, prepare_import
 from server.finance.parser import StatementFormatError
 from server.finance.queries import coverage, find_transactions, sum_rows, summarise

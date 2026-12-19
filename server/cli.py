@@ -3,7 +3,8 @@ import sys
 from datetime import date, datetime
 from pathlib import Path
 
-from server.agent.adapters import AdapterError, build_adapter
+from server.agent.adapters import build_adapter
+from server.agent.core import AdapterError
 from server.chat import chat_loop
 from server.config import JOB_CATEGORY, ConfigError, load_config
 from server.env import load_env

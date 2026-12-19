@@ -3,7 +3,7 @@
 import logging
 from collections.abc import Callable
 
-from .base import Adapter, AdapterError, Reply
+from server.agent.core import Adapter, AdapterError, Reply
 
 log = logging.getLogger(__name__)
 

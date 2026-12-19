@@ -7,6 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ValidationError
 
+from server.agent.core import PendingWrite
 from server.config import Config
 from server.finance.store import FinanceStore
 from server.integrations.data_repo.loader import KaData, load_data
@@ -17,14 +18,6 @@ from server.store.db import Db
 
 class ToolError(Exception):
     """The message goes back to the model as the tool result."""
-
-
-@dataclass
-class PendingWrite:
-    summary: str
-    diff: str
-    apply: Callable[[], str]  # performs the write, returns a one-line result
-    outbound: bool = False  # sends something out (a link to open), not a write: no loop may approve
 
 
 @dataclass
@@ -140,3 +133,20 @@ def run_tool(name: str, raw_args: dict, ctx: ToolContext) -> Any:
     if isinstance(result, PendingWrite):  # a safe tool may still ask first in some cases
         return result
     return to_json(result)
+
+
+def tool_specs(tools) -> list[dict]:
+    """JSON tool specs for the model, from Tool objects (or a name -> Tool dict)."""
+    if isinstance(tools, dict):
+        tools = tools.values()
+    return [
+        {
+            "type": "function",
+            "function": {
+                "name": t.name,
+                "description": f"{t.description} ({t.risk})",
+                "parameters": t.args_model.model_json_schema(),
+            },
+        }
+        for t in tools
+    ]

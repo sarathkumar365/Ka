@@ -1,7 +1,8 @@
 import json
 from datetime import datetime
 
-from server.agent.adapters import FakeAdapter, Reply, ToolCall
+from server.agent.adapters import FakeAdapter
+from server.agent.core import Reply, ToolCall
 from server.agent.tools import ToolContext
 from server.finance.store import CsvFinanceStore
 from server.loops.agent_task import agent_task_body

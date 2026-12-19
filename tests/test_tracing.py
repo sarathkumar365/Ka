@@ -4,8 +4,8 @@ import pytest
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from server import tracing
-from server.agent.adapters import FakeAdapter, Reply, ToolCall
-from server.agent.adapters.base import AdapterError, Usage
+from server.agent.adapters import FakeAdapter
+from server.agent.core import AdapterError, Reply, ToolCall, Usage
 from server.agent.loop import run_turn
 from server.store.db import Db
 

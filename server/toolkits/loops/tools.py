@@ -4,7 +4,8 @@ from datetime import datetime
 
 from pydantic import Field, field_validator
 
-from server.agent.tools.registry import PendingWrite, ToolContext, ToolError, tool
+from server.agent.core import PendingWrite
+from server.agent.tools.registry import ToolContext, ToolError, tool
 from server.integrations.data_repo.schemas.common import KaModel
 
 

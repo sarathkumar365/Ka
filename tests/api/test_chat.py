@@ -2,8 +2,7 @@ import json
 import threading
 import time
 
-from server.agent.adapters import AdapterError
-from server.agent.adapters.base import Reply, ToolCall
+from server.agent.core import AdapterError, Reply, ToolCall
 from tests.conftest import git
 
 PATCH = json.dumps({"target": "account", "op": "update", "key": "A-01", "fields": {"label": "Zed"}})

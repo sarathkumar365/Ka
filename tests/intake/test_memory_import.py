@@ -3,9 +3,8 @@ from datetime import datetime
 
 import pytest
 
-from server.agent.adapters import AdapterError
-from server.agent.adapters.base import Reply
 from server.agent.adapters.fake import FakeAdapter
+from server.agent.core import AdapterError, Reply
 from server.intake.memory_import import import_memory
 from server.intake.readers import IntakeError
 from server.integrations.data_repo.loader import load_data

@@ -1,7 +1,8 @@
 import pytest
 
-from server.agent.adapters import AdapterError, FallbackAdapter, Reply
+from server.agent.adapters import FallbackAdapter
 from server.agent.adapters.openai_compat import OpenAICompatAdapter
+from server.agent.core import AdapterError, Reply
 from server.agent.local_detect import LocalServer
 from server.agent.routing import adapter_for, build_job_factories
 from server.config import Config, ConfigError

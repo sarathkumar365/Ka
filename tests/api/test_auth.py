@@ -3,8 +3,8 @@ from datetime import datetime, timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from server.agent.adapters import Reply
 from server.agent.adapters.fake import FakeAdapter
+from server.agent.core import Reply
 from server.api.app import create_app
 from server.config import Config
 from server.store.db import Db

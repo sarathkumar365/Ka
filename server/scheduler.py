@@ -9,8 +9,7 @@ from datetime import date, datetime, timedelta
 from apscheduler.executors.pool import ThreadPoolExecutor
 from apscheduler.schedulers.background import BackgroundScheduler
 
-from server.agent.adapters import Adapter, AdapterError
-from server.agent.adapters.base import SOMETHING_WENT_WRONG
+from server.agent.core import SOMETHING_WENT_WRONG, Adapter, AdapterError
 from server.config import Config
 from server.integrations.data_repo.loader import load_data
 from server.memory.extract import extract_memories

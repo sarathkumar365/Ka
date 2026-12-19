@@ -2,8 +2,7 @@ import io
 
 from PIL import Image
 
-from server.agent.adapters import AdapterError
-from server.agent.adapters.base import Reply
+from server.agent.core import AdapterError, Reply
 from tests.api.test_chat import frames
 from tests.conftest import add_account
 

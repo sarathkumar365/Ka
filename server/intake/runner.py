@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from server.agent.adapters import Adapter
+from server.agent.core import Adapter
 from server.config import Config
 from server.integrations.data_repo.loader import load_data
 from server.store.db import Db
