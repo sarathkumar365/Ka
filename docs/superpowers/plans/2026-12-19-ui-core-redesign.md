@@ -20,6 +20,7 @@
 - Loading: L1 Ring in ActivityRow only; L2 `Button busy`; L3 `Loading` after 300 ms; L4 Ring + step (onboarding KaRing unchanged).
 - Visible text comes from `ui/src/lib/strings.ts`. Error text shown to people is `errorText(e)` or `GENERIC` from `lib/api.ts`, never a raw error.
 - No new dependencies. No component library. No feature flag.
+- Before editing, list the files and callers affected (`AGENTS.md`). Code that finds elements by class (`querySelector`, `closest`) is a caller: `features/onboarding/StepSend.tsx` (`[data-pending-bell] .badge`), `features/pending/PendingPage.tsx` (`.pcard[data-pos="current"] button, .cleared`), `features/onboarding/OnboardingPage.tsx` (`main.screen`). A task that renames or removes one of those classes updates the caller in the same commit.
 - Tests stay few: one per risky behaviour. Keep every existing test passing; adapt selectors when markup changes, never delete a test's assertion about behaviour.
 - When a flow changes, update its `context/flows/` doc in the same commit (flow-docs skill: 500 to 700 words, split into a folder if longer, update `context/index.md`).
 - Old code a task replaces is deleted in that task: its CSS rules, components and helpers. Nothing is kept "for later".
@@ -45,8 +46,9 @@
 - Create: `ui/src/core/Icon.tsx` (moved from `ui/src/lib/icons.tsx`), `ui/src/core/Ring.tsx` + `ui/src/core/ringPath.ts` (moved from `ui/src/features/chat/ThinkingRing.tsx` and `ringPath.ts`)
 - Create: `ui/src/core/Button.tsx`, `ui/src/core/IconButton.tsx`, `ui/src/core/Field.tsx`, `ui/src/core/Toggle.tsx`, `ui/src/core/Chip.tsx`, `ui/src/core/Notice.tsx`, `ui/src/core/index.ts`
 - Create: `context/design/index.md`, `context/design/components.html`
-- Test: `ui/src/core/Button.test.tsx`, `ui/src/core/sheet.test.ts`
+- Test: `ui/src/core/Button.test.tsx`, `ui/src/core/sheet.test.ts`; move `ui/src/lib/icons.test.tsx` to `ui/src/core/Icon.test.tsx` (import path only; its assertions stay)
 - Modify: `ui/src/styles.css` (token block and base element rules move out; `@import` the three core CSS files at the top after Tailwind), every importer of `lib/icons` and `ThinkingRing` (paths only), `AGENTS.md`, `context/index.md`, `ui/src/lib/strings.ts`
+- Docs: `context/flows/chat/activity.md` and `context/flows/chat/feedback.md` (they name `ThinkingRing` and `lib/icons`; point them at `ui/src/core/`), `context/flows/pwa.md` (tokens and base styles now in `ui/src/core/*.css`), `context/index.md` (new row: design, `context/design/index.md`, sources `ui/src/core/*`; fix rows that list `lib/icons.tsx` or the chat ring files)
 
 **Interfaces:**
 - Produces (all exported from `ui/src/core/index.ts`):
@@ -201,7 +203,7 @@ git commit -m "feat(ui): core cards, rows, page parts, menu and page loading"
 ### Task 3: Sidebar and app shell
 
 **Files:**
-- Modify: `ui/src/app/Shell.tsx`, `ui/src/app/Sidebar.tsx`, `ui/src/styles.css` (delete `.bar` children styles that move, `.drawer*`, `.outline-btn`, `.iconbtn`, `.textbtn`, `.badge`, `.scrim` if replaced), `ui/src/features/settings/SettingsPage.tsx` (drop "More > Activity log"), `ui/src/lib/strings.ts`
+- Modify: `ui/src/features/onboarding/StepSend.tsx` (badge selector becomes `[data-pending-bell] .c-badge`), `ui/src/features/onboarding/KaRing.tsx` (comment naming `.badge`), `ui/src/app/Shell.tsx`, `ui/src/app/Sidebar.tsx`, `ui/src/styles.css` (delete `.bar` children styles that move, `.drawer*`, `.outline-btn`, `.iconbtn`, `.textbtn`, `.badge`, `.scrim` if replaced), `ui/src/features/settings/SettingsPage.tsx` (drop "More > Activity log"), `ui/src/lib/strings.ts`
 - Create: `ui/src/app/useWide.ts`
 - Test: `ui/src/app/Shell.test.tsx`
 - Docs: `context/flows/login.md` (Shell), `context/flows/settings.md`, `context/flows/intake.md` (pending-bell target), `context/design/components.html` (Sidebar and NavItem blocks are drawn there already; keep them in step)
@@ -240,7 +242,7 @@ Expected: FAIL (no `Open menu` button; two or zero bells).
 
 - [ ] **Step 3: Build the Sidebar and the Shell layout**
 
-Sidebar content per spec: Ka wordmark, "New chat" `Button` (icon `plus`), NavItems Pending (`inbox`, count, `bell` when wide), Loops (`loop`), Activity (`list`), the chat list (`This week`, `Earlier`, current chat `aria-current`), and Settings (`settings`) with the username at the foot. `<nav aria-label="Ka">`. Phone top bar: `IconButton icon="menu" label="Open menu"`, Ka wordmark (link to `/chat`), Pending `IconButton` with `badge` and `data-pending-bell`. Keep "pressing the icon of the screen you are on goes back to the last chat" for the top-bar Pending button. Shell's auth wait renders `<Loading />` instead of `null`. Delete the old `Drawer`, the top-bar Settings button and the replaced CSS.
+Sidebar content per spec: Ka wordmark, "New chat" `Button` (icon `plus`), NavItems Pending (`inbox`, count, `bell` when wide), Loops (`loop`), Activity (`list`), the chat list (`This week`, `Earlier`, current chat `aria-current`), and Settings (`settings`) with the username at the foot. `<nav aria-label="Ka">`. Phone top bar: `IconButton icon="menu" label="Open menu"`, Ka wordmark (link to `/chat`), Pending `IconButton` with `badge` and `data-pending-bell`. Keep "pressing the icon of the screen you are on goes back to the last chat" for the top-bar Pending button. Shell's auth wait renders `<Loading />` instead of `null`. The page area stays a `main.screen` element (onboarding scrolls it to the top on each step). Delete the old `Drawer`, the top-bar Settings button and the replaced CSS.
 
 - [ ] **Step 4: Run the checks and the browser check** (Global Constraints). Expected: tests pass; desktop shows the fixed Sidebar, phone shows the top bar and the drawer; onboarding "Review in Pending" ring lands on the visible badge.
 
@@ -288,7 +290,7 @@ test('deciding a card shows the busy verb on the pressed button and blocks both 
 Run: `cd ui && npx vitest run src/features/pending`
 Expected: FAIL, `./PendingCard` or `MemoryCard` not found.
 
-- [ ] **Step 3: Move all five cards onto `PendingCard` and `useDecide`**, the page onto `PageHeader`, `Loading` while the list loads, and `EmptyState` (icon `check`, sage) for "Nothing is waiting for you". Keep the one-card stack, its exit animations and focus moving to the next card.
+- [ ] **Step 3: Move all five cards onto `PendingCard` and `useDecide`**, the page onto `PageHeader`, `Loading` while the list loads, and `EmptyState` (icon `check`, sage) for "Nothing is waiting for you". Keep the one-card stack, its exit animations and focus moving to the next card; the focus selector in `PendingPage.tsx` (today `.pcard[data-pos="current"] button, .cleared`) names the new card button and `.c-empty`.
 
 - [ ] **Step 4: Run the checks and the browser check.** Expected: tests pass (existing `bundle.test.ts`, `statement.test.ts` included); a bundle card's checkboxes and the focus ring on its buttons show whole.
 
