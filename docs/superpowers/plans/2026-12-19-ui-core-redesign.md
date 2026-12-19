@@ -492,3 +492,62 @@ Expected: all pass (Python untouched, run once to confirm).
 git add ui/src context
 git commit -m "chore(ui): remove dead styles and components; all screen text in strings.ts"
 ```
+
+---
+
+### Task 9: Real-app screenshots in the component sheet
+
+Owner request (19 Dec): each section row of `context/design/components.html` ends, at its right, with a screenshot of the real app showing that section's components, so the owner sees the sheet and the shipped look side by side. Whenever core or the sheet changes, the agent retakes the screenshots.
+
+**Files:**
+- Create: `scripts/ui_shots.py`, `scripts/ui_demo_data.py`, `context/design/shots/<section>-<theme>.png` (one per section row, dark and light)
+- Modify: `context/design/components.html` (a right-hand `<figure class="shot">` per section row), `context/design/index.md` (how to retake), `AGENTS.md` (UI bullet), `ui/src/core/sheet.test.ts`, `pyproject.toml` (dev group)
+- Test: `ui/src/core/sheet.test.ts` gains one check; `tests/scripts/test_ui_demo_data.py`
+
+**Interfaces:**
+- Consumes: the finished UI from Tasks 1 to 8; `Db` methods in `server/store/db.py` for seeding; `ka serve`.
+- Produces:
+  - `scripts/ui_demo_data.py`: `seed(data_dir: Path) -> DemoLogin` builds a fresh data folder with one demo account (generated password, returned, never printed or written to the repo) and generic made-up content only: two chats (one with a finished turn that used web search and a code block, one with an approval), one memory, one record-change and one statement card in Pending, two scheduled tasks (one active, one paused) with runs, a day of Activity. No text from real data, ever: the repo must hold no personal data, and screenshots are committed.
+  - `scripts/ui_shots.py`: seeds a scratch folder (under the system temp dir), starts `uv run ka serve --port <free port>` with a scratch `KA_CONFIG` pointing at it, signs in through the API, then drives the installed Google Chrome through Playwright (`chromium.launch(channel="chrome")`, no browser download) at 1280x800 for desktop sections and 390x844 for phone-only sections, in dark and light. It saves one element- or region-clipped PNG per section to `context/design/shots/`, stops the server and deletes the scratch folder. Section map (name, route, region): `controls` Settings page body; `cards` Pending with a memory card; `rows` Loops page list; `menus` Loops ⋯ menu open; `nav` desktop Sidebar; `nav-phone` phone top bar with the drawer open; `chat` chat with the finished turn and its open ActivityRow; `notices` onboarding step with an error Notice; `loading` the Loops Run button busy (request held open by the script). Exit code non-zero if any section fails.
+  - Dev dependency: `playwright` in the `dev` group of `pyproject.toml` (Apache-2.0, dev only, never shipped; uses the system Chrome, so no browser download). Ruling: this is the one exception to "no new dependencies", which covered the shipped UI — cost if wrong: one dev package.
+  - Sheet: each section row is a grid `minmax(0, 1fr) clamp(260px, 32%, 420px)`: components left as today, a `<figure class="shot" data-shot="<section>">` right with `<img>` for the current theme (the theme switch swaps `-dark`/`-light`) and a caption naming the screen. Images scale with `width: 100%; height: auto`, radius `--r-card`, `--sh-card`; on narrow windows the figure drops below the components. The tokens section has no shot.
+  - Rule in `AGENTS.md` UI bullet: "When `ui/src/core/` or the sheet changes, run `uv run python scripts/ui_shots.py` and commit the new screenshots with the change."
+
+- [ ] **Step 1: Write the failing tests**
+
+`sheet.test.ts`:
+```ts
+test('every section shot named in the sheet exists for both themes', () => {
+  const shots = [...sheet.matchAll(/data-shot="([a-z-]+)"/g)].map((m) => m[1])
+  expect(shots.length).toBeGreaterThanOrEqual(8)
+  const missing = shots.flatMap((n) => ['dark', 'light'].map((t) => `${n}-${t}.png`)).filter((f) => !existsSync(join(SHOTS, f)))
+  expect(missing).toEqual([])
+})
+```
+`tests/scripts/test_ui_demo_data.py`:
+```python
+def test_demo_data_has_every_screen_and_no_real_text(tmp_path):
+    login = seed(tmp_path)
+    db = open_db(tmp_path, login.username)
+    assert len(db.list_conversations()) == 2 and db.list_pending() and db.list_loops()
+    assert login.password not in (tmp_path / "config.yaml").read_text()
+```
+
+- [ ] **Step 2: Run them to see them fail**
+
+Run: `cd ui && npx vitest run src/core/sheet.test.ts` and `uv run pytest tests/scripts -q`
+Expected: FAIL (no `data-shot` blocks; `scripts.ui_demo_data` missing).
+
+- [ ] **Step 3: Build the seed, the capture script and the sheet figures** per Interfaces. `uv sync` after adding the dev dependency.
+
+- [ ] **Step 4: Run `uv run python scripts/ui_shots.py`**, open `context/design/components.html` from disk, and check every row shows its screenshot at the right in both themes and the sheet still reads well at 1280 and 800 wide.
+Expected: script exits 0 and writes 18 PNGs (9 sections x 2 themes); the sheet test passes.
+
+- [ ] **Step 5: Run every check** (Global Constraints) plus `uv run pytest -q` and `uv run ruff check .`.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add scripts context/design AGENTS.md pyproject.toml uv.lock ui/src/core/sheet.test.ts tests/scripts
+git commit -m "feat(design): component sheet shows real-app screenshots per section, retaken by a script"
+```

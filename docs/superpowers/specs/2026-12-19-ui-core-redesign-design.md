@@ -130,3 +130,7 @@ Chat-only pieces (ActivityRow, ToolLine, Composer, ApprovalCard, ReplyActions, F
 ## Left to the builder
 
 Exact spacing inside each page, animation timings (reuse `--S` and `--E`), and how each existing test is adapted to the new markup, as long as the rules above hold.
+
+## Real-app screenshots in the sheet (owner, 19 Dec)
+
+Each section row of the sheet ends at its right with a screenshot of the real app showing that section, in the current theme, sized so the row stays readable. A script (`scripts/ui_shots.py`) seeds generic demo data, runs a throwaway server, and captures every section with the installed Chrome; agents rerun it whenever core or the sheet changes. Screenshots never use real data, because they are committed to the repo.
