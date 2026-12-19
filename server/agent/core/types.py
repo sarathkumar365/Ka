@@ -50,7 +50,6 @@ class Adapter(Protocol):
     def complete(self, messages: list[dict], tools: list[dict]) -> Reply: ...
 
 
-
 @dataclass
 class PendingWrite:
     summary: str

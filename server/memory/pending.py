@@ -143,7 +143,8 @@ def approve_tool_write(item_id: int, ctx) -> str:
     """Run the tool again now and apply it only if it still proposes exactly what the card showed."""
     import json
 
-    from server.agent.tools import PendingWrite, ToolError, run_tool
+    from server.agent.core import PendingWrite
+    from server.agent.tools import ToolError, run_tool
 
     item = ctx.db.get_pending(item_id)
     if item is None or item.status != "pending" or item.kind != TOOL_WRITE:

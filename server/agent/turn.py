@@ -4,11 +4,12 @@ attachments and tracing plugged in through `KaSession`. The loop rules live in `
 import dataclasses
 import json
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from datetime import datetime
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from server.agent.core import Adapter, Event, PendingWrite, Step, run_loop
+from server.agent.core import Adapter, Event, PendingWrite, Span, Step, run_loop
 from server.attachments.expand import expand, has_attachments
 from server.store.db import Db
 from server.toolkits.base import available, visible_tools
@@ -88,13 +89,15 @@ class KaSession:
                     applied = inner()
                 except ToolError as e:
                     return f"failed: {e}"
+                except Exception as e:  # noqa: BLE001  a crashed write must not kill the turn
+                    return f"error: {type(e).__name__}: {e}"
                 return wrap_untrusted(name, applied) if untrusted else applied
 
             return dataclasses.replace(result, apply=apply)
         text = json.dumps(result, default=str)
         return wrap_untrusted(name, text) if untrusted else text
 
-    def traced(self, name: str, args: dict):
+    def traced(self, name: str, args: dict) -> AbstractContextManager[Span]:
         private = lambda: self.db.hides_content(self.conv_id)
         return tool_span(name, args, private)
 

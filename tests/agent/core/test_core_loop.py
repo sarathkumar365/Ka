@@ -81,6 +81,24 @@ def test_approval_declined_is_told_to_the_model():
     assert session.saved[1]["content"] == "user declined; nothing was changed"
 
 
+def test_approved_write_result_reaches_the_model():
+    session = MemorySession(tools={"write": FakeTool("write")}, results={"write": _write()})
+    adapter = FakeAdapter([_calls(("write", "{}")), Reply(text="ok")])
+    run_loop(session, adapter, approve=lambda p: True)
+    assert session.saved[1]["content"] == "written"
+
+
+def test_approve_that_raises_becomes_tool_text():
+    session = MemorySession(tools={"write": FakeTool("write")}, results={"write": _write()})
+    adapter = FakeAdapter([_calls(("write", "{}")), Reply(text="ok")])
+
+    def approve(p):
+        raise RuntimeError("x")
+
+    assert run_loop(session, adapter, approve=approve) == "ok"
+    assert session.saved[1]["content"] == "error: RuntimeError: x"
+
+
 def test_risky_call_after_untrusted_read_is_blocked_and_logged():
     session = MemorySession(
         tools={

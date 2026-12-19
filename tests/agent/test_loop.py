@@ -1,10 +1,12 @@
+import dataclasses
 import json
 from datetime import datetime
 
 import pytest
 
 from server.agent.adapters import FakeAdapter
-from server.agent.core import MAX_TOOL_CALLS, AdapterError, Reply, ToolCall
+from server.agent.core import MAX_TOOL_CALLS, AdapterError, PendingWrite, Reply, ToolCall
+from server.agent.tools import REGISTRY
 from server.agent.turn import run_turn
 from server.store.db import Db
 from tests.conftest import git
@@ -113,6 +115,25 @@ def test_approved_write_that_fails_is_reported_not_raised(ctx):
         approve=approve_after_hand_edit,
     )
     assert tool_texts(msgs)[0].startswith("failed:")
+
+
+def test_approved_write_that_crashes_is_reported_not_raised(ctx, monkeypatch):
+    def boom():
+        raise RuntimeError("boom")
+
+    crashing = dataclasses.replace(
+        REGISTRY["profile_propose_change"], fn=lambda a, c: PendingWrite("s", "d", boom)
+    )
+    monkeypatch.setitem(REGISTRY, "profile_propose_change", crashing)
+    patch = json.dumps(
+        {"target": "account", "op": "update", "key": "A-01", "fields": {"label": "X"}}
+    )
+    answer, msgs, _ = ask(
+        ctx,
+        [Reply(tool_calls=[call("profile_propose_change", patch)]), Reply(text="could not save")],
+    )
+    assert tool_texts(msgs) == ["error: RuntimeError: boom"]
+    assert answer == "could not save"
 
 
 def test_adapter_error_leaves_user_message_saved(ctx):

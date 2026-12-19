@@ -71,9 +71,12 @@ def _run(session: Session, name: str, args: dict, approve, emit) -> str:
     if not isinstance(result, PendingWrite):
         return result
     emit(Event("approval", {"summary": result.summary, "diff": result.diff}))
-    if not approve(result):
-        return "user declined; nothing was changed"
-    return result.apply()  # the session's apply never raises
+    try:
+        if not approve(result):
+            return "user declined; nothing was changed"
+    except Exception as e:  # noqa: BLE001  a failing approval must not kill the turn
+        return f"error: {type(e).__name__}: {e}"
+    return result.apply()  # the session's apply never raises: the harness turns failures into text
 
 
 def _queue(session: Session, call: ToolCall, tool: ToolInfo, queue_risky, tainted: bool) -> str:

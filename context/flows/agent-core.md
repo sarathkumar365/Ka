@@ -28,7 +28,7 @@ flowchart TD
 4. `lookup` is safe, so `_execute` parses the arguments (bad JSON becomes text for the model, not an exception), emits `tool_call`, and opens `session.traced`. Inside, `session.run_tool` returns a string; the span records it. `session.tool_done` then runs (Ka uses it to mark finance chats private).
 5. The tool message is saved, the loop calls `step()` again, the model answers `done`, the core saves it and emits `answer` with the stored message id.
 
-A write tool returns a `PendingWrite` instead of a string. The core emits `approval` with the summary and diff and asks `approve`; a no is fed back as `user declined; nothing was changed`. `apply` never raises: the harness wraps Ka's errors into text before the core sees them, so the core needs no Ka exception type.
+A write tool returns a `PendingWrite` instead of a string. The core emits `approval` with the summary and diff and asks `approve`; a no is fed back as `user declined; nothing was changed`. The session's `apply` never raises: the harness turns every failure into text before the core sees it, so the core needs no Ka exception type. An `approve` that raises also becomes `error: Type: message` tool text.
 
 ## Why this way
 
