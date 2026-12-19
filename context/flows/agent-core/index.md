@@ -1,0 +1,35 @@
+# Flow: agent core
+
+**Summary.** The agent loop (ask the model, run the tools it asks for, ask the owner before a write, repeat) lives in `server/agent/core/` and imports nothing but the standard library. Everything Ka-specific (database, prompt, toolkits, attachments, tracing, even the wording that names Ka's tools) reaches it through one small `Session` protocol and a few `run_loop` arguments, so the loop can be tested with a list in memory and lifted out as a library later. The core owns the rules that must not drift: the 10-call step limit, bad-JSON handling, the approval seam, the headless queue and the untrusted-content guard.
+
+```mermaid
+flowchart TD
+    R[run_loop] --> S[session.step: messages, tools, specs, earlier_untrusted]
+    S --> M[adapter.complete]
+    M --> SV[session.save assistant message]
+    SV -->|no tool calls| A[answer event, return text]
+    SV -->|tool calls| G{guard per call}
+    G -->|unknown name| U[error: unknown tool]
+    G -->|risky + headless| Q[queue_risky card]
+    G -->|risky + tainted| B[BLOCKED, session.blocked]
+    G -->|memory tool + earlier outside text| MB[memory_blocked, session.blocked]
+    G -->|otherwise| X[session.traced + session.run_tool]
+    X -->|PendingWrite| AP[approve? apply : declined]
+    U & Q & B & MB & X & AP --> T[session.save tool message]
+    T --> S
+```
+
+## The pieces
+
+- **`core/types.py`**: what the loop speaks in. `Adapter` (one method, `complete(messages, specs) -> Reply`), `Reply`, `ToolCall`, `Usage`, `AdapterError`, `PendingWrite`, and `ToolInfo`, the five labels the guard reads off a tool (`name`, `risk`, `untrusted`, `approval`, `memory`).
+- **`core/loop.py`**: `run_loop(session, adapter, *, approve, on_event, queue_risky, tainted, memory_blocked)`, `Session`, `Step`, `Event`, `MAX_TOOL_CALLS`, `BLOCKED`, `MEMORY_BLOCKED` (the generic refusal; Ka passes its own).
+- **[Worked example](worked-example.md)**: one turn through `MemorySession`, the in-memory session the core tests use, from the first `step()` to the `answer` event.
+- **[Ka harness](harness.md)**: `server/agent/turn.py`, where `run_turn` and `KaSession` plug Ka's database, prompt, toolkits, attachments and tracing in.
+- **[Failure cases](failures.md)**: what the model gets back for bad JSON, unknown tools, blocked calls, the step limit, and calls that raise.
+
+## Why this way
+
+- **A protocol, not callables or a separate package.** Passing Db and tracing as loose callables left nothing stopping the next change from importing `Db` again; a separate package with its own `pyproject` costs packaging before anyone else uses it. A `Session` plus `tests/agent/core/test_boundary.py`, which fails on any non-stdlib import and on any Ka tool name in core source, makes the line real at low cost.
+- **The memory rule is a label.** The old guard checked `c.name == "remember"`. Now any tool with `memory=True` is refused while outside text from earlier turns is still in view (`step.earlier_untrusted`), because a planted line in an old statement could still steer it. The refusal text is an argument, since the way out (Ka: `propose_memory`, which queues a card) belongs to the system around the loop.
+
+Interview questions: [interview/agent-core.interview.md](../interview/agent-core.interview.md).

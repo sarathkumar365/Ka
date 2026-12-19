@@ -44,3 +44,10 @@ def test_every_tool_risk_is_reviewed():
     import server.toolkits  # noqa: F401  registers every tool
 
     assert {t.name: t.risk for t in registry.REGISTRY.values()} == EXPECTED_RISK
+
+
+def test_only_remember_carries_the_memory_label():
+    """The guard refuses a memory tool after outside text; propose_memory is the way out."""
+    import server.toolkits  # noqa: F401  registers every tool
+
+    assert {t.name for t in registry.REGISTRY.values() if t.memory} == {"remember"}

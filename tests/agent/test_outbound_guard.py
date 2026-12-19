@@ -5,9 +5,7 @@ import pytest
 
 from server.agent.adapters import FakeAdapter
 from server.agent.core import Reply, ToolCall
-from server.agent.core.loop import _queue as core_queue
-from server.agent.tools import REGISTRY
-from server.agent.turn import KaSession, run_turn
+from server.agent.turn import run_turn
 from server.store.db import Db
 from server.web.providers import Page, SearchResult
 
@@ -70,15 +68,6 @@ def test_remember_is_blocked_after_outside_text_in_the_same_turn(web):
         Reply(text="x"),
     ]
     assert turn(web, cid, "news?", replies, lambda p: True)[-1].startswith("blocked")
-
-
-def _queue(call, ctx, queue_risky, tainted):  # the old harness signature over the core one
-    session = KaSession(db=ctx.db, ctx=ctx, conv_id="", start=0, stamp="", hidden=frozenset(), trace_id=None, asked="", system={})
-    return core_queue(session, call, REGISTRY[call.name], queue_risky, tainted)
-
-
-def test_malformed_queued_call_returns_error(ctx):
-    assert _queue(ToolCall("q", "remember", "[1]"), ctx, lambda *a: "queued", False) == "invalid JSON arguments: expected an object"
 
 
 def test_unknown_url_after_attached_file_needs_approval(web):

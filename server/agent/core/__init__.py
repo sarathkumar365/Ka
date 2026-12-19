@@ -1,7 +1,7 @@
 from .loop import (
     BLOCKED,
     MAX_TOOL_CALLS,
-    REMEMBER_BLOCKED,
+    MEMORY_BLOCKED,
     Event,
     Session,
     Span,
@@ -22,7 +22,7 @@ from .types import (
 __all__ = [
     "BLOCKED",
     "MAX_TOOL_CALLS",
-    "REMEMBER_BLOCKED",
+    "MEMORY_BLOCKED",
     "SOMETHING_WENT_WRONG",
     "Adapter",
     "AdapterError",

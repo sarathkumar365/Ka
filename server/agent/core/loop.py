@@ -11,9 +11,9 @@ from .types import Adapter, PendingWrite, ToolCall, ToolInfo
 
 MAX_TOOL_CALLS = 10
 BLOCKED = "blocked: untrusted content was read this turn; ask the owner to confirm in a new message"
-REMEMBER_BLOCKED = (
+MEMORY_BLOCKED = (  # the caller names its own way out (Ka: a tool that queues a card)
     "blocked: outside text from earlier in this conversation is still in view; "
-    "use propose_memory so the owner approves it"
+    "ask the owner to confirm in a new message"
 )
 
 
@@ -70,11 +70,11 @@ def _run(session: Session, name: str, args: dict, approve, emit) -> str:
     result = session.run_tool(name, args)
     if not isinstance(result, PendingWrite):
         return result
-    emit(Event("approval", {"summary": result.summary, "diff": result.diff}))
-    try:
+    try:  # a failing event sink or approval must not kill the turn; the model sees why
+        emit(Event("approval", {"summary": result.summary, "diff": result.diff}))
         if not approve(result):
             return "user declined; nothing was changed"
-    except Exception as e:  # noqa: BLE001  a failing approval must not kill the turn
+    except Exception as e:  # noqa: BLE001
         return f"error: {type(e).__name__}: {e}"
     return result.apply()  # the session's apply never raises: the harness turns failures into text
 
@@ -100,10 +100,12 @@ def run_loop(
     on_event: Callable[[Event], None] = lambda e: None,
     queue_risky: Callable[[str, dict, PendingWrite | None, bool], str] | None = None,
     tainted: bool = False,
+    memory_blocked: str = MEMORY_BLOCKED,
 ) -> str:
     """queue_risky set means headless (a loop): no one can answer, so every risky call becomes a
     card for the owner instead of running, memory tools included, and nothing is blocked.
-    tainted: outside text came in with this turn (an attached file), so it starts tainted."""
+    tainted: outside text came in with this turn (an attached file), so it starts tainted.
+    memory_blocked: what a memory tool gets back while earlier outside text is in view."""
     used = 0
     last = ""
     while True:
@@ -151,7 +153,7 @@ def run_loop(
                         on_event(Event("tool_call", {"name": c.name, "args": {}}))
                         result = _queue(session, c, tool, queue_risky, others_read or stale)
                     elif risky and (others_read or stale):
-                        result = BLOCKED if others_read else REMEMBER_BLOCKED
+                        result = BLOCKED if others_read else memory_blocked
                         session.blocked(c.name)
                     else:
                         result = _execute(session, c, approve, on_event)

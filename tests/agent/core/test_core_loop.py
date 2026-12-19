@@ -3,9 +3,18 @@
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
-from server.agent.adapters.fake import FakeAdapter
 from server.agent.core import PendingWrite, Reply, Step, ToolCall, run_loop
-from server.agent.core.loop import BLOCKED, REMEMBER_BLOCKED
+from server.agent.core.loop import BLOCKED, MEMORY_BLOCKED
+
+
+class FakeAdapter:
+    """Scripted replies; core tests need nothing from Ka's adapters package."""
+
+    def __init__(self, replies: list[Reply]) -> None:
+        self.replies = list(replies)
+
+    def complete(self, messages: list[dict], tools: list[dict]) -> Reply:
+        return self.replies.pop(0)
 
 
 @dataclass
@@ -119,7 +128,29 @@ def test_memory_tool_refused_while_earlier_untrusted_in_view():
     )
     adapter = FakeAdapter([_calls(("remember", "{}")), Reply(text="ok")])
     run_loop(session, adapter, approve=lambda p: True)
-    assert session.saved[1]["content"] == REMEMBER_BLOCKED
+    assert session.saved[1]["content"] == MEMORY_BLOCKED
+
+
+def test_memory_refusal_text_comes_from_the_caller():
+    session = MemorySession(
+        tools={"remember": FakeTool("remember", risk="risky", memory=True)},
+        earlier_untrusted=True,
+    )
+    adapter = FakeAdapter([_calls(("remember", "{}")), Reply(text="ok")])
+    run_loop(session, adapter, approve=lambda p: True, memory_blocked="use the card")
+    assert session.saved[1]["content"] == "use the card"
+
+
+def test_event_callback_that_raises_on_approval_becomes_tool_text():
+    session = MemorySession(tools={"write": FakeTool("write", risk="risky")}, results={"write": _write()})
+
+    def on_event(e):
+        if e.kind == "approval":
+            raise RuntimeError("closed")
+
+    adapter = FakeAdapter([_calls(("write", "{}")), Reply(text="ok")])
+    run_loop(session, adapter, approve=lambda p: True, on_event=on_event)
+    assert session.saved[1]["content"] == "error: RuntimeError: closed"
 
 
 def test_bad_json_and_unknown_tool_are_fed_back():
@@ -145,3 +176,12 @@ def test_headless_queue_gets_the_diff_for_an_approval_tool():
     run_loop(session, adapter, approve=lambda p: True, queue_risky=queue)
     assert queued[0][2].summary == "write x"
     assert session.saved[1]["content"] == "queued"
+
+
+def test_malformed_queued_call_returns_error_and_queues_nothing():
+    session = MemorySession(tools={"remember": FakeTool("remember", risk="risky", memory=True)})
+    queued: list[tuple] = []
+    adapter = FakeAdapter([_calls(("remember", "[1]")), Reply(text="ok")])
+    run_loop(session, adapter, approve=lambda p: True, queue_risky=lambda *a: queued.append(a) or "queued")
+    assert session.saved[1]["content"] == "invalid JSON arguments: expected an object"
+    assert queued == []

@@ -79,8 +79,8 @@ def test_attachment_turn_blocks_risky_and_later_remember(ctx):
     import json
 
     from server.agent.adapters import FakeAdapter
-    from server.agent.core import BLOCKED, REMEMBER_BLOCKED, Reply, ToolCall
-    from server.agent.turn import run_turn
+    from server.agent.core import BLOCKED, Reply, ToolCall
+    from server.agent.turn import REMEMBER_BLOCKED, run_turn
 
     db = ctx.db = Db(ctx.config.db_path, ctx.config.user_id)
     cid = db.new_conversation(NOW)

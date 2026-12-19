@@ -1,6 +1,6 @@
 # Flow: ask a question
 
-**Summary.** `ka chat` sends each message through `run_turn` (`server/agent/turn.py`, the Ka harness), which hands the turn to the stdlib core loop ([agent core](agent-core.md)): build the prompt, ask the model, run the tools it requests, feed results back, repeat until it answers. Risky writes pause the loop for a yes or no. Every message is saved to SQLite as it happens, so a crash or Ctrl-C loses nothing.
+**Summary.** `ka chat` sends each message through `run_turn` (`server/agent/turn.py`, the Ka harness), which hands the turn to the stdlib core loop ([agent core](agent-core/index.md)): build the prompt, ask the model, run the tools it requests, feed results back, repeat until it answers. Risky writes pause the loop for a yes or no. Every message is saved to SQLite as it happens, so a crash or Ctrl-C loses nothing.
 
 ```mermaid
 flowchart TD

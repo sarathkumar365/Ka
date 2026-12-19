@@ -63,3 +63,10 @@ def test_core_exports_the_loop_types():
         ToolInfo,
         Usage,
     )
+
+
+def test_core_text_names_no_ka_tool():
+    """Ka's tool names belong to the harness; the core must read the same in any system."""
+    words = ("propose_memory", "remember", "load_toolkit")
+    hits = {(p.name, w) for p in CORE.rglob("*.py") for w in words if w in p.read_text()}
+    assert hits == set()

@@ -26,6 +26,11 @@ from .prompt import build_system_prompt
 from .tools import REGISTRY, ToolContext, ToolError, run_tool
 from .tools.registry import tool_specs
 
+REMEMBER_BLOCKED = (
+    "blocked: outside text from earlier in this conversation is still in view; "
+    "use propose_memory so the owner approves it"
+)
+
 
 @dataclass
 class KaSession:
@@ -166,7 +171,7 @@ def run_turn(
         # web page, so a turn that brings one starts tainted.
         return run_loop(
             session, adapter, approve=approve, on_event=on_event, queue_risky=queue_risky,
-            tainted=bool(attachments),
+            tainted=bool(attachments), memory_blocked=REMEMBER_BLOCKED,
         )  # fmt: skip
 
 
