@@ -1,6 +1,6 @@
 # Flow: chat (UI)
 
-**Summary.** The browser posts a message to `POST /api/chat` and reads the reply as server-sent events. The agent loop runs in a worker thread; a write needs a yes or no from the browser through `POST /api/approvals/{id}` before anything is saved.
+**Summary.** The browser posts a message to `POST /api/chat` and reads the reply as server-sent events. The agent loop (`run_turn` in `server/agent/turn.py` over the [core loop](../agent-core.md)) runs in a worker thread; a write needs a yes or no from the browser through `POST /api/approvals/{id}` before anything is saved.
 
 ```mermaid
 sequenceDiagram

@@ -8,9 +8,9 @@ from datetime import datetime, time
 from pathlib import Path
 from typing import Literal
 
-from server.agent.core import Adapter, Reply
-from server.agent.loop import Event, run_turn
+from server.agent.core import Adapter, Event, Reply
 from server.agent.tools import PendingWrite, ToolContext
+from server.agent.turn import run_turn
 from server.attachments.ingest import save_upload
 from server.finance.store import CsvFinanceStore
 from server.integrations.data_repo.loader import load_data

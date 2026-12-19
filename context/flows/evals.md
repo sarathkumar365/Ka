@@ -1,6 +1,6 @@
 # Flow: evals
 
-**Summary.** Twenty questions from the spec run through the real loop against a synthetic persona (fixture data repo plus a fixed October 2030 of transactions). Each case has code checks: tools called or not, exact amounts, guardrail ids, commits added. Deterministic tests prove the harness; opt-in live runs ask a real model three times per case and need two passes.
+**Summary.** Twenty questions from the spec run through the real loop (`run_turn`, `server/agent/turn.py`) against a synthetic persona (fixture data repo plus a fixed October 2030 of transactions). Each case has code checks: tools called or not, exact amounts, guardrail ids, commits added. Deterministic tests prove the harness; opt-in live runs ask a real model three times per case and need two passes.
 
 ```mermaid
 flowchart LR

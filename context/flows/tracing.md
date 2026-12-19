@@ -6,7 +6,7 @@
 flowchart LR
     T[run_turn] -->|turn_span| S1[turn]
     A[TracedAdapter.complete] -->|generation span| S2[model]
-    X[_execute] -->|tool_span| S3[tool:name]
+    X[KaSession.traced] -->|tool_span| S3[tool:name]
     S1 --> P[TracerProvider + BatchSpanProcessor]
     S2 --> P
     S3 --> P
@@ -40,4 +40,4 @@ A thumbs rating on a reply is posted to Langfuse as score `user-feedback` (BOOLE
 | Langfuse down | the batch exporter drops spans after its retries; chat is unaffected |
 | Very long chat | span text capped at 20,000 characters |
 
-Source: `server/tracing.py`, `server/agent/loop.py`, `server/api/app.py`, `server/cli.py`
+Source: `server/tracing.py`, `server/agent/turn.py`, `server/api/app.py`, `server/cli.py`

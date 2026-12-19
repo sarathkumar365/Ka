@@ -77,7 +77,7 @@ def test_approving_tool_write_applies_it(ctx):
 
 
 def test_schedule_task_needs_approval(ctx):
-    from server.agent.loop import run_turn
+    from server.agent.turn import run_turn
 
     cfg = ctx.config
     ctx.config = cfg
@@ -122,7 +122,7 @@ def test_shadow_loop_propose_memory_makes_one_memory_card(ctx):
 
 
 def test_shadow_loop_propose_memory_blocked_after_untrusted_and_errors_are_returned(ctx):
-    from server.agent.loop import BLOCKED
+    from server.agent.core import BLOCKED
 
     good = json.dumps({"text": "Prefers tea", "type": "preference", "topic": "drinks"})
     bad = json.dumps({"text": "x", "type": "preference", "topic": "drinks", "replaces": "nope"})

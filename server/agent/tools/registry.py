@@ -65,6 +65,7 @@ class Tool:
     private: bool = False  # result holds finance data: the conversation is marked private
     flag: str | None = None  # feature flag that must be on for the model to see it
     activity: str = ""  # activity-log sentence; never echoes argument values
+    memory: bool = False  # saves memory without a card: blocked while earlier outside text is in view
 
 
 REGISTRY: dict[str, Tool] = {}
@@ -82,6 +83,7 @@ def tool(
     private: bool = False,
     flag: str | None = None,
     activity: str = "",
+    memory: bool = False,
 ):
     if toolkit != "core" and not name.startswith(f"{toolkit}_"):
         raise ValueError(f"{name}: tools of toolkit {toolkit} need the prefix {toolkit}_")
@@ -93,7 +95,7 @@ def tool(
             raise ValueError(f"tool already registered: {name}")
         REGISTRY[name] = Tool(
             name, description, args_model, fn, toolkit, risk, approval, untrusted, private, flag,
-            activity,
+            activity, memory,
         )  # fmt: skip
         return fn
 

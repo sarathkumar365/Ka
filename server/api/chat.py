@@ -12,9 +12,9 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from server.agent.core import SOMETHING_WENT_WRONG, AdapterError
-from server.agent.loop import Event, run_turn
-from server.agent.tools import PendingWrite, ToolContext
+from server.agent.core import SOMETHING_WENT_WRONG, AdapterError, Event, PendingWrite
+from server.agent.tools import ToolContext
+from server.agent.turn import run_turn
 from server.config import Effort, ModelChoice
 from server.finance.store import CsvFinanceStore
 from server.store.db import Db, DuplicateMessage, NotEditable, TooManyTurns, TurnBusy

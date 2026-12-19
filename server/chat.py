@@ -3,9 +3,9 @@
 from collections.abc import Callable
 from datetime import datetime
 
-from server.agent.core import Adapter, AdapterError
-from server.agent.loop import Event, run_turn
-from server.agent.tools import PendingWrite, ToolContext
+from server.agent.core import Adapter, AdapterError, Event, PendingWrite
+from server.agent.tools import ToolContext
+from server.agent.turn import run_turn
 from server.config import Config
 from server.finance.store import CsvFinanceStore
 from server.store.db import Db

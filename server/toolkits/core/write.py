@@ -34,6 +34,7 @@ class RememberArgs(KaModel):
     RememberArgs,
     risk="risky",
     activity="Saved a memory",
+    memory=True,
 )
 def remember(args: RememberArgs, ctx: ToolContext):
     root = ctx.config.data_repo

@@ -6,7 +6,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from server import tracing
 from server.agent.adapters import FakeAdapter
 from server.agent.core import AdapterError, Reply, ToolCall, Usage
-from server.agent.loop import run_turn
+from server.agent.turn import run_turn
 from server.store.db import Db
 
 NOW = lambda: datetime(2031, 4, 5, 12, 0)

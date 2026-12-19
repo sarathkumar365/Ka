@@ -4,9 +4,9 @@ import pytest
 
 from server.agent.adapters import FakeAdapter
 from server.agent.core import Reply, ToolCall
-from server.agent.loop import run_turn
 from server.agent.tools import REGISTRY, registry
 from server.agent.tools.registry import tool
+from server.agent.turn import run_turn
 from server.integrations.data_repo.schemas.common import KaModel
 from server.store.db import Db
 from server.toolkits import base

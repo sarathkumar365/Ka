@@ -79,8 +79,8 @@ def test_attachment_turn_blocks_risky_and_later_remember(ctx):
     import json
 
     from server.agent.adapters import FakeAdapter
-    from server.agent.core import Reply, ToolCall
-    from server.agent.loop import BLOCKED, REMEMBER_BLOCKED, run_turn
+    from server.agent.core import BLOCKED, REMEMBER_BLOCKED, Reply, ToolCall
+    from server.agent.turn import run_turn
 
     db = ctx.db = Db(ctx.config.db_path, ctx.config.user_id)
     cid = db.new_conversation(NOW)
@@ -149,7 +149,7 @@ def test_an_image_is_read_once_per_turn(cfg, catalog):
 def test_chosen_text_model_gets_no_images(ctx, catalog):
     from server.agent.adapters import FakeAdapter
     from server.agent.core import Reply
-    from server.agent.loop import run_turn
+    from server.agent.turn import run_turn
 
     db = ctx.db = Db(ctx.config.db_path, ctx.config.user_id)
     ctx.catalog = catalog

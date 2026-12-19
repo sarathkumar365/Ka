@@ -16,7 +16,7 @@ sequenceDiagram
 
 ## Worked example
 
-A turn runs inside `turn_span`, which now yields the 32-hex trace id (None when tracing is off). `_turn` stores it on the final assistant row (`messages.trace_id`) and puts the row id in the `answer` frame as `message_id`, so the UI knows what to rate. `GET /api/conversations/{id}` returns `id` and `feedback` (`{rating, note}` or null) on each assistant item, so ratings survive a reload. A tap posts to `/api/feedback`; `Db.set_feedback` upserts one row per `(user_id, message_id)`, so changing a rating or adding a note after a thumbs down overwrites. The score is sent in a FastAPI background task: `send_score` posts `{id: "<trace>-user-feedback", traceId, name: "user-feedback", value: 1|0, dataType: "BOOLEAN", comment}` with basic auth and a 3 s timeout. `comment` is the note, left out for a private chat. The fixed id makes Langfuse overwrite the earlier score instead of adding another.
+A turn runs inside `turn_span`, which now yields the 32-hex trace id (None when tracing is off). `KaSession.save` stores it on every assistant row, the final one included (`messages.trace_id`) and puts the row id in the `answer` frame as `message_id`, so the UI knows what to rate. `GET /api/conversations/{id}` returns `id` and `feedback` (`{rating, note}` or null) on each assistant item, so ratings survive a reload. A tap posts to `/api/feedback`; `Db.set_feedback` upserts one row per `(user_id, message_id)`, so changing a rating or adding a note after a thumbs down overwrites. The score is sent in a FastAPI background task: `send_score` posts `{id: "<trace>-user-feedback", traceId, name: "user-feedback", value: 1|0, dataType: "BOOLEAN", comment}` with basic auth and a 3 s timeout. `comment` is the note, left out for a private chat. The fixed id makes Langfuse overwrite the earlier score instead of adding another.
 
 ## UI
 
@@ -39,4 +39,4 @@ A turn runs inside `turn_span`, which now yields the 32-hex trace id (None when 
 | Langfuse down or keys missing | rating saved, send dropped silently |
 | Note over 500 characters | 422 |
 
-Source: `server/api/feedback.py`, `server/tracing.py` (`turn_span`, `send_score`), `server/store/db.py`, `server/agent/loop.py`, `ui/src/features/chat/Feedback.tsx`, `ui/src/lib/icons.tsx`
+Source: `server/api/feedback.py`, `server/tracing.py` (`turn_span`, `send_score`), `server/store/db.py`, `server/agent/turn.py`, `ui/src/features/chat/Feedback.tsx`, `ui/src/lib/icons.tsx`

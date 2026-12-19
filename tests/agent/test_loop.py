@@ -4,8 +4,8 @@ from datetime import datetime
 import pytest
 
 from server.agent.adapters import FakeAdapter
-from server.agent.core import AdapterError, Reply, ToolCall
-from server.agent.loop import MAX_TOOL_CALLS, run_turn
+from server.agent.core import MAX_TOOL_CALLS, AdapterError, Reply, ToolCall
+from server.agent.turn import run_turn
 from server.store.db import Db
 from tests.conftest import git
 
@@ -157,6 +157,7 @@ def _turn_in(ctx, db, cid, adapter, text="spend?"):
 def test_finance_tool_marks_the_chat_private_on_the_same_model(ctx, tmp_path):
     db = Db(tmp_path / "k.db", "avery")
     cid = db.new_conversation(NOW())
+    db.add_toolkit(cid, "finance", NOW())  # loaded, so finance_coverage really runs
     chat = FakeAdapter([Reply(tool_calls=[call("finance_coverage")]), Reply(text="You spent 10.")])
     assert _turn_in(ctx, db, cid, chat) == "You spent 10."
     assert len(chat.calls) == 2 and Db(tmp_path / "k.db", "avery").is_private(cid)
