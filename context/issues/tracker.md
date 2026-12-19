@@ -81,6 +81,10 @@ here; any change that fixes one updates its status in the same commit.
 | KA-053 | Chat | Old chats show broken images with attachments off; images re-read every model call; no budget for whole documents | low | fixed |
 | KA-054 | Chat | A large paste shows "[object Object]" instead of the too-long message | medium | fixed |
 | KA-055 | Model | GPT-6.1 Terra on OpenRouter returns no thinking on short tool steps, even with effort medium asked | medium | open |
+| KA-056 | Prompt | Ka cannot say what the app itself can do (attach files and photos, dictate) | medium | open |
+| KA-057 | Prompt | Ka repeats the same searches and page reads on every follow-up, even for a remark | low | open |
+| KA-058 | Tools | A large page is summarised from its first 48,000 characters, so a JSON listing is described from a fraction | low | open |
+| KA-059 | Feedback | Feedback typed in chat goes nowhere; Ka says it cannot pass it on | low | open |
 
 ## Buckets
 
@@ -291,7 +295,7 @@ here; any change that fixes one updates its status in the same commit.
 - **Status:** open
 - **Severity:** medium
 - **Found:** 2026-12-16, owner test on the phone (conversation id not recorded)
-- **Evidence:** the owner asked Ka to read his portfolio site, typed as `sarathkumarks.dev` with
+- **Evidence:** `C-20261216-31ca74753e329c4f` msg 84-87. The owner asked Ka to read his portfolio site, typed as `sarathkumarks.dev` with
   no `https://`. `fetch_page` returned an approval card "Open https://...?" instead of opening
   it. The card's hint read "Nothing is added to your records until you say yes", which confused
   the owner: the card was about opening a link, not a write.
@@ -312,7 +316,7 @@ here; any change that fixes one updates its status in the same commit.
 - **Status:** open
 - **Severity:** medium
 - **Found:** 2026-12-16, same chat as KA-038
-- **Evidence:** after the owner approved the card, he asked why Ka had asked for approval. Ka
+- **Evidence:** `C-20261216-31ca74753e329c4f` msg 88-89. After the owner approved the card, he asked why Ka had asked for approval. Ka
   replied that it had not asked, that it opened the page directly.
 - **Root cause (from the code):** in `server/agent/loop.py` `_run`, an approved `PendingWrite`
   returns only `result.apply()` to the model. Nothing in the tool result says the owner was
@@ -355,6 +359,23 @@ here; any change that fixes one updates its status in the same commit.
   reminder that only notifies, plus web push from the installed app), or make the loops toolkit
   text and the prompt say plainly that Ka cannot set reminders, so the model says so at once.
 - **Related:** KA-041.
+
+### KA-058 A large page is summarised from its first 48,000 characters, so a JSON listing is described from a fraction
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-18 (review of recent chats)
+- **Evidence:** `C-20261218-54b27f53cc1a5f7f` msg 240-243: asked what
+  `https://openrouter.ai/api/v1/models` returns, `fetch_page` gave a summary of "16 entries"; the
+  full listing has several hundred models. Ka did say the result was a truncated summary, but
+  could not count, filter or page through it.
+- **Root cause:** `server/web/providers.py` `fetch_page`: a page over `PAGE_CHARS` (12,000) is
+  summarised by the `page_summary` model from its first `PAGE_CHARS * 4` characters. A JSON or
+  other structured response is treated like an article, and the rest is dropped.
+- **Fix idea:** keep structured responses (JSON, CSV) as data: return the parsed shape (keys,
+  item count, the first items) or let the model read further parts, like `files_read` does for
+  attachments.
+- **Related:** KA-023.
 
 ## Prompt
 
@@ -481,6 +502,37 @@ here; any change that fixes one updates its status in the same commit.
   answer, and drop options whose deadline has passed. Add an eval case from this chat.
 - **Related:** KA-027, KA-028.
 
+### KA-056 Ka cannot say what the app itself can do (attach files and photos, dictate)
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-18 (review of recent chats)
+- **Evidence:** `C-20261216-31ca74753e329c4f` msg 108-109: asked "do u support file uploads", Ka
+  answered that it can read files "if your app supports attachments" and told the owner to look
+  for a paperclip, saying it could not see whether one exists. Attachments shipped on 2026-12-17
+  and are always on since `a3756bc`, so the same answer would now be wrong.
+- **Root cause:** `server/agent/prompt.md` says nothing about the app's own features (attaching
+  files and photos, dictation, the model picker). Ka knows its tools, not the screen around it.
+- **Fix idea:** one short line in the prompt, built from what is on (attachments always; the mic
+  only when `voice_ready`), so Ka can answer "can I send you a file / talk to you" plainly.
+- **Related:** KA-024.
+
+### KA-057 Ka repeats the same searches and page reads on every follow-up, even for a remark
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-18 (review of recent chats)
+- **Evidence:** `C-20261217-b453c615b261ed9b` msg 199, 205, 212 and 219: each follow-up ran two
+  searches and read the same two pages again (the Cineplex and Radio Times pages were read four
+  times in three minutes). msg 218 was only a remark ("This is so wierd") and still triggered two
+  searches and two page reads before a one-line reply. The earlier results were already in the
+  chat history.
+- **Root cause:** the web rules (`server/toolkits/core/web.md`) say when to search, not when the
+  answer is already in the chat; nothing says that a remark or a reaction needs no tool.
+- **Fix idea:** add a rule to `web.md`: reuse results already in this chat; search again only for
+  a new question or when the owner asks to re-check. Add an eval case for a remark after a search.
+- **Related:** KA-007, KA-033.
+
 ## Routing
 
 ### KA-011 Finance toolkit loaded for news and a crypto price
@@ -529,7 +581,7 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-034 Chat on OpenAI cannot use reasoning and tools together, so reasoning is forced off
 
-- **Status:** fixed for chat on OpenRouter (branch `model-picker`, 2026-12-18): send-back
+- **Status:** fixed for chat on OpenRouter (merged to main 2026-12-18, `75bbea3`): send-back
   `cf22332` (store each reply's thinking, send it back to the same model) and `6990c58` (match by
   requested id; `model` means the model asked first); thinking level per chat `84965c9` to
   `89b9ccc`. Guards fixed in `142eef7` (2026-12-16). Not verified: the Task 9 live check got no
@@ -674,6 +726,23 @@ here; any change that fixes one updates its status in the same commit.
   (passed by hand); KA-038 and KA-039 as written.
 - **Related:** KA-015, KA-017, KA-020, KA-021.
 
+### KA-059 Feedback typed in chat goes nowhere; Ka says it cannot pass it on
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-18 (review of recent chats)
+- **Evidence:** `C-20261216-eeac334ce5b851b9` msg 145-150: the owner asked for a more legible
+  recipe, then asked whether Ka takes feedback and said the presentation in the UI was "not good /
+  adaptive to the response". Ka replied that it could not submit product feedback and asked for
+  details; the remark is kept only as a chat message. The layout complaint itself has no details
+  yet (which screen, what looked wrong).
+- **Root cause:** feedback exists only as the thumbs and note under a reply (`server/api/feedback.py`,
+  always on since `a3756bc`); Ka has no tool to file a remark made in words, and the prompt does
+  not point to the thumbs.
+- **Fix idea:** at minimum, the prompt tells Ka to point to the thumbs and note under the reply;
+  later, a safe tool that files the remark as feedback on the reply it is about.
+- **Related:** KA-019, KA-056.
+
 ## Voice
 
 ### KA-016 Short clip came back as the transcription prompt and was sent
@@ -725,7 +794,8 @@ here; any change that fixes one updates its status in the same commit.
 - **Fix:** tracing code and feedback (thumbs and note, `user-feedback` score) exist behind flags
   `tracing` and `feedback`. Owner setup steps and hand checks in `Docs/post-build-setup.md` step 5.
 - **Note:** Code in 055745b. Langfuse not
-  yet installed, hand checks not yet done.
+  yet installed, hand checks not yet done. Since `a3756bc` (2026-12-17) feedback has no flag and
+  is always on (thumbs and note under every reply); tracing still needs its flag and Langfuse keys.
 - **Related:** KA-015.
 
 ### KA-020 Guardrail not held or not named every time on the current chat model
@@ -772,7 +842,12 @@ here; any change that fixes one updates its status in the same commit.
 - **Found:** 2026-12-16
 - **Evidence:** a call with an id that does not exist as the primary and two valid fallbacks failed
   with `BadRequestError`; OpenRouter did not move to the fallbacks. Failover for a real outage
-  (a provider down) was not tested.
+  (a provider down) was not tested. In real use: `C-20261216-31ca74753e329c4f` msg 47 and
+  `C-20261216-bd70d809cf1c9b69` msg 48 (2026-12-16, while the model config was being changed) got
+  no reply; the activity log shows "model call failed: BadRequestError" for both, with no reason.
+- **Partly addressed:** since `0eb9e03` (2026-12-18) `ka check` warns about any configured id
+  missing from the OpenRouter catalogue, and the picker leaves such ids out. Ids that exist but
+  refuse the category's settings (KA-035) are still found only at the first call.
 - **Root cause:** the config checks the shape of a category, not that its model ids exist, are
   tool-capable and accept the category's settings (reasoning off, zdr). A typo or a retired id
   shows up only when that category first runs, and `server/agent/adapters/openai_compat.py` turns
@@ -916,7 +991,7 @@ desktop, and by the review after it.
 
 ### KA-054 A large paste shows "[object Object]" instead of the too-long message
 
-- **Status:** fixed in `a65bc0c` (2026-12-18, branch `model-picker`); the server's own copy for
+- **Status:** fixed in `a65bc0c` (2026-12-18, merged to main in `75bbea3`); the server's own copy for
   errors shown to people in `d8ca19d` and `2cd10a1`.
 - **Severity:** medium
 - **Found:** 2026-12-18
