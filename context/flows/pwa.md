@@ -19,7 +19,7 @@
 
 ## Phone layout
 
-The app fills the dynamic viewport (`100dvh`), so Safari's toolbar never hides the composer, and nothing has a minimum height, so a sideways phone fits without the whole page scrolling. Page bottoms add the home-bar inset (`--safe-b`). iOS does not shrink the layout when the keyboard opens; it slides the page and can leave it slid. `watchKeyboard` (`ui/src/lib/viewport.ts`) reads `visualViewport` and publishes the keyboard height as `--kb`, so the chat composer sits right on the keyboard, and scrolls the page back to 0 once the keyboard closes. Inputs and selects drop Safari's own styling (`appearance: none`; selects draw their own chevron), inputs stay 16 px so iOS does not zoom, and the page itself does not bounce (`overscroll-behavior`). Scrollbars are hidden on touch screens.
+The app fills the dynamic viewport (`100dvh`), so Safari's toolbar never hides the composer, and nothing has a minimum height, so a sideways phone fits without the whole page scrolling. Page bottoms add the home-bar inset (`--safe-b`). iOS does not shrink the layout when the keyboard opens; it slides the page and can leave it slid. `watchKeyboard` (`ui/src/lib/viewport.ts`) reads `visualViewport` and publishes the keyboard height as `--kb`, so the chat composer sits right on the keyboard, and scrolls the page back to 0 once the keyboard closes. Tokens and element base styles live in `ui/src/core/tokens.css` and `base.css`, imported first by `ui/src/styles.css`. Inputs and selects drop Safari's own styling (`appearance: none`; selects draw their own chevron), inputs stay 16 px so iOS does not zoom, and the page itself does not bounce (`overscroll-behavior`). Scrollbars are hidden on touch screens.
 
 ## Why this way
 
@@ -38,7 +38,7 @@ The service worker could not register in the desktop app's embedded browser, and
 | Service worker unsupported or blocked | app works without offline shell |
 | POST from another site's page (Origin not allowed) | 403 "cross-site request refused" |
 
-Source: `ui/vite.config.ts`, `ui/index.html`, `ui/src/lib/viewport.ts`, `ui/src/styles.css`, `ui/scripts/make-icons.mjs`, `server/api/app.py`, `server/cli.py` (`_serve`), `scripts/setup.sh`
+Source: `ui/vite.config.ts`, `ui/index.html`, `ui/src/lib/viewport.ts`, `ui/src/styles.css`, `ui/src/core/{tokens,base}.css`, `ui/scripts/make-icons.mjs`, `server/api/app.py`, `server/cli.py` (`_serve`), `scripts/setup.sh`
 
 Interview questions: [pwa.interview.md](interview/pwa.interview.md)
 

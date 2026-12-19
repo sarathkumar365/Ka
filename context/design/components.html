@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ka components</title>
+<!-- Living sheet for ui/src/core. Opens from disk; reads no app code. The <style> holds
+     core/tokens.css verbatim (checked by ui/src/core/sheet.test.ts), then base.css and controls.css. -->
+<style>
+/* Ka design tokens (option D). One copy: context/design/components.html pastes these lines
+   verbatim and src/core/sheet.test.ts checks it. */
+:root, [data-theme="dark"] {
+  --bg:#1B1C1F; --surf:#222327; --surf2:#2B2C31; --line:rgba(255,255,255,.09);
+  --t1:#E7E8EB; --t2:#A9ACB3; --t3:#8D9098;
+  --lapis:#6384F0; --lapis-hi:#A9BDFF; --lapis-btn:#4263D9; --lapis-wash:rgba(99,132,240,.14);
+  --sage:#8FB59A; --err:#F0A08C; --scrim:rgba(0,0,0,.4);
+  --r-card:16px; --r-row:14px; --r-ctl:12px; --r-tile:10px; --r-sm:8px;
+  --raise: linear-gradient(180deg, var(--surf2), var(--surf));
+  --sh-card: 0 1px 0 rgba(255,255,255,.04) inset, 0 8px 24px rgba(0,0,0,.22);
+  --sh-row: 0 1px 0 rgba(255,255,255,.03) inset, 0 4px 14px rgba(0,0,0,.16);
+  --sh-pop: 0 12px 32px rgba(0,0,0,.4);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --dock-b: max(var(--safe-b), var(--kb, 0px)); /* the keyboard covers the home bar: the larger one, not the sum */
+  --S:cubic-bezier(.3,1.3,.5,1); --E:cubic-bezier(.22,1,.36,1);
+  color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg:#F6F6F7; --surf:#FFFFFF; --surf2:#ECECEF; --line:rgba(0,0,0,.1);
+  --t1:#1D1E21; --t2:#55585F; --t3:#6A6D75;
+  --lapis:#2F4FC4; --lapis-hi:#2F4FC4; --lapis-btn:#2F4FC4; --lapis-wash:rgba(47,79,196,.1);
+  --sage:#3F6B4D; --err:#B3402A; --scrim:rgba(0,0,0,.2);
+  --raise: linear-gradient(180deg, var(--surf2), var(--surf));
+  --sh-card: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.06);
+  --sh-row: 0 1px 2px rgba(0,0,0,.06);
+  --sh-pop: 0 12px 32px rgba(0,0,0,.14);
+  color-scheme: light;
+}
+
+/* Element base styles shared by every screen. Tokens live in tokens.css. */
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+html, body { overscroll-behavior: none; }
+body {
+  background: var(--bg); color: var(--t1);
+  font: 16px/1.6 Inter, system-ui, sans-serif;
+  transition: background-color 300ms ease, color 300ms ease;
+  -webkit-text-size-adjust: 100%;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+/* one look for every select and text box: the native select arrow drew over its own border */
+select, textarea { -webkit-appearance: none; appearance: none; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; background-color: var(--surf); }
+select { height: 44px; padding: 0 40px 0 14px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%238A8F98' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; background-size: 12px; }
+textarea { width: 100%; padding: 12px 14px; line-height: 1.6; resize: vertical; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
+/* fields draw focus inside their own box, so a clipping wrapper never cuts it */
+.c-in:focus-visible { outline: none; border-color: var(--lapis); box-shadow: 0 0 0 3px var(--lapis-wash); }
+::placeholder { color: var(--t3); opacity: 1; }
+.ic { fill: none; stroke: currentColor; stroke-width: 1.5px; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* a wrapper that clips (overflow-x: clip) keeps 8px each side for focus rings and card shadows */
+.c-bleed { padding-inline: 8px; margin-inline: -8px; }
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: .01ms !important; transition-delay: 0s !important; animation: none !important; }
+}
+
+/* Core controls (option D). Shown in context/design/components.html; keep the two in step. */
+
+/* Ring: Ka's one loading mark */
+.c-ring { display: block; flex: none; overflow: visible; animation: c-fade 240ms ease 200ms both; }
+.c-ring-edge { fill: none; stroke: hsl(226,82%,71.6%); stroke-width: 3.6px; }
+.c-ring-arc { fill: none; stroke: hsl(226,95%,84%); stroke-width: 4px; stroke-linecap: round; }
+[data-theme="light"] .c-ring-edge { stroke: hsl(226,82%,51.6%); }
+[data-theme="light"] .c-ring-arc { stroke: var(--lapis); }
+@keyframes c-fade { from { opacity: 0; } }
+
+/* Button */
+.c-btn { height: 40px; padding: 0 16px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--t2);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; text-decoration: none;
+  font-weight: 500; transition: background-color 150ms ease, opacity 150ms ease; }
+.c-btn-primary { background: var(--lapis-btn); color: #fff; }
+.c-btn-secondary { background: var(--surf2); color: var(--t1); }
+.c-btn-outline { box-shadow: inset 0 0 0 1px var(--line); color: var(--t1); }
+.c-btn-quiet:hover, .c-btn-outline:hover, .c-btn-danger:hover { background: color-mix(in srgb, var(--t1) 6%, transparent); }
+.c-btn-danger { color: var(--err); }
+.c-btn-sm { height: 32px; padding: 0 12px; font-size: 14px; border-radius: var(--r-tile); gap: 6px; }
+.c-btn:disabled:not([aria-busy="true"]) { opacity: .45; }
+.c-btn-label { display: grid; }
+.c-btn-label > span { grid-area: 1 / 1; }
+.c-btn-label > [data-off] { visibility: hidden; }
+.c-btn .c-ring-edge { stroke: currentColor; opacity: .55; }
+.c-btn .c-ring-arc { stroke: var(--lapis-hi); }
+.c-btn-primary .c-ring-arc { stroke: #fff; }
+
+/* IconButton and CountBadge */
+.c-iconbtn { position: relative; width: 36px; height: 36px; flex: none; display: grid; place-items: center; padding: 0; border: 0;
+  border-radius: var(--r-tile); background: transparent; color: var(--t2); transition: background-color 150ms ease, color 150ms ease; }
+.c-iconbtn:hover { color: var(--t1); }
+.c-iconbtn[aria-pressed="true"] { background: var(--surf2); color: var(--t1); }
+.c-iconbtn:disabled { opacity: .45; }
+.c-iconbtn-sm { width: 28px; height: 28px; border-radius: var(--r-sm); }
+.c-badge { position: absolute; top: 0; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--lapis-btn); color: #fff; font-size: 11.5px; font-weight: 500; line-height: 18px; text-align: center;
+  opacity: 0; transform: scale(.4); transition: opacity 200ms ease, transform 300ms var(--S); }
+.c-badge[data-on="true"] { opacity: 1; transform: none; }
+
+/* Field, Input, Textarea, Select (focus is drawn inside the box: see base.css) */
+.c-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.c-field-label { font-size: 13.5px; color: var(--t2); }
+.c-field-hint { font-size: 13px; color: var(--t3); }
+.c-field-err { color: var(--err); }
+.c-in { -webkit-appearance: none; appearance: none; width: 100%; max-width: 100%; height: 46px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: var(--r-ctl); background-color: var(--bg); font-size: 16px;
+  transition: border-color 150ms ease, box-shadow 150ms ease; }
+textarea.c-in { height: auto; padding: 12px 14px; line-height: 1.6; resize: vertical; }
+select.c-in { padding-right: 40px; }
+.c-field[data-error] .c-in { border-color: var(--err); }
+.c-in:disabled { opacity: .6; }
+
+/* Checkbox: the native input stays (keyboard, forms), the box is drawn over it */
+.c-check { position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; color: var(--t1); }
+.c-check input { position: absolute; opacity: 0; width: 20px; height: 20px; margin: 0; }
+.c-check-box { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--line); background: var(--bg); color: #fff; transition: background-color 150ms ease; }
+.c-check-box .ic { opacity: 0; }
+.c-check input:checked + .c-check-box { background: var(--lapis-btn); box-shadow: none; }
+.c-check input:checked + .c-check-box .ic { opacity: 1; }
+.c-check input:focus-visible + .c-check-box { box-shadow: inset 0 0 0 1px var(--lapis), 0 0 0 3px var(--lapis-wash); }
+.c-check[data-disabled] { opacity: .5; cursor: default; }
+
+/* Switch: 44px tap target around a 44x26 track */
+.c-switch { flex: none; width: 52px; height: 44px; padding: 0; border: 0; background: transparent; display: grid; place-items: center; }
+.c-switch span { position: relative; width: 44px; height: 26px; border-radius: 13px; background: var(--surf2);
+  box-shadow: inset 0 0 0 1px var(--line); transition: background-color 240ms ease; }
+.c-switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--t2); transition: transform 320ms var(--S), background-color 240ms ease; }
+.c-switch[aria-checked="true"] span { background: var(--lapis-btn); box-shadow: none; }
+.c-switch[aria-checked="true"] span::after { transform: translateX(18px); background: #fff; }
+.c-switch[aria-disabled="true"] { cursor: default; opacity: .7; }
+
+/* Segmented */
+.c-seg { display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; border-radius: var(--r-ctl); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+.c-seg button { height: 30px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--t2); font-size: 14px; }
+.c-seg button[aria-pressed="true"] { background: var(--surf2); color: var(--t1); box-shadow: var(--sh-row); }
+
+/* Chip */
+.c-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px;
+  font-size: 12.5px; white-space: nowrap; color: var(--t2); background: var(--surf2); }
+.c-chip-lapis { color: var(--lapis-hi); background: var(--lapis-wash); }
+.c-chip-sage { color: var(--sage); background: color-mix(in srgb, var(--sage) 16%, transparent); }
+.c-chip-err { color: var(--err); background: color-mix(in srgb, var(--err) 16%, transparent); }
+.c-chip-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* Notice */
+.c-notice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-row);
+  background: var(--surf2); font-size: 14.5px; color: var(--t1); }
+.c-notice .ic { flex: none; margin-top: 3px; color: var(--t2); }
+.c-notice-error { background: color-mix(in srgb, var(--err) 12%, transparent); }
+.c-notice-error .ic { color: var(--err); }
+.c-notice-ok .ic { color: var(--sage); }
+
+/* ===== sheet layout only (not part of core) ===== */
+header.top { position: sticky; top: 0; z-index: 9; display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 12px 24px; background: var(--bg); border-bottom: 1px solid var(--line); }
+header.top b { font-weight: 500; }
+nav.jump { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+nav.jump a { color: var(--t2); text-decoration: none; }
+.toggle { height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; background: transparent; flex: none; }
+main { max-width: 1180px; margin: 0 auto; padding: 8px 24px 80px; }
+code { font: 13px ui-monospace, Menlo, monospace; color: var(--t1); }
+h1.sec { margin: 48px 0 4px; font-size: 22px; font-weight: 500; }
+p.secnote { margin: 0 0 20px; color: var(--t2); font-size: 14px; }
+h3.grp { margin: 28px 0 12px; font-size: 13px; font-weight: 500; color: var(--t3); text-transform: uppercase; letter-spacing: .06em; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
+.tag { font-size: 12px; color: var(--t3); text-transform: uppercase; letter-spacing: .06em; margin-top: 4px; }
+svg.ic { flex: none; }
+.row { display: flex; align-items: center; gap: 12px; }
+.wrap { flex-wrap: wrap; }
+.grow { flex: 1; min-width: 0; }
+.ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stack { display: flex; flex-direction: column; gap: 12px; }
+.meta { font-size: 13.5px; color: var(--t3); }
+.title { font-size: 17px; line-height: 1.45; font-weight: 500; }
+.body { font-size: 15px; color: var(--t2); }
+.acts { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.c-in.is-focus { border-color: var(--lapis); box-shadow: 0 0 0 3px var(--lapis-wash); }
+.icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.icons > span { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--t2); }
+/* drawn as approved; these join core in later steps */
+.card { padding: 18px; border-radius: var(--r-card); background: var(--raise); box-shadow: var(--sh-card); display: flex; flex-direction: column; gap: 14px; }
+.tile { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: var(--r-tile); background: var(--lapis-wash); color: var(--lapis-hi); }
+.tile.sage { background: color-mix(in srgb, var(--sage) 16%, transparent); color: var(--sage); }
+.tile.grey { background: var(--surf2); color: var(--t2); }
+.tile.sm { width: 28px; height: 28px; border-radius: var(--r-sm); }
+.lrow { padding: 12px 14px; border-radius: var(--r-row); background: var(--surf); box-shadow: var(--sh-row); display: flex; align-items: center; gap: 12px; }
+.srow { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.srow + .srow { border-top: 1px solid var(--line); }
+.pop { width: 260px; padding: 6px; border-radius: var(--r-row); background: var(--surf2); box-shadow: var(--sh-pop), inset 0 0 0 1px var(--line); }
+.pop-item { display: flex; align-items: center; gap: 10px; height: 38px; padding: 0 10px; border-radius: 10px; font-size: 14.5px; color: var(--t1); }
+.pop-item.hov { background: color-mix(in srgb, var(--t1) 7%, transparent); }
+.pop-item.danger { color: var(--err); }
+.pop hr { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+.navi { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 10px; color: var(--t2); font-size: 15px; }
+.navi.cur { background: var(--surf2); color: var(--t1); }
+.navi .count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--lapis-btn); color: #fff; font-size: 12px; line-height: 20px; text-align: center; }
+.side { width: 260px; padding: 12px; border-radius: var(--r-card); background: var(--surf); box-shadow: var(--sh-row); display: flex; flex-direction: column; gap: 4px; }
+.side .grp2 { padding: 12px 10px 4px; font-size: 12.5px; color: var(--t3); }
+.bubble { align-self: flex-end; max-width: 80%; padding: 10px 14px; border-radius: var(--r-card); border-bottom-right-radius: 6px; background: var(--surf2); }
+.actrow { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: var(--r-ctl); background: var(--surf); box-shadow: var(--sh-row); font-size: 14.5px; color: var(--t2); width: fit-content; }
+.tool { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; color: var(--t2); }
+.code { border-radius: var(--r-ctl); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.code .bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px 6px 14px; font-size: 12.5px; color: var(--t3); border-bottom: 1px solid var(--line); }
+.code pre { margin: 0; padding: 12px 14px; font: 13.5px/1.6 ui-monospace, Menlo, monospace; color: var(--t1); overflow-x: auto; }
+.composer { display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 8px 16px; border-radius: var(--r-card); background: var(--raise); box-shadow: var(--sh-card); }
+.composer .ph { flex: 1; padding: 8px 0; color: var(--t3); }
+.att { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px 0 6px; border-radius: 10px; background: var(--surf2); font-size: 13.5px; }
+.att .thumb { width: 24px; height: 24px; border-radius: 6px; background: linear-gradient(135deg, #6c7a9a, #3c4660); }
+.stats { display: flex; gap: 8px; flex-wrap: wrap; }
+.stats > div { flex: 1 1 120px; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--bg); }
+.stats > div span { display: block; font-size: 12.5px; color: var(--t3); }
+.stats > div b { font-weight: 500; }
+.empty { padding: 32px 16px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: var(--t2); }
+.swatch { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--t3); }
+.swatch i { width: 64px; height: 44px; border-radius: var(--r-tile); box-shadow: inset 0 0 0 1px var(--line); }
+.rsample { width: 64px; height: 44px; background: var(--surf2); }
+</style>
+</head>
+<body>
+<header class="top">
+  <b>Ka components · option D</b>
+  <nav class="jump"><a href="#loading">1 Loading</a><a href="#tokens">2 Tokens</a><a href="#controls">3 Controls</a><a href="#containers">4 Cards &amp; rows</a><a href="#nav">5 Menus &amp; nav</a><a href="#chat">6 Chat</a><a href="#feedback">7 Notices</a></nav>
+  <button class="toggle" type="button" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'">Light / dark</button>
+</header>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path><path d="M12 7v5l4 2"></path></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11"></path></symbol>
+  <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M10 5H3"></path><path d="M12 19H3"></path><path d="M14 3v4"></path><path d="M16 17v4"></path><path d="M21 12h-9"></path><path d="M21 19h-5"></path><path d="M21 5h-7"></path><path d="M8 10v4"></path><path d="M8 12H3"></path></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="M12 5v14"></path></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"></path></symbol>
+  <symbol id="i-chevronDown" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"></path></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></symbol>
+  <symbol id="i-paperclip" viewBox="0 0 24 24"><path d="m16 6-8.414 8.586a2 2 0 0 0 2.829 2.829l8.414-8.586a4 4 0 1 0-5.657-5.657l-8.379 8.551a6 6 0 1 0 8.485 8.485l8.379-8.551"></path></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><path d="M12 19v3"></path><path d="M19 10v2a7 7 0 0 1-14 0v-2"></path><rect x="9" y="2" width="6" height="13" rx="3"></rect></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"></rect></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"></path></symbol>
+  <symbol id="i-dash" viewBox="0 0 24 24"><path d="M5 12h14"></path></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"></rect><circle cx="9" cy="9" r="2"></circle><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"></path></symbol>
+  <symbol id="i-thumbsUp" viewBox="0 0 24 24"><path d="M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88"></path><path d="M7 10v12"></path></symbol>
+  <symbol id="i-thumbsDown" viewBox="0 0 24 24"><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88"></path><path d="M17 14V2"></path></symbol>
+  <symbol id="i-note" viewBox="0 0 24 24"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"></path></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"></path><path d="m15 5 4 4"></path></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"></path><path d="M14 2v5a1 1 0 0 0 1 1h5"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5h16"></path><path d="M4 12h16"></path><path d="M4 19h16"></path></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"></circle><circle cx="19" cy="12" r="1"></circle><circle cx="5" cy="12" r="1"></circle></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z"></path></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="3" width="5" height="18" rx="1"></rect><rect x="5" y="3" width="5" height="18" rx="1"></rect></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"></path><path d="M3 6h18"></path><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></symbol>
+  <symbol id="i-loop" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"></path><path d="M3 11v-1a4 4 0 0 1 4-4h14"></path><path d="m7 22-4-4 4-4"></path><path d="M21 13v1a4 4 0 0 1-4 4H3"></path></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M3 5h.01"></path><path d="M3 12h.01"></path><path d="M3 19h.01"></path><path d="M8 5h13"></path><path d="M8 12h13"></path><path d="M8 19h13"></path></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"></path><circle cx="12" cy="12" r="3"></circle></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" x2="12" y1="8" y2="12"></line><line x1="12" x2="12.01" y1="16" y2="16"></line></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M12 16v-4"></path><path d="M12 8h.01"></path></symbol>
+  <symbol id="i-memory" viewBox="0 0 24 24"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"></path><path d="M9 18h6"></path><path d="M10 22h4"></path></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"></path><circle cx="11" cy="11" r="8"></circle></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M15 12h-5"></path><path d="M15 8h-5"></path><path d="M19 17V5a2 2 0 0 0-2-2H4"></path><path d="M8 21h12a2 2 0 0 0 2-2v-1a1 1 0 0 0-1-1H11a1 1 0 0 0-1 1v1a2 2 0 1 1-4 0V5a2 2 0 1 0-4 0v2a1 1 0 0 0 1 1h3"></path></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M16 2v3"></path><path d="M17 15.5v1.7l1 .625"></path><path d="M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935"></path><path d="M3 9h9.873"></path><path d="M8 2v3"></path><circle cx="17" cy="17" r="5"></circle></symbol>
+</svg>
+
+<main>
+<p class="secnote" style="margin-top:20px">The living sheet for <code>ui/src/core/</code>. Every core export has a block marked <code>data-component</code>; <code>ui/src/core/sheet.test.ts</code> fails when one is missing or a token here differs from <code>core/tokens.css</code>. Rules: <code>context/design/index.md</code>. Pieces without a <code>data-component</code> mark (cards, rows, menus, chat) are drawn as approved and join core in later steps.</p>
+
+<!-- ============ 1 LOADING ============ -->
+<h1 class="sec" id="loading">1 · Loading rules</h1>
+<p class="secnote">One rule per situation. The Ring is the only loading mark.</p>
+<div class="grid">
+  <div class="stack"><div class="tag">L1 · Ka is working: Ring in the ActivityRow</div>
+    <div class="actrow"><svg class="c-ring" width="28" height="28" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg>Searching the web</div>
+  </div>
+  <div class="stack"><div class="tag">L2 · Button is busy: 16px Ring and the verb, same width</div>
+    <div class="row wrap"><button class="c-btn c-btn-primary" disabled aria-busy="true"><svg class="c-ring" width="16" height="16" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span class="c-btn-label"><span class="c-btn-idle" data-off aria-hidden="true">Run now</span><span class="c-btn-busy">Running</span></span></button><button class="c-btn c-btn-secondary" disabled aria-busy="true"><svg class="c-ring" width="16" height="16" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span class="c-btn-label"><span class="c-btn-idle" data-off aria-hidden="true">Save task</span><span class="c-btn-busy">Saving</span></span></button></div>
+  </div>
+  <div class="stack"><div class="tag">L3 · Page or list is loading: centred Ring after 300 ms</div>
+    <div class="card" style="min-height:150px;align-items:center;justify-content:center"><svg class="c-ring" width="36" height="36" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg></div>
+  </div>
+  <div class="stack"><div class="tag">L4 · Long job with steps: Ring and the current step</div>
+    <div class="card" style="align-items:center;text-align:center"><svg class="c-ring" width="40" height="40" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><div class="body">Reading your resume</div><div class="meta">Step 2 of 4</div></div>
+  </div>
+</div>
+
+<!-- ============ 2 TOKENS ============ -->
+<h1 class="sec" id="tokens">2 · Tokens</h1>
+<p class="secnote">Ka's colours, one radius scale, three shadows, <code>--err</code> for errors, pills for status.</p>
+<div class="row wrap" style="gap:16px">
+  <div class="swatch"><i style="background:var(--bg)"></i>bg</div><div class="swatch"><i style="background:var(--surf)"></i>surf</div><div class="swatch"><i style="background:var(--surf2)"></i>surf2</div>
+  <div class="swatch"><i style="background:var(--raise)"></i>raise</div>
+  <div class="swatch"><i style="background:var(--lapis-btn)"></i>lapis-btn</div><div class="swatch"><i style="background:var(--lapis)"></i>lapis</div><div class="swatch"><i style="background:var(--lapis-wash)"></i>lapis-wash</div>
+  <div class="swatch"><i style="background:var(--sage)"></i>sage (ok)</div><div class="swatch"><i style="background:var(--err)"></i>err (error)</div>
+</div>
+<h3 class="grp">Radius scale</h3>
+<div class="row wrap" style="gap:16px">
+  <div class="swatch"><i class="rsample" style="border-radius:var(--r-card)"></i>r-card 16: card, composer</div>
+  <div class="swatch"><i class="rsample" style="border-radius:var(--r-row)"></i>r-row 14: row, menu, notice</div>
+  <div class="swatch"><i class="rsample" style="border-radius:var(--r-ctl)"></i>r-ctl 12: button, field, code</div>
+  <div class="swatch"><i class="rsample" style="border-radius:var(--r-tile)"></i>r-tile 10: tile, icon button</div>
+  <div class="swatch"><i class="rsample" style="border-radius:var(--r-sm)"></i>r-sm 8: small tile</div>
+  <div class="swatch"><i class="rsample" style="border-radius:999px"></i>pill: status chip</div>
+</div>
+<h3 class="grp">Shadows</h3>
+<div class="row wrap" style="gap:24px">
+  <div class="swatch"><i class="rsample" style="background:var(--raise);box-shadow:var(--sh-card);border-radius:var(--r-card)"></i>sh-card</div>
+  <div class="swatch"><i class="rsample" style="background:var(--surf);box-shadow:var(--sh-row);border-radius:var(--r-row)"></i>sh-row</div>
+  <div class="swatch"><i class="rsample" style="background:var(--surf2);box-shadow:var(--sh-pop);border-radius:var(--r-row)"></i>sh-pop</div>
+</div>
+<h3 class="grp">Type</h3>
+<div class="stack" style="gap:4px"><div style="font-size:22px;font-weight:500">Page title 22 / 500</div><div class="title">Card title 17 / 500</div><div class="body">Body 15 / t2</div><div class="meta">Meta 13.5 / t3</div></div>
+
+<!-- ============ 3 CONTROLS ============ -->
+<h1 class="sec" id="controls">3 · Controls</h1>
+<div class="grid">
+  <div class="stack" data-component="Button"><div class="tag">Button · primary, secondary, outline, quiet, danger · sm · icon · disabled · busy</div>
+    <div class="row wrap"><button class="c-btn c-btn-primary">Primary</button><button class="c-btn c-btn-secondary">Secondary</button><button class="c-btn c-btn-outline">Outline</button><button class="c-btn c-btn-quiet">Quiet</button><button class="c-btn c-btn-danger">Delete</button></div>
+    <div class="row wrap"><button class="c-btn c-btn-primary c-btn-sm"><svg class="ic" width="16" height="16"><use href="#i-play"/></svg><span class="c-btn-label"><span class="c-btn-idle">Run</span></span></button><button class="c-btn c-btn-secondary c-btn-sm"><svg class="ic" width="16" height="16"><use href="#i-plus"/></svg><span class="c-btn-label"><span class="c-btn-idle">New task</span></span></button><button class="c-btn c-btn-primary" disabled>Disabled</button></div>
+    <div class="row wrap"><button class="c-btn c-btn-primary c-btn-sm" disabled aria-busy="true"><svg class="c-ring" width="16" height="16" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span class="c-btn-label"><span class="c-btn-idle" data-off aria-hidden="true">Run</span><span class="c-btn-busy">Running</span></span></button></div>
+  </div>
+  <div class="stack" data-component="ButtonLink"><div class="tag">ButtonLink · a link that looks like a Button</div>
+    <div class="row wrap"><a class="c-btn c-btn-primary" href="#controls"><span class="c-btn-label">Set up Ka</span></a><a class="c-btn c-btn-secondary" href="#controls"><span class="c-btn-label">Sign in</span></a></div>
+  </div>
+  <div class="stack" data-component="IconButton"><div class="tag">IconButton · md, pressed, sm</div>
+    <div class="row wrap"><button class="c-iconbtn" aria-label="More"><svg class="ic" width="16" height="16"><use href="#i-more"/></svg></button><button class="c-iconbtn" aria-pressed="true" aria-label="Settings"><svg class="ic" width="16" height="16"><use href="#i-settings"/></svg></button><button class="c-iconbtn" aria-label="Copy"><svg class="ic" width="16" height="16"><use href="#i-copy"/></svg></button><button class="c-iconbtn c-iconbtn-sm" aria-label="Copy code"><svg class="ic" width="16" height="16"><use href="#i-copy"/></svg></button></div>
+  </div>
+  <div class="stack" data-component="CountBadge"><div class="tag">CountBadge · on an IconButton (3, then 0: hidden)</div>
+    <div class="row wrap"><button class="c-iconbtn" aria-label="Pending, 3 waiting"><svg class="ic" width="16" height="16"><use href="#i-inbox"/></svg><span class="c-badge" data-on="true">3</span></button><button class="c-iconbtn" aria-label="Pending, 0 waiting"><svg class="ic" width="16" height="16"><use href="#i-inbox"/></svg><span class="c-badge" data-on="false"></span></button></div>
+  </div>
+  <div class="stack" data-component="Ring"><div class="tag">Ring · 16 (buttons) and 32 (chat)</div>
+    <div class="row wrap" style="gap:20px"><svg class="c-ring" width="16" height="16" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><svg class="c-ring" width="32" height="32" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg></div>
+  </div>
+  <div class="stack" data-component="Icon"><div class="tag">Icon · Lucide line icons, stroke 1.5, 16 in buttons and tiles, 20 default</div>
+    <div class="row wrap" style="gap:16px"><svg class="ic" width="16" height="16"><use href="#i-memory"/></svg><svg class="ic" width="20" height="20"><use href="#i-memory"/></svg></div>
+  </div>
+  <div class="stack" data-component="ICON_NAMES" style="grid-column:1/-1"><div class="tag">ICON_NAMES · every name Icon accepts</div>
+    <div class="icons"><span><svg class="ic" width="16" height="16"><use href="#i-history"/></svg>history</span><span><svg class="ic" width="16" height="16"><use href="#i-inbox"/></svg>inbox</span><span><svg class="ic" width="16" height="16"><use href="#i-sliders"/></svg>sliders</span><span><svg class="ic" width="16" height="16"><use href="#i-plus"/></svg>plus</span><span><svg class="ic" width="16" height="16"><use href="#i-close"/></svg>close</span><span><svg class="ic" width="16" height="16"><use href="#i-chevron"/></svg>chevron</span><span><svg class="ic" width="16" height="16"><use href="#i-chevronDown"/></svg>chevronDown</span><span><svg class="ic" width="16" height="16"><use href="#i-send"/></svg>send</span><span><svg class="ic" width="16" height="16"><use href="#i-paperclip"/></svg>paperclip</span><span><svg class="ic" width="16" height="16"><use href="#i-mic"/></svg>mic</span><span><svg class="ic" width="16" height="16"><use href="#i-stop"/></svg>stop</span><span><svg class="ic" width="16" height="16"><use href="#i-check"/></svg>check</span><span><svg class="ic" width="16" height="16"><use href="#i-dash"/></svg>dash</span><span><svg class="ic" width="16" height="16"><use href="#i-image"/></svg>image</span><span><svg class="ic" width="16" height="16"><use href="#i-thumbsUp"/></svg>thumbsUp</span><span><svg class="ic" width="16" height="16"><use href="#i-thumbsDown"/></svg>thumbsDown</span><span><svg class="ic" width="16" height="16"><use href="#i-note"/></svg>note</span><span><svg class="ic" width="16" height="16"><use href="#i-copy"/></svg>copy</span><span><svg class="ic" width="16" height="16"><use href="#i-edit"/></svg>edit</span><span><svg class="ic" width="16" height="16"><use href="#i-file"/></svg>file</span><span><svg class="ic" width="16" height="16"><use href="#i-menu"/></svg>menu</span><span><svg class="ic" width="16" height="16"><use href="#i-more"/></svg>more</span><span><svg class="ic" width="16" height="16"><use href="#i-play"/></svg>play</span><span><svg class="ic" width="16" height="16"><use href="#i-pause"/></svg>pause</span><span><svg class="ic" width="16" height="16"><use href="#i-trash"/></svg>trash</span><span><svg class="ic" width="16" height="16"><use href="#i-loop"/></svg>loop</span><span><svg class="ic" width="16" height="16"><use href="#i-list"/></svg>list</span><span><svg class="ic" width="16" height="16"><use href="#i-settings"/></svg>settings</span><span><svg class="ic" width="16" height="16"><use href="#i-alert"/></svg>alert</span><span><svg class="ic" width="16" height="16"><use href="#i-info"/></svg>info</span><span><svg class="ic" width="16" height="16"><use href="#i-memory"/></svg>memory</span><span><svg class="ic" width="16" height="16"><use href="#i-search"/></svg>search</span><span><svg class="ic" width="16" height="16"><use href="#i-doc"/></svg>doc</span><span><svg class="ic" width="16" height="16"><use href="#i-calendar"/></svg>calendar</span></div>
+  </div>
+  <div class="stack" data-component="Field"><div class="tag">Field · label, hint, focus (inside the box), error</div>
+    <label class="c-field"><span class="c-field-label">Name</span><input class="c-in" value="Weekly statement import"><span class="c-field-hint">Shown in Loops.</span></label>
+    <label class="c-field"><span class="c-field-label">Name (focused)</span><input class="c-in is-focus" value="Weekly statement import"><span class="c-field-hint">The ring stays inside the page edge: never clipped.</span></label>
+    <label class="c-field" data-error><span class="c-field-label">Email</span><input class="c-in" value="sam@"><span class="c-field-hint c-field-err">Enter a full email address.</span></label>
+  </div>
+  <div class="stack">
+    <div data-component="Input" class="stack"><div class="tag">Input</div><input class="c-in" placeholder="Search"></div>
+    <div data-component="Textarea" class="stack"><div class="tag">Textarea</div><textarea class="c-in" rows="3">Check new statements and file them.</textarea></div>
+    <div data-component="Select" class="stack"><div class="tag">Select</div><select class="c-in"><option>Weekly</option><option>Daily</option></select></div>
+  </div>
+  <div class="stack">
+    <div data-component="Checkbox" class="stack"><div class="tag">Checkbox</div>
+      <div class="row wrap" style="gap:20px"><label class="c-check"><input type="checkbox" checked><span class="c-check-box" aria-hidden="true"><svg class="ic" width="12" height="12"><use href="#i-check"/></svg></span><span>May use finance</span></label><label class="c-check"><input type="checkbox"><span class="c-check-box" aria-hidden="true"><svg class="ic" width="12" height="12"><use href="#i-check"/></svg></span><span>Ask first</span></label></div>
+    </div>
+    <div data-component="Switch" class="stack"><div class="tag">Switch · on, off, read only</div>
+      <div class="row wrap"><button class="c-switch" type="button" role="switch" aria-checked="true" aria-label="On"><span></span></button><button class="c-switch" type="button" role="switch" aria-checked="false" aria-label="Off"><span></span></button><button class="c-switch" type="button" role="switch" aria-checked="true" aria-disabled="true" aria-label="Read only"><span></span></button></div>
+    </div>
+    <div data-component="Segmented" class="stack"><div class="tag">Segmented</div>
+      <div class="c-seg" role="group" aria-label="Thinking"><button type="button" aria-pressed="false">Low</button><button type="button" aria-pressed="true">Medium</button><button type="button" aria-pressed="false">High</button></div>
+    </div>
+  </div>
+  <div class="stack" data-component="Chip"><div class="tag">Chip · grey, lapis, sage, err · dot</div>
+    <div class="row wrap"><span class="c-chip c-chip-sage"><span class="c-chip-dot"></span>Active</span><span class="c-chip c-chip-grey"><span class="c-chip-dot"></span>Paused</span><span class="c-chip c-chip-err"><span class="c-chip-dot"></span>Failed</span><span class="c-chip c-chip-lapis">Shadow mode</span><span class="c-chip c-chip-grey">Built in</span></div>
+    <div class="tag">AttachmentChip (chat)</div>
+    <div class="row wrap"><span class="att"><span class="thumb"></span>receipt.jpg</span><span class="att"><span class="tile sm grey" style="width:24px;height:24px;border-radius:6px"><svg class="ic" width="13" height="13"><use href="#i-file"/></svg></span>statement.pdf</span></div>
+  </div>
+</div>
+
+<!-- ============ 4 CARDS & ROWS ============ -->
+<h1 class="sec" id="containers">4 · Cards and rows</h1>
+<div class="grid">
+  <div class="stack"><div class="tag">Card + Tile · Pending memory</div>
+    <div class="card"><div class="row"><div class="tile"><svg class="ic" width="16" height="16"><use href="#i-memory"/></svg></div><div class="grow"><div style="font-size:14px;font-weight:500">Memory</div><div class="meta">from chat · 17 Dec</div></div><span class="meta">1 of 16</span></div><div class="title">Prefers metric units and dates as 19 Dec.</div><div class="body">“use km please”</div><div class="acts"><button class="c-btn c-btn-quiet">Not now</button><button class="c-btn c-btn-primary">Remember</button></div></div>
+  </div>
+  <div class="stack"><div class="tag">Card + Stats · Pending record change</div>
+    <div class="card"><div class="row"><div class="tile"><svg class="ic" width="16" height="16"><use href="#i-doc"/></svg></div><div class="grow"><div style="font-size:14px;font-weight:500">Update profile</div><div class="meta">from setup · resume</div></div></div>
+      <div class="stats"><div><span>Now</span>Software developer</div><div style="box-shadow:inset 0 0 0 1px var(--lapis-wash)"><span>After</span>Senior software developer</div></div>
+      <div class="acts"><button class="c-btn c-btn-quiet">Not now</button><button class="c-btn c-btn-primary">Approve</button></div></div>
+  </div>
+  <div class="stack"><div class="tag">Card + Stats · Pending statement</div>
+    <div class="card"><div class="row"><div class="tile sage"><svg class="ic" width="16" height="16"><use href="#i-file"/></svg></div><div class="grow"><div style="font-size:14px;font-weight:500">Statement · Nov 2026</div><div class="meta">chequing ···1234</div></div></div>
+      <div class="stats"><div><span>Rows</span><b>84</b></div><div><span>Money in</span><b>$4,210.00</b></div><div><span>Money out</span><b>$3,902.18</b></div></div>
+      <div class="acts"><button class="c-btn c-btn-quiet">Skip</button><button class="c-btn c-btn-primary">Import 84 rows</button></div></div>
+  </div>
+  <div class="stack"><div class="tag">Card · ApprovalCard (no border; the lapis Tile marks it)</div>
+    <div class="card"><div class="row"><div class="tile"><svg class="ic" width="16" height="16"><use href="#i-alert"/></svg></div><div class="grow"><div style="font-size:14px;font-weight:500">Ka wants to save this</div><div class="meta">writes to your profile</div></div></div><div class="body">Add “portfolio: example.dev” to links.</div><div class="acts"><button class="c-btn c-btn-quiet">Leave as is</button><button class="c-btn c-btn-primary">Approve</button></div></div>
+  </div>
+  <div class="stack"><div class="tag">Row · Loops task</div>
+    <div class="lrow"><div class="tile"><svg class="ic" width="16" height="16"><use href="#i-loop"/></svg></div><div class="grow"><div class="ell" style="font-weight:500">Statement import</div><div class="meta ell">Weekly, Mon 08:00 · next Mon · last ok</div></div><span class="c-chip c-chip-sage"><span class="c-chip-dot"></span>Active</span><button class="c-btn c-btn-secondary c-btn-sm"><svg class="ic" width="16" height="16"><use href="#i-play"/></svg><span class="c-btn-label"><span>Run</span></span></button><button class="c-iconbtn" aria-label="More"><svg class="ic" width="16" height="16"><use href="#i-more"/></svg></button></div>
+    <div class="lrow"><div class="tile grey"><svg class="ic" width="16" height="16"><use href="#i-loop"/></svg></div><div class="grow"><div class="ell" style="font-weight:500">Job digest</div><div class="meta ell">Daily 07:30 · last failed</div></div><span class="c-chip c-chip-grey"><span class="c-chip-dot"></span>Paused</span><button class="c-btn c-btn-secondary c-btn-sm"><svg class="ic" width="16" height="16"><use href="#i-play"/></svg><span class="c-btn-label"><span>Run</span></span></button><button class="c-iconbtn" aria-label="More"><svg class="ic" width="16" height="16"><use href="#i-more"/></svg></button></div>
+  </div>
+  <div class="stack"><div class="tag">Card + SettingRow · Settings</div>
+    <div class="card" style="gap:0;padding:6px 18px"><div class="srow"><div class="grow"><div>Light mode</div><div class="meta">Soft dark grey is the default.</div></div><button class="c-switch" type="button" role="switch" aria-checked="false" aria-label="Light mode"><span></span></button></div><div class="srow"><div class="grow"><div>Pause all loops</div><div class="meta">Scheduled tasks stop until you resume.</div></div><button class="c-switch" type="button" role="switch" aria-checked="true" aria-label="Pause all loops"><span></span></button></div></div>
+  </div>
+  <div class="stack"><div class="tag">Card + SettingRow · Activity log</div>
+    <div class="card" style="gap:0;padding:6px 18px"><div class="srow"><span class="tile sm grey"><svg class="ic" width="16" height="16"><use href="#i-loop"/></svg></span><div class="grow"><div class="ell">extracted 18 Dec: 4 chats read, 0 facts found</div><div class="meta">00:28</div></div></div><div class="srow"><span class="tile sm sage"><svg class="ic" width="16" height="16"><use href="#i-check"/></svg></span><div class="grow"><div class="ell">Approved: metric units</div><div class="meta">09:12</div></div></div></div>
+  </div>
+  <div class="stack"><div class="tag">EmptyState</div>
+    <div class="card"><div class="empty"><div class="tile sage"><svg class="ic" width="16" height="16"><use href="#i-check"/></svg></div><div class="title" style="color:var(--t1)">All caught up</div><div class="body">Nothing waits for you.</div></div></div>
+  </div>
+</div>
+
+<!-- ============ 5 MENUS & NAV ============ -->
+<h1 class="sec" id="nav">5 · Menus and navigation</h1>
+<div class="grid">
+  <div class="stack"><div class="tag">Sidebar + NavItem (desktop fixed, phone drawer)</div>
+    <div class="side">
+      <div class="row" style="padding:4px 6px 10px"><b style="font-weight:500;flex:1">Ka</b></div>
+      <button class="c-btn c-btn-secondary" style="justify-content:flex-start"><svg class="ic" width="16" height="16"><use href="#i-plus"/></svg><span class="c-btn-label"><span>New chat</span></span></button>
+      <div style="height:6px"></div>
+      <div class="navi"><svg class="ic" width="16" height="16"><use href="#i-inbox"/></svg>Pending<span class="count">3</span></div>
+      <div class="navi cur"><svg class="ic" width="16" height="16"><use href="#i-loop"/></svg>Loops</div>
+      <div class="navi"><svg class="ic" width="16" height="16"><use href="#i-list"/></svg>Activity</div>
+      <div class="grp2">This week</div>
+      <div class="navi"><span class="ell">A question about clocks</span></div>
+      <div class="navi"><span class="ell">Model list</span></div>
+      <div class="grp2">Earlier</div>
+      <div class="navi"><span class="ell">Statement for November</span></div>
+      <div style="height:10px"></div>
+      <div class="navi" style="border-top:1px solid var(--line);border-radius:0;padding-top:6px;height:46px"><svg class="ic" width="16" height="16"><use href="#i-settings"/></svg>Settings<span class="meta" style="margin-left:auto">username</span></div>
+    </div>
+  </div>
+  <div class="stack"><div class="tag">Menu (⋯ on a loop) · ModelPicker menu</div>
+    <div class="pop"><div class="pop-item hov"><svg class="ic" width="16" height="16"><use href="#i-pause"/></svg><span>Pause</span></div><div class="pop-item"><svg class="ic" width="16" height="16"><use href="#i-check"/></svg><span>Allow direct writes</span></div><div class="pop-item"><svg class="ic" width="16" height="16"><use href="#i-list"/></svg><span>Show runs</span></div><hr><div class="pop-item danger"><svg class="ic" width="16" height="16"><use href="#i-trash"/></svg><span>Delete</span></div></div>
+    <div class="pop"><div class="pop-item hov"><span class="grow">Model A</span><svg class="ic" width="16" height="16" style="color:var(--lapis-hi)"><use href="#i-check"/></svg></div><div class="pop-item"><span class="grow">Model B</span></div><hr><div class="row" style="padding:4px 10px 6px"><span class="meta grow">Thinking</span><div class="c-seg" role="group" aria-label="Thinking"><button type="button" aria-pressed="false">Low</button><button type="button" aria-pressed="true">Med</button><button type="button" aria-pressed="false">High</button></div></div></div>
+  </div>
+  <div class="stack"><div class="tag">PageHeader</div>
+    <div class="row"><div class="grow"><div style="font-size:22px;font-weight:500">Loops</div><div class="body">Tasks Ka runs on its own. Their changes wait in Pending until you trust them.</div></div><button class="c-btn c-btn-primary"><svg class="ic" width="16" height="16"><use href="#i-plus"/></svg><span class="c-btn-label"><span>New task</span></span></button></div>
+  </div>
+</div>
+
+<!-- ============ 6 CHAT ============ -->
+<h1 class="sec" id="chat">6 · Chat pieces</h1>
+<div class="grid">
+  <div class="stack"><div class="tag">Bubble · ActivityRow (running, then done) · ToolLine · ReplyActions</div>
+    <div class="bubble">is there snow this weekend?</div>
+    <div class="actrow"><svg class="c-ring" width="28" height="28" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg>Searching the web</div>
+    <div class="actrow"><span class="tile sm grey" style="width:28px;height:28px"><svg class="ic" width="16" height="16"><use href="#i-chevronDown"/></svg></span>Searched the web, read 2 pages · 4 steps</div>
+    <div class="card" style="padding:12px 14px;gap:4px"><div class="tool"><svg class="ic" width="16" height="16"><use href="#i-search"/></svg>Searched the web<span class="meta" style="margin-left:auto">snow weekend</span></div><div class="tool"><svg class="ic" width="16" height="16"><use href="#i-doc"/></svg>Read a page<span class="meta ell" style="margin-left:auto;max-width:50%">weather.example</span></div></div>
+    <div class="body" style="color:var(--t1)">Light snow Saturday night, 2–4 cm. Sunday clears.</div>
+    <div class="row" style="gap:2px"><button class="c-iconbtn" aria-label="Copy reply"><svg class="ic" width="16" height="16"><use href="#i-copy"/></svg></button><button class="c-iconbtn" aria-label="Good reply"><svg class="ic" width="16" height="16"><use href="#i-thumbsUp"/></svg></button><button class="c-iconbtn" aria-label="Bad reply"><svg class="ic" width="16" height="16"><use href="#i-thumbsDown"/></svg></button></div>
+  </div>
+  <div class="stack"><div class="tag">CodeBlock</div>
+    <div class="code"><div class="bar">python<button class="c-iconbtn c-iconbtn-sm" aria-label="Copy code"><svg class="ic" width="14" height="14"><use href="#i-copy"/></svg></button></div><pre>total = sum(r.amount for r in rows)
+print(total)</pre></div>
+    <div class="tag">Composer · ModelChip (no ring here while Ka works)</div>
+    <div class="composer"><button class="c-iconbtn" aria-label="Attach files"><svg class="ic" width="16" height="16"><use href="#i-paperclip"/></svg></button><div class="ph">Message Ka</div><button class="c-iconbtn" aria-label="Dictate"><svg class="ic" width="16" height="16"><use href="#i-mic"/></svg></button><button class="c-iconbtn" style="background:var(--lapis-btn);color:#fff" aria-label="Send"><svg class="ic" width="16" height="16"><use href="#i-send"/></svg></button></div>
+    <div class="row"><span class="c-btn c-btn-quiet c-btn-sm" style="padding:0 8px">Model A · Medium <svg class="ic" width="12" height="12"><use href="#i-chevronDown"/></svg></span></div>
+  </div>
+</div>
+
+<!-- ============ 7 NOTICES ============ -->
+<h1 class="sec" id="feedback">7 · Notices and errors</h1>
+<div class="grid">
+  <div class="stack" data-component="Notice"><div class="tag">Notice · info, error, ok</div>
+    <div class="c-notice c-notice-info" role="status"><svg class="ic" width="16" height="16"><use href="#i-info"/></svg><div>Nothing is sent yet. The same fact from two assistants is kept once.</div></div>
+    <div class="c-notice c-notice-error" role="alert"><svg class="ic" width="16" height="16"><use href="#i-alert"/></svg><div>Something went wrong. Try again.</div></div>
+    <div class="c-notice c-notice-ok" role="status"><svg class="ic" width="16" height="16"><use href="#i-check"/></svg><div>Saved. Ka runs it next Monday.</div></div>
+  </div>
+  <div class="stack"><div class="tag">Card + Field · FeedbackNote</div>
+    <div class="card" style="gap:10px"><label class="c-field"><span class="c-field-label">What went wrong?</span><textarea class="c-in is-focus" rows="3">It used miles.</textarea></label><div class="acts"><button class="c-btn c-btn-quiet">Cancel</button><button class="c-btn c-btn-primary">Send note</button></div></div>
+  </div>
+</div>
+
+</main>
+
+<script>
+  // port of ui/src/core/ringPath.ts, so the ring is the real one
+  const N = 96, W = 0.155
+  const disp = (s, t, k) => { const a = s * 2 * Math.PI; return k * (Math.sin(a * 2 + t * 0.9) * 0.6 + Math.sin(a * 3 - t * 0.6 + 1.7) * 0.4 + Math.sin(a * 5 + t * 1.3) * 0.18) }
+  const pt = (r, s) => { const an = s * 2 * Math.PI - Math.PI / 2; return [r * Math.cos(an), r * Math.sin(an), Math.cos(an), Math.sin(an)] }
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+  function ringPath(t) {
+    const r = 9 + (still ? 0 : Math.sin(t * 5) * 1.5), k = still ? 0 : r * W
+    let ring = ''
+    for (let i = 0; i <= N; i++) { const s = i / N, [x, y, nx, ny] = pt(r, s), d = disp(s, t, k); ring += (i ? 'L' : 'M') + (x + nx * d).toFixed(1) + ' ' + (y + ny * d).toFixed(1) }
+    let arc = ''; const u = still ? 0 : t * 0.45
+    for (let i = 0; i <= 24; i++) { const [x, y] = pt(r, u + (i / 24) * 0.28); arc += (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1) }
+    return { ring: ring + 'Z', arc }
+  }
+  const rings = [...document.querySelectorAll('svg.c-ring')]
+  const t0 = performance.now()
+  ;(function frame(now) { const p = ringPath((now - t0) / 1000); rings.forEach((s) => { s.querySelector('.c-ring-edge').setAttribute('d', p.ring); s.querySelector('.c-ring-arc').setAttribute('d', p.arc) }); if (!still) requestAnimationFrame(frame) })(t0)
+</script>
+</body>
+</html>

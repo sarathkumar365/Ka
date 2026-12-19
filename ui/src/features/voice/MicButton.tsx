@@ -1,4 +1,4 @@
-import { Icon } from '../../lib/icons'
+import { Icon } from '../../core/Icon'
 import type { Dictation } from './dictation'
 
 const LABEL: Record<Dictation['s'], string> = {

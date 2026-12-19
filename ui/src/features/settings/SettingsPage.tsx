@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api, keys, type Routing } from '../../lib/api'
-import { Icon } from '../../lib/icons'
+import { Icon } from '../../core/Icon'
+import { Switch } from '../../core/Toggle'
 import { getTheme, setTheme } from '../../lib/theme'
 import { GoogleSection } from './GoogleSection'
 
@@ -64,24 +65,6 @@ function LocalRouting({ routing }: { routing: Routing }) {
         />
       ))}
     </section>
-  )
-}
-
-function Switch({ on, label, onClick }: { on: boolean; label: string; onClick?: () => void }) {
-  // without onClick the switch only shows the state: flags are set in config.yaml
-  return (
-    <button
-      role="switch"
-      aria-checked={on}
-      aria-label={label}
-      className="switch"
-      aria-disabled={!onClick || undefined}
-      aria-describedby={onClick ? undefined : 'flags-note'}
-      title={onClick ? undefined : 'Set in config.yaml'}
-      onClick={onClick}
-    >
-      <span />
-    </button>
   )
 }
 
@@ -157,7 +140,7 @@ export function SettingsPage() {
                 <span>{label}</span>
                 {desc && <span>{desc}</span>}
               </div>
-              <Switch on={on} label={label} />
+              <Switch on={on} label={label} describedBy="flags-note" />
             </div>
           )
         })}

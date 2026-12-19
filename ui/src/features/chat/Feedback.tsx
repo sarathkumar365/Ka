@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { sendFeedback } from '../../lib/api'
-import { Icon } from '../../lib/icons'
+import { Icon } from '../../core/Icon'
 import { S } from '../../lib/strings'
 
 type Rating = 'up' | 'down'

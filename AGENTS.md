@@ -23,6 +23,7 @@ Never load any `*.interview.md` file (keeps context lean).
 
 ## Structure
 - Organise by feature, same name everywhere where possible: `server/api/<feature>.py` maps to `context/flows/<feature>`. Some differ (`api/auth.py` is `login`; `onboarding`, `conversations`, `approvals`, `describe` belong to other flows); `context/index.md` is the map.
+- UI: build screens from `ui/src/core/` (rules: `context/design/index.md`). A missing piece is added to core, never styled inside a page. Any change to core updates `context/design/components.html` in the same commit; `ui/src/core/sheet.test.ts` checks it. `context/design/components.html` shows every core component; it opens from disk in any browser. Point the owner to it when a UI look is discussed or changed.
 - Core logic: `server/agent`, `server/auth`, `server/finance`, `server/intake`, `server/loops`, `server/memory`, `server/integrations`, `server/store`, `server/toolkits`, `server/web`. Tests mirror `server/`.
 
 ## Feature flags

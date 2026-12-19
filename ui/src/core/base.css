@@ -1,0 +1,28 @@
+/* Element base styles shared by every screen. Tokens live in tokens.css. */
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+html, body { overscroll-behavior: none; }
+body {
+  background: var(--bg); color: var(--t1);
+  font: 16px/1.6 Inter, system-ui, sans-serif;
+  transition: background-color 300ms ease, color 300ms ease;
+  -webkit-text-size-adjust: 100%;
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+/* one look for every select and text box: the native select arrow drew over its own border */
+select, textarea { -webkit-appearance: none; appearance: none; max-width: 100%; border: 1px solid var(--line); border-radius: 10px; background-color: var(--surf); }
+select { height: 44px; padding: 0 40px 0 14px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%238A8F98' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 14px center; background-size: 12px; }
+textarea { width: 100%; padding: 12px 14px; line-height: 1.6; resize: vertical; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--lapis); outline-offset: 2px; }
+/* fields draw focus inside their own box, so a clipping wrapper never cuts it */
+.c-in:focus-visible { outline: none; border-color: var(--lapis); box-shadow: 0 0 0 3px var(--lapis-wash); }
+::placeholder { color: var(--t3); opacity: 1; }
+.ic { fill: none; stroke: currentColor; stroke-width: 1.5px; stroke-linecap: round; stroke-linejoin: round; display: block; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* a wrapper that clips (overflow-x: clip) keeps 8px each side for focus rings and card shadows */
+.c-bleed { padding-inline: 8px; margin-inline: -8px; }
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: .01ms !important; transition-delay: 0s !important; animation: none !important; }
+}

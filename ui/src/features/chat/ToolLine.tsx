@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Icon } from '../../lib/icons'
+import { Icon } from '../../core/Icon'
 import { S, toolDone } from '../../lib/strings'
 
 function rows(result?: string): number | null {

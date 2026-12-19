@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { registerDraft, takeDraft } from '../auth/session'
-import { Icon } from '../../lib/icons'
+import { Icon } from '../../core/Icon'
 import type { Dictation } from '../voice/dictation'
 import { MicButton } from '../voice/MicButton'
 import { Wave } from '../voice/Wave'

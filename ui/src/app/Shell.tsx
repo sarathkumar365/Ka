@@ -3,7 +3,7 @@ import { type MouseEvent, useEffect, useRef, useState } from 'react'
 import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api, keys } from '../lib/api'
 import { useFirstRunRedirect } from '../features/onboarding/gate'
-import { Icon } from '../lib/icons'
+import { Icon } from '../core/Icon'
 import { Drawer } from './Sidebar'
 import { KaRingLayer } from '../features/onboarding/KaRing'
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { GENERIC } from '../../lib/api'
-import { Icon } from '../../lib/icons'
+import { Icon } from '../../core/Icon'
 import { S } from '../../lib/strings'
 import { useCopy } from './useCopy'
 

@@ -1,4 +1,4 @@
-import { Icon } from '../../lib/icons'
+import { Icon } from '../../core/Icon'
 import type { PendingAttachment } from './attachments'
 import type { AttachmentRef } from './state'
 import { S } from '../../lib/strings'

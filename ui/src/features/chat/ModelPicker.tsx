@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ModelList } from '../../lib/api'
-import { Icon } from '../../lib/icons'
+import { Icon } from '../../core/Icon'
 import { chipLabel, effortLabel, pickModel, shown, type Choice } from './modelChoice'
 import { S } from '../../lib/strings'
 

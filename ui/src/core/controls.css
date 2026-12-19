@@ -1,0 +1,94 @@
+/* Core controls (option D). Shown in context/design/components.html; keep the two in step. */
+
+/* Ring: Ka's one loading mark */
+.c-ring { display: block; flex: none; overflow: visible; animation: c-fade 240ms ease 200ms both; }
+.c-ring-edge { fill: none; stroke: hsl(226,82%,71.6%); stroke-width: 3.6px; }
+.c-ring-arc { fill: none; stroke: hsl(226,95%,84%); stroke-width: 4px; stroke-linecap: round; }
+[data-theme="light"] .c-ring-edge { stroke: hsl(226,82%,51.6%); }
+[data-theme="light"] .c-ring-arc { stroke: var(--lapis); }
+@keyframes c-fade { from { opacity: 0; } }
+
+/* Button */
+.c-btn { height: 40px; padding: 0 16px; border: 0; border-radius: var(--r-ctl); background: transparent; color: var(--t2);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; text-decoration: none;
+  font-weight: 500; transition: background-color 150ms ease, opacity 150ms ease; }
+.c-btn-primary { background: var(--lapis-btn); color: #fff; }
+.c-btn-secondary { background: var(--surf2); color: var(--t1); }
+.c-btn-outline { box-shadow: inset 0 0 0 1px var(--line); color: var(--t1); }
+.c-btn-quiet:hover, .c-btn-outline:hover, .c-btn-danger:hover { background: color-mix(in srgb, var(--t1) 6%, transparent); }
+.c-btn-danger { color: var(--err); }
+.c-btn-sm { height: 32px; padding: 0 12px; font-size: 14px; border-radius: var(--r-tile); gap: 6px; }
+.c-btn:disabled:not([aria-busy="true"]) { opacity: .45; }
+.c-btn-label { display: grid; }
+.c-btn-label > span { grid-area: 1 / 1; }
+.c-btn-label > [data-off] { visibility: hidden; }
+.c-btn .c-ring-edge { stroke: currentColor; opacity: .55; }
+.c-btn .c-ring-arc { stroke: var(--lapis-hi); }
+.c-btn-primary .c-ring-arc { stroke: #fff; }
+
+/* IconButton and CountBadge */
+.c-iconbtn { position: relative; width: 36px; height: 36px; flex: none; display: grid; place-items: center; padding: 0; border: 0;
+  border-radius: var(--r-tile); background: transparent; color: var(--t2); transition: background-color 150ms ease, color 150ms ease; }
+.c-iconbtn:hover { color: var(--t1); }
+.c-iconbtn[aria-pressed="true"] { background: var(--surf2); color: var(--t1); }
+.c-iconbtn:disabled { opacity: .45; }
+.c-iconbtn-sm { width: 28px; height: 28px; border-radius: var(--r-sm); }
+.c-badge { position: absolute; top: 0; right: -2px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  background: var(--lapis-btn); color: #fff; font-size: 11.5px; font-weight: 500; line-height: 18px; text-align: center;
+  opacity: 0; transform: scale(.4); transition: opacity 200ms ease, transform 300ms var(--S); }
+.c-badge[data-on="true"] { opacity: 1; transform: none; }
+
+/* Field, Input, Textarea, Select (focus is drawn inside the box: see base.css) */
+.c-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.c-field-label { font-size: 13.5px; color: var(--t2); }
+.c-field-hint { font-size: 13px; color: var(--t3); }
+.c-field-err { color: var(--err); }
+.c-in { -webkit-appearance: none; appearance: none; width: 100%; max-width: 100%; height: 46px; padding: 0 14px;
+  border: 1px solid var(--line); border-radius: var(--r-ctl); background-color: var(--bg); font-size: 16px;
+  transition: border-color 150ms ease, box-shadow 150ms ease; }
+textarea.c-in { height: auto; padding: 12px 14px; line-height: 1.6; resize: vertical; }
+select.c-in { padding-right: 40px; }
+.c-field[data-error] .c-in { border-color: var(--err); }
+.c-in:disabled { opacity: .6; }
+
+/* Checkbox: the native input stays (keyboard, forms), the box is drawn over it */
+.c-check { position: relative; display: inline-flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; color: var(--t1); }
+.c-check input { position: absolute; opacity: 0; width: 20px; height: 20px; margin: 0; }
+.c-check-box { width: 20px; height: 20px; flex: none; display: grid; place-items: center; border-radius: 6px;
+  box-shadow: inset 0 0 0 1px var(--line); background: var(--bg); color: #fff; transition: background-color 150ms ease; }
+.c-check-box .ic { opacity: 0; }
+.c-check input:checked + .c-check-box { background: var(--lapis-btn); box-shadow: none; }
+.c-check input:checked + .c-check-box .ic { opacity: 1; }
+.c-check input:focus-visible + .c-check-box { box-shadow: inset 0 0 0 1px var(--lapis), 0 0 0 3px var(--lapis-wash); }
+.c-check[data-disabled] { opacity: .5; cursor: default; }
+
+/* Switch: 44px tap target around a 44x26 track */
+.c-switch { flex: none; width: 52px; height: 44px; padding: 0; border: 0; background: transparent; display: grid; place-items: center; }
+.c-switch span { position: relative; width: 44px; height: 26px; border-radius: 13px; background: var(--surf2);
+  box-shadow: inset 0 0 0 1px var(--line); transition: background-color 240ms ease; }
+.c-switch span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+  background: var(--t2); transition: transform 320ms var(--S), background-color 240ms ease; }
+.c-switch[aria-checked="true"] span { background: var(--lapis-btn); box-shadow: none; }
+.c-switch[aria-checked="true"] span::after { transform: translateX(18px); background: #fff; }
+.c-switch[aria-disabled="true"] { cursor: default; opacity: .7; }
+
+/* Segmented */
+.c-seg { display: inline-flex; flex-wrap: wrap; padding: 3px; gap: 2px; border-radius: var(--r-ctl); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); }
+.c-seg button { height: 30px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--t2); font-size: 14px; }
+.c-seg button[aria-pressed="true"] { background: var(--surf2); color: var(--t1); box-shadow: var(--sh-row); }
+
+/* Chip */
+.c-chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px;
+  font-size: 12.5px; white-space: nowrap; color: var(--t2); background: var(--surf2); }
+.c-chip-lapis { color: var(--lapis-hi); background: var(--lapis-wash); }
+.c-chip-sage { color: var(--sage); background: color-mix(in srgb, var(--sage) 16%, transparent); }
+.c-chip-err { color: var(--err); background: color-mix(in srgb, var(--err) 16%, transparent); }
+.c-chip-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+/* Notice */
+.c-notice { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-row);
+  background: var(--surf2); font-size: 14.5px; color: var(--t1); }
+.c-notice .ic { flex: none; margin-top: 3px; color: var(--t2); }
+.c-notice-error { background: color-mix(in srgb, var(--err) 12%, transparent); }
+.c-notice-error .ic { color: var(--err); }
+.c-notice-ok .ic { color: var(--sage); }

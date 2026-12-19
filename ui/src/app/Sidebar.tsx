@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
 import { api, keys, type ConversationRow } from '../lib/api'
-import { Icon } from '../lib/icons'
+import { Icon } from '../core/Icon'
 
 const WEEK = 7 * 24 * 3600 * 1000
 

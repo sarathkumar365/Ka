@@ -2,7 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, errorText, keys } from '../../lib/api'
-import { Icon } from '../../lib/icons'
+import { Icon } from '../../core/Icon'
+import { Ring } from '../../core/Ring'
 import { S } from '../../lib/strings'
 import { newClientId } from '../../lib/ids'
 import { streamChat } from '../../lib/stream'
@@ -20,7 +21,6 @@ import { Markdown } from './Markdown'
 import { afterSend, changes, NO_CHOICE, type Choice } from './modelChoice'
 import { ModelPicker } from './ModelPicker'
 import { editable, initialState, reduce, type AttachmentRef, type ChatItem, type Phase } from './state'
-import { ThinkingRing } from './ThinkingRing'
 import { ToolLine } from './ToolLine'
 import { layout } from './activity'
 import { ActivityRow } from './ActivityRow'
@@ -374,7 +374,7 @@ export function ChatPage() {
           )}
           {loading && state.items.length === 0 && (
             <div className="activity" role="status" aria-label={S.replying}>
-              <ThinkingRing size={32} />
+              <Ring size={32} />
             </div>
           )}
         </div>

@@ -2,7 +2,7 @@ import { isValidElement, type ReactNode } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { GENERIC } from '../../lib/api'
-import { Icon } from '../../lib/icons'
+import { Icon } from '../../core/Icon'
 import { S } from '../../lib/strings'
 import { useCopy } from './useCopy'
 

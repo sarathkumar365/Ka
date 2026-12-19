@@ -1,4 +1,4 @@
-/** Geometry of the design board's thinking ring; see ThinkingRing.tsx. */
+/** Geometry of the design board's thinking ring; see Ring.tsx. */
 const N = 96
 const WOBBLE = 0.155 // the board's rest wobble plus its +0.1 for thinking
 

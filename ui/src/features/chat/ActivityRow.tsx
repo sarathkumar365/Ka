@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Icon } from '../../lib/icons'
+import { Icon } from '../../core/Icon'
+import { Ring } from '../../core/Ring'
 import { S } from '../../lib/strings'
 import type { Step } from './activity'
 import { Markdown } from './Markdown'
-import { ThinkingRing } from './ThinkingRing'
 import { ToolLine } from './ToolLine'
 
 /** One row per turn under the person's message: the ring and current step while Ka works, then a
@@ -21,7 +21,7 @@ export function ActivityRow({ steps, running, status }: { steps: Step[]; running
       >
         <span className="ringslot">
           {running ? (
-            <ThinkingRing size={32} />
+            <Ring size={32} />
           ) : (
             <span className="chev" data-open={open}>
               <Icon name="chevron" />

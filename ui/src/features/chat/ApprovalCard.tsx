@@ -1,4 +1,4 @@
-import { Icon } from '../../lib/icons'
+import { Icon } from '../../core/Icon'
 import { S } from '../../lib/strings'
 
 export function ApprovalCard({

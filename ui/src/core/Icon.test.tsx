@@ -1,6 +1,6 @@
 import { render } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { ICON_NAMES, Icon } from './icons'
+import { ICON_NAMES, Icon } from './Icon'
 
 test('every icon name renders one svg with the ic class', () => {
   for (const name of ICON_NAMES) {
