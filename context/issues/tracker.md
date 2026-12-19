@@ -85,6 +85,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-057 | Prompt | Ka repeats the same searches and page reads on every follow-up, even for a remark | low | open |
 | KA-058 | Tools | A large page is summarised from its first 48,000 characters, so a JSON listing is described from a fraction | low | open |
 | KA-059 | Feedback | Feedback typed in chat goes nowhere; Ka says it cannot pass it on | low | open |
+| KA-060 | Chat | A reply that is just a number and a dot shows as blank | low | open |
 
 ## Buckets
 
@@ -1003,6 +1004,19 @@ desktop, and by the review after it.
   `Connection lost.` for a failed fetch, `Something went wrong. Try again.` for anything else.
 - **Follow-up:** a paste over 8,000 characters now attaches as `Pasted text.txt` instead of being
   refused (`pastedFile` in `ui/src/features/chat/attachments.ts`).
+
+### KA-060 A reply that is just a number and a dot shows as blank
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-19 (browser check of the layer 2 chat UI fixes, on a throwaway copy of the data)
+- **Evidence:** asked "What is 2 plus 2?", the model answered `4.` (stored correctly). The reply
+  renders as `<ol start="4"><li></li></ol>`: Markdown reads `4.` as an empty numbered list item,
+  so only the copy and thumbs row shows. Any one-line reply of the form `<number>.` does this.
+- **Root cause:** `ui/src/features/chat/Markdown.tsx` passes the reply straight to
+  `react-markdown`; an empty ordered list item is valid Markdown.
+- **Fix idea:** in the reply renderer, treat a whole reply that matches `^\d+[.)]\s*$` as plain
+  text, or escape the dot before rendering.
 
 ## Security
 
