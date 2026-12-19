@@ -1,7 +1,14 @@
 // @vitest-environment jsdom
 import { act, renderHook } from '@testing-library/react'
 import { expect, test, vi } from 'vitest'
-import { attachWhileDictating, dictationAction, filesFrom, useClearOnChatChange, useHeldDictation } from './attachments'
+import {
+  attachWhileDictating,
+  dictationAction,
+  filesFrom,
+  pastedFile,
+  useClearOnChatChange,
+  useHeldDictation,
+} from './attachments'
 
 test('picked files survive the new chat getting its id, and clear on a real chat change', () => {
   const clear = vi.fn()
@@ -62,4 +69,10 @@ test('no paste or drop while the mic records: its stop button must stay', () => 
   expect(attachWhileDictating('starting')).toBe(false)
   expect(attachWhileDictating('recording')).toBe(false)
   expect(attachWhileDictating('sending')).toBe(true) // words wait for the upload (KA-052)
+})
+
+test('pastes over the limit become a text file, the limit itself does not', () => {
+  expect(pastedFile('x'.repeat(8000))).toBeNull()
+  const f = pastedFile('x'.repeat(8001))!
+  expect([f.name, f.type, f.size]).toEqual(['Pasted text.txt', 'text/plain', 8001])
 })

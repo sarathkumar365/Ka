@@ -103,6 +103,15 @@ export function filesFrom(dt: DataTransfer | null): File[] {
     })
 }
 
+/** The server refuses a message over this many characters (KA-054). */
+export const PASTE_LIMIT = 8000
+
+/** A paste over the limit becomes a text file instead of a refused message. */
+export function pastedFile(text: string): File | null {
+  if (text.length <= PASTE_LIMIT) return null
+  return new File([text], 'Pasted text.txt', { type: 'text/plain' })
+}
+
 const jpegName = (name: string) => name.replace(/\.[^.]+$/, '') + '.jpg'
 
 /** A file picked in one chat must never post into another, so picks clear when the chat changes.

@@ -1001,6 +1001,8 @@ desktop, and by the review after it.
 - **Fix:** `stream.ts` reads the body with the shared `readDetail` and throws `ApiError`; one
   `errorText` in `ui/src/lib/api.ts` is what every screen shows: the server's text for a 4xx,
   `Connection lost.` for a failed fetch, `Something went wrong. Try again.` for anything else.
+- **Follow-up:** a paste over 8,000 characters now attaches as `Pasted text.txt` instead of being
+  refused (`pastedFile` in `ui/src/features/chat/attachments.ts`).
 
 ## Security
 

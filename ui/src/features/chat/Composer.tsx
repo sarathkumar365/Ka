@@ -4,7 +4,7 @@ import { Icon } from '../../lib/icons'
 import type { Dictation } from '../voice/dictation'
 import { MicButton } from '../voice/MicButton'
 import { Wave } from '../voice/Wave'
-import { ACCEPT, attachWhileDictating, filesFrom, type PendingAttachment } from './attachments'
+import { ACCEPT, attachWhileDictating, filesFrom, pastedFile, type PendingAttachment } from './attachments'
 import { PendingChips } from './AttachmentChips'
 
 export type ComposerAttach = {
@@ -111,12 +111,18 @@ export function Composer({
         onBlur={() => onFocusChange(text.trim() !== '')}
         onKeyDown={(e) => e.key === 'Enter' && !e.nativeEvent.isComposing && submit()}
         onPaste={(e) => {
-          // a pasted screenshot attaches; pasted text still goes into the box
+          // a pasted screenshot attaches; a very long paste becomes a text file; other text goes into the box
           if (!attach || disabled || !attachWhileDictating(voice?.state.s)) return
           const picked = filesFrom(e.clipboardData)
-          if (!picked.length) return
+          if (picked.length) {
+            e.preventDefault()
+            attach.onPick(picked)
+            return
+          }
+          const long = pastedFile(e.clipboardData.getData('text'))
+          if (!long) return
           e.preventDefault()
-          attach.onPick(picked)
+          attach.onPick([long])
         }}
       />
       {attach && (
