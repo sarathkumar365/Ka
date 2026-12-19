@@ -5,7 +5,7 @@ export type EntityMode = 'empty' | 'typing' | 'thinking' | 'searching' | 'answer
 
 /** `listening`: the mic is recording or its clip is uploading (only while Ka itself is idle). */
 /** `ringInThread`: the thread already shows the thinking ring under the sent message, so the
- *  composer keeps its resting ring instead of a second spinner (owner, 17 Dec). */
+ *  composer keeps its resting ring instead of a second spinner, searching included (owner, 17 Dec). */
 export function entityMode(
   phase: Phase,
   hasItems: boolean,
@@ -13,7 +13,7 @@ export function entityMode(
   listening = false,
   ringInThread = false,
 ): EntityMode {
-  if (phase === 'thinking' && ringInThread) return 'docked'
+  if ((phase === 'thinking' || phase === 'searching') && ringInThread) return 'docked'
   if (phase === 'idle' && listening) return 'listening'
   if (phase === 'idle') return hasItems ? 'docked' : typing ? 'typing' : 'empty'
   return phase

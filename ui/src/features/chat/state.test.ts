@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { initialState, pendingReply, reduce, type ChatAction } from './state'
+import { initialState, pendingReply, reduce, type ChatAction, type ChatItem } from './state'
 
 const run = (actions: ChatAction[]) => actions.reduce(reduce, initialState)
 
@@ -52,4 +52,11 @@ test('pendingReply: on for the whole wait, off for answer, pending approval, err
   expect(pendingReply(err.items, err.phase)).toBe(false)
   const done = reduce(ans, { type: 'done' })
   expect(pendingReply(done.items, done.phase)).toBe(false)
+})
+
+test('the ring stays in the thread through tool steps until a reply comes', () => {
+  const items: ChatItem[] = [{ kind: 'user', text: 'q' }, { kind: 'tool', name: 'web_search', args: {}, result: 'r' }]
+  expect(pendingReply(items, 'thinking')).toBe(true)
+  expect(pendingReply(items, 'searching')).toBe(true)
+  expect(pendingReply([...items, { kind: 'assistant', text: 'a' }], 'thinking')).toBe(false)
 })

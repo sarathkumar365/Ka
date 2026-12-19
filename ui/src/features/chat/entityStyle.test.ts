@@ -26,5 +26,10 @@ test('listening docks the entity as the bright waiting ring', () => {
 test('while the thread shows the thinking ring, the composer shows no second one', () => {
   expect(entityMode('thinking', true, false, false, true)).toBe('docked')
   expect(entityMode('thinking', true, false, false, false)).toBe('thinking')
-  expect(entityMode('searching', true, false, false, true)).toBe('searching')
+  expect(entityMode('searching', true, false, false, false)).toBe('searching')
+})
+
+test('the entity stays docked while the thread shows the ring, searching too', () => {
+  expect(entityMode('searching', true, false, false, true)).toBe('docked')
+  expect(entityMode('thinking', true, false, false, true)).toBe('docked')
 })
