@@ -18,6 +18,7 @@ FINAL_NOTE = (
 STEP_SKIPPED = f"skipped: at most {MAX_CALLS_PER_STEP} tool calls per step; ask again for the rest"
 BUDGET_SKIPPED = "skipped: tool budget for this question is used"
 BLOCKED = "blocked: untrusted content was read this turn; ask the owner to confirm in a new message"
+REPLY_STOPPED = "_(The reply stopped before it finished.)_"  # ends a saved half-streamed reply
 MEMORY_BLOCKED = (  # the caller names its own way out (Ka: a tool that queues a card)
     "blocked: outside text from earlier in this conversation is still in view; "
     "ask the owner to confirm in a new message"
@@ -26,7 +27,9 @@ MEMORY_BLOCKED = (  # the caller names its own way out (Ka: a tool that queues a
 
 @dataclass
 class Event:
-    kind: Literal["tool_call", "tool_result", "approval", "answer", "stopped"]
+    # delta: a piece of answer text as it streams. draft_end: the text streamed in this step came
+    # before tool calls, so it was a lead-in, not the answer.
+    kind: Literal["tool_call", "tool_result", "approval", "answer", "stopped", "delta", "draft_end"]
     data: dict = field(default_factory=dict)
 
 
@@ -108,16 +111,18 @@ def run_loop(
     queue_risky: Callable[[str, dict, PendingWrite | None, bool], str] | None = None,
     tainted: bool = False,
     memory_blocked: str = MEMORY_BLOCKED,
+    stream: bool = False,
 ) -> str:
     """queue_risky set means headless (a loop): no one can answer, so every risky call becomes a
     card for the owner instead of running, memory tools included, and nothing is blocked.
     tainted: outside text came in with this turn (an attached file), so it starts tainted.
-    memory_blocked: what a memory tool gets back while earlier outside text is in view."""
+    memory_blocked: what a memory tool gets back while earlier outside text is in view.
+    stream: answer text goes out as `delta` events while the model writes it."""
     steps = 0
     last = ""
     while True:
         step = session.step()
-        reply = adapter.complete(step.messages, step.specs)
+        reply, streamed = _call(session, adapter, step.messages, step.specs, None, on_event, stream)
         tools = {t.name: t for t in step.tools}
         message_id = session.save(_assistant(reply))
         if not reply.tool_calls:
@@ -125,6 +130,8 @@ def run_loop(
             on_event(Event("answer", {"text": text, "message_id": message_id}))
             return text
         steps += 1
+        if streamed:
+            on_event(Event("draft_end"))
         run = reply.tool_calls[:MAX_CALLS_PER_STEP]
         # A risky call is blocked once outside text was read this turn, or when another call in
         # the same reply reads some (the model may have planned both before seeing it). Only
@@ -161,7 +168,40 @@ def run_loop(
         for c in reply.tool_calls[MAX_CALLS_PER_STEP:]:
             session.save({"role": "tool", "tool_call_id": c.id, "content": skip})
         if steps == MAX_STEPS:  # straight to the no-tools call: another tool round would be wasted
-            return _final(session, adapter, on_event, last)
+            return _final(session, adapter, on_event, last, stream)
+
+
+def _call(
+    session: Session,
+    adapter: Adapter,
+    messages: list[dict],
+    specs: list[dict],
+    tool_choice: str | None,
+    on_event: Callable[[Event], None],
+    stream: bool,
+    shown: list[str] | None = None,
+) -> tuple[Reply, bool]:
+    """One model call. Streaming, the text goes out as it arrives; if the call then fails, the
+    text already shown is saved with a note, so a reopened chat shows what was seen, and the
+    error goes up. Returns the reply and whether any text was streamed; `shown` collects the
+    pieces for a caller that must know after a failure."""
+    if not stream:
+        return adapter.complete(messages, specs, tool_choice), False
+    shown = [] if shown is None else shown
+
+    def on_text(piece: str) -> None:
+        shown.append(piece)
+        on_event(Event("delta", {"text": piece}))
+
+    try:
+        reply = adapter.complete(messages, specs, tool_choice, on_text=on_text)
+    except Exception:  # any failure: what the reader saw stays saved, then the error goes up
+        if shown:
+            model = getattr(adapter, "model", "")
+            text = "".join(shown) + "\n\n" + REPLY_STOPPED
+            session.save({"role": "assistant", "content": text, "model": model})
+        raise
+    return reply, bool(shown)
 
 
 def _assistant(reply: Reply) -> dict:
@@ -178,22 +218,44 @@ def _assistant(reply: Reply) -> dict:
     return message
 
 
-def _final(session: Session, adapter: Adapter, on_event: Callable[[Event], None], last: str) -> str:
+def _final(
+    session: Session,
+    adapter: Adapter,
+    on_event: Callable[[Event], None],
+    last: str,
+    stream: bool = False,
+) -> str:
     """The budget is spent: one last call where the model may not call tools, so it answers from
     what it has. The specs still go out (providers refuse tool blocks in the history without
     them) with tool_choice "none". The note is a user message, sent and never saved. An empty
-    reply, one that still asks for tools, or an AdapterError gets the canned stopped text."""
+    reply, one that still asks for tools, or an AdapterError gets the canned stopped text.
+    Streaming, text already shown is never replaced by the canned text: on an error it goes up;
+    on an unusable reply the shown text is saved with the stopped note."""
     step = session.step()
     note = {"role": "user", "content": FINAL_NOTE}
+    shown: list[str] = []
     try:
-        reply = adapter.complete(step.messages + [note], step.specs, tool_choice="none")
+        reply, _ = _call(
+            session, adapter, step.messages + [note], step.specs, "none", on_event, stream, shown
+        )
     except AdapterError:
+        if shown:  # the half reply is saved and on screen: the canned text would follow it
+            raise
         reply = Reply()
     if reply.text and reply.text.strip() and not reply.tool_calls:
         message_id = session.save(_assistant(reply))
         on_event(Event("answer", {"text": reply.text, "message_id": message_id}))
         return reply.text
     answer = f"Stopped after {MAX_STEPS} tool steps without an answer. Last step: {last}"
-    message_id = session.save({"role": "assistant", "content": answer})
+    # Text already on screen stays as the saved reply, with the stopped note, so a reload shows
+    # what the reader saw; the canned text goes out as the notice beside it.
+    seen = "".join(shown)
+    if seen.strip():
+        model = getattr(adapter, "model", "")
+        message_id = session.save(
+            {"role": "assistant", "content": f"{seen}\n\n{REPLY_STOPPED}", "model": model}
+        )
+    else:
+        message_id = session.save({"role": "assistant", "content": answer})
     on_event(Event("stopped", {"text": answer, "message_id": message_id}))
     return answer

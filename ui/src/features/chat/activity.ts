@@ -24,7 +24,9 @@ export function layout(items: ChatItem[], phase: Phase): Row[] {
     const last = end === items.length
     const lastTool = turn.findLastIndex((s) => s.item.kind === 'tool')
     // model text is a step when a tool call came after it in the same turn
-    const isStep = (s: Step, k: number) => s.item.kind === 'tool' || (s.item.kind === 'assistant' && k < lastTool)
+    // (or the stream said so: draft_end marks it before the tool call arrives)
+    const isStep = (s: Step, k: number) =>
+      s.item.kind === 'tool' || (s.item.kind === 'assistant' && (k < lastTool || s.item.step === true))
     const steps = turn.filter((s, k) => k > 0 && isStep(s, k))
     const running = last && (phase === 'thinking' || phase === 'searching')
     const head = turn[0]

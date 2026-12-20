@@ -6,7 +6,7 @@ import { type ChatItem, fromHistory } from './state'
 
 const user = (text: string): ChatItem => ({ kind: 'user', text })
 const tool = (name: string, result = '[]'): ChatItem => ({ kind: 'tool', name, args: {}, result })
-const say = (text: string): ChatItem => ({ kind: 'assistant', text })
+const say = (text: string): ChatItem => ({ kind: 'assistant', text, status: 'done' })
 
 test('a turn folds its steps into one row right after the message, answer and approval in place', () => {
   const items: ChatItem[] = [
@@ -59,4 +59,11 @@ test('a saved chat lays out like the live one: no text between the steps and the
   expect(act.steps.map((s) => s.item.kind)).toEqual(['assistant', 'tool', 'assistant', 'tool'])
   expect(act.status).toBe('Searched the web, read a page · 2 steps')
   expect(rows[2]).toMatchObject({ item: { kind: 'assistant', text: 'It comes out in May.' } })
+})
+
+test('lead-in text marked as a step folds into the activity row before any tool arrives', () => {
+  const items: ChatItem[] = [user('find jobs'), { kind: 'assistant', text: 'Let me check.', status: 'done', step: true }]
+  const rows = layout(items, 'thinking')
+  expect(rows).toHaveLength(2)
+  expect(rows[1]).toMatchObject({ kind: 'activity', steps: [{ index: 1 }] })
 })

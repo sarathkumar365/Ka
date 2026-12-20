@@ -132,8 +132,11 @@ def run_turn(
     hidden: frozenset[str] = frozenset(),
     attachments: list[dict] | None = None,
     message_saved: bool = False,
+    stream: bool = False,
 ) -> str:
-    """message_saved: the web chat saved the user message in its turn claim (Db.start_turn);
+    """stream: answer text goes out as `delta` events while the model writes it (flag
+    `streaming`, web chat only).
+    message_saved: the web chat saved the user message in its turn claim (Db.start_turn);
     the terminal chat and loops leave it to this function.
     queue_risky set means headless (a loop): no one can answer, so every risky call becomes a
     card for the owner instead of running, remember included, and nothing is blocked."""
@@ -171,7 +174,7 @@ def run_turn(
         # web page, so a turn that brings one starts tainted.
         return run_loop(
             session, adapter, approve=approve, on_event=on_event, queue_risky=queue_risky,
-            tainted=bool(attachments), memory_blocked=REMEMBER_BLOCKED,
+            tainted=bool(attachments), memory_blocked=REMEMBER_BLOCKED, stream=stream,
         )  # fmt: skip
 
 

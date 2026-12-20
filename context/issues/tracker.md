@@ -89,7 +89,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-061 | Memory | Nightly extraction showed nothing about what it read or got back; an unreadable reply counted as "no facts" | medium | fixed |
 | KA-062 | Chat | The loading ring sometimes vanished while Ka was still working; a busy turn showed a row per tool step | medium | fixed |
 | KA-063 | Chat | Selects and text boxes had cut edges (feedback note, Settings, Loops form) | low | fixed |
-| KA-064 | Chat | Reply text flickers and jumps while it appears (priority) | high | open |
+| KA-064 | Chat | Reply text flickers and jumps while it appears (priority) | high | fixed |
 | KA-065 | UI | Cards, rows and loading states looked different on every page | medium | fixed |
 | KA-066 | Chat | A long search turn hits the 10-call limit and ends with no answer (priority) | high | fixed |
 | KA-067 | Memory | A chat whose extraction reply is never readable blocks every later day and spends a model call each run | medium | fixed |
@@ -1147,7 +1147,7 @@ desktop, and by the review after it.
 
 ### KA-064 Reply text flickers and jumps while it appears (priority)
 
-- **Status:** open, priority
+- **Status:** fixed in `2fe16e1` (F-009, behind flag `streaming`; the fake typing is removed for everyone). `verified` after the owner's iPhone screen recording.
 - **Severity:** high
 - **Found:** 2026-12-19, owner on iPhone and desktop. While a reply types out, lines jump down,
   words hop between lines and the paragraph shifts sideways and up and down. It is hard on the eyes

@@ -47,10 +47,30 @@ class Reply:
 
 
 class Adapter(Protocol):
-    # tool_choice "none": the specs are sent but the model may not call them
+    # tool_choice "none": the specs are sent but the model may not call them.
+    # on_text set: the reply streams, each piece of answer text goes to it as it arrives, and the
+    # whole Reply is still returned.
     def complete(
-        self, messages: list[dict], tools: list[dict], tool_choice: str | None = None
+        self,
+        messages: list[dict],
+        tools: list[dict],
+        tool_choice: str | None = None,
+        on_text: Callable[[str], None] | None = None,
     ) -> Reply: ...
+
+
+def call_inner(
+    inner: Adapter,
+    messages: list[dict],
+    tools: list[dict],
+    tool_choice: str | None = None,
+    on_text: Callable[[str], None] | None = None,
+) -> Reply:
+    """How a wrapper calls the adapter it wraps: on_text only when set, so an inner adapter
+    written before streaming (a test double, an eval stub) keeps working."""
+    if on_text is None:
+        return inner.complete(messages, tools, tool_choice)
+    return inner.complete(messages, tools, tool_choice, on_text=on_text)
 
 
 @dataclass

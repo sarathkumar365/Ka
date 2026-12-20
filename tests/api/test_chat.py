@@ -276,3 +276,38 @@ def test_history_items_keep_the_models_order_and_drop_skipped_calls():
     fixture = Path(__file__).parents[2] / "ui/src/features/chat/history.fixture.json"
     f = json.loads(fixture.read_text())
     assert to_items(f["messages"], f["assistant_ids"], {}, f["user_ids"]) == f["items"]
+
+
+def test_streaming_flag_sends_joined_deltas_before_answer(make_client, cfg, monkeypatch):
+    from server.agent.adapters.fake import FakeAdapter
+    from server.api import chat
+
+    text = "one two three four five six"  # 27 characters, 14 pieces of 2
+    clock = iter(i * 0.01 for i in range(10_000))
+    monkeypatch.setattr(chat, "monotonic", lambda: next(clock))
+    cfg.flags["streaming"] = True
+    ev = frames(make_client(factory=lambda: FakeAdapter([Reply(text=text)], chunk=2)), {"text": "hi"})
+    names = [e for e, _ in ev]
+    deltas = [d["text"] for e, d in ev if e == "delta"]
+    assert "".join(deltas) == text
+    assert 1 < len(deltas) < 14  # joined, but still more than one
+    assert names.index("answer") > max(i for i, n in enumerate(names) if n == "delta")
+    cfg.flags["streaming"] = False
+    ev = frames(make_client(factory=lambda: FakeAdapter([Reply(text=text)], chunk=2)), {"text": "hi"})
+    assert "delta" not in [e for e, _ in ev]
+
+
+def test_held_delta_goes_out_when_nothing_follows():
+    import queue
+
+    from server.api.chat import IDLE, DeltaJoiner
+
+    out: queue.Queue = queue.Queue()
+    out.put(("delta", {"text": "Let me "}))
+    out.put(("delta", {"text": "check"}))
+    j = DeltaJoiner(out)
+    assert j.next() == ("delta", {"text": "Let me check"})  # no later event needed
+    assert j.next(poll=0.01) is IDLE
+    out.put(("answer", {"text": "x"}))
+    out.put(None)
+    assert j.next() == ("answer", {"text": "x"}) and j.next() is None

@@ -12,5 +12,6 @@
 | The `approval` event sink or `approve` raises | `error: Type: message` as the tool result; the turn goes on |
 | Call to a tool not visible this step | `error: unknown tool: <name>`, and no `tool_done`. The old loop still marked the chat private when that tool was a hidden private one; nothing ran, so no finance data entered the history |
 | The adapter raises `AdapterError` | it propagates to the caller; messages saved so far stay saved |
+| Streaming, the adapter raises after text went out | the text shown is saved as the assistant message with `REPLY_STOPPED` appended, then the error propagates. In the final no-tools call it propagates too, never followed by the canned `stopped` text |
 
 Back to [agent core](index.md).

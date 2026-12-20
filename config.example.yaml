@@ -6,6 +6,7 @@ flags:
   movies: false
   local_models: false
   open_signup: false  # off: only the first account can sign up
+  streaming: false  # chat replies appear as the model writes them (F-009)
 ui_hosts: []  # extra Host names the UI accepts, e.g. a tailscale hostname
 daily_model_calls: 500  # per account per day: chat, loops and intake together
 models:

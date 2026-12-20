@@ -3,9 +3,11 @@
 import logging
 import os
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from decimal import Decimal
+from types import SimpleNamespace
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import openai
 
@@ -116,8 +118,14 @@ class OpenAICompatAdapter:
         )
 
     def complete(
-        self, messages: list[dict], tools: list[dict], tool_choice: str | None = None
+        self,
+        messages: list[dict],
+        tools: list[dict],
+        tool_choice: str | None = None,
+        on_text: Callable[[str], None] | None = None,
     ) -> Reply:
+        """With `on_text`, the reply streams: each piece of answer text goes to it as it arrives,
+        and the whole Reply is still returned. Retries only happen before the first piece."""
         if self.cache:
             messages = [_cached(m) if m.get("role") == "system" else m for m in messages]
         caps = self.capabilities(self.model)
@@ -158,12 +166,28 @@ class OpenAICompatAdapter:
             kwargs["extra_body"] = extra
         if self.effort_refused:
             kwargs.pop("reasoning_effort", None)
+        sent = False  # text went to on_text: from now on a failure may not retry or restart
+        if on_text is not None:
+            kwargs["stream"] = True
+            kwargs["stream_options"] = {"include_usage": True}  # OpenAI and Ollama need asking
+
+            def emit(piece: str) -> None:
+                nonlocal sent
+                sent = True
+                on_text(piece)
+
+        def call():
+            resp = self.client.chat.completions.create(**kwargs)
+            return resp if on_text is None else _read_stream(resp, emit)
+
         stripped = False  # thinking blocks removed once, if the provider refuses them
         for attempt in range(self.max_tries):
             try:
-                resp = self.client.chat.completions.create(**kwargs)
+                resp = call()
                 break
             except openai.OpenAIError as e:
+                if sent:  # a restart would show the text twice
+                    raise AdapterError(f"model stream failed: {type(e).__name__}") from None
                 if (
                     getattr(e, "code", None) in NO_CREDITS
                     or getattr(e, "type", None) == "insufficient_quota"
@@ -179,9 +203,13 @@ class OpenAICompatAdapter:
                     kwargs.pop("reasoning_effort")
                     self.effort_refused = True
                     try:
-                        resp = self.client.chat.completions.create(**kwargs)
+                        resp = call()
                         break
                     except openai.OpenAIError as again:
+                        if sent:
+                            raise AdapterError(
+                                f"model stream failed: {type(again).__name__}"
+                            ) from None
                         e, param = again, getattr(again, "param", None)
                 if (
                     isinstance(e, openai.BadRequestError)
@@ -195,9 +223,13 @@ class OpenAICompatAdapter:
                         for m in kwargs["messages"]
                     ]
                     try:
-                        resp = self.client.chat.completions.create(**kwargs)
+                        resp = call()
                         break
                     except openai.OpenAIError as again:
+                        if sent:
+                            raise AdapterError(
+                                f"model stream failed: {type(again).__name__}"
+                            ) from None
                         e, param = again, getattr(again, "param", None)
                 if not _retryable(e):
                     # type name and field name only: provider messages can echo headers or keys
@@ -248,10 +280,89 @@ class OpenAICompatAdapter:
         return answered
 
 
+def _read_stream(stream: Iterable, emit: Callable[[str], None]):
+    """Join a streamed reply into the shape of a whole one, so the code after the call reads both
+    the same way. Text pieces go to `emit` as they arrive. Tool calls arrive in pieces keyed by
+    `index`: id and name once, arguments in parts."""
+    try:
+        return _join_stream(stream, emit)
+    finally:  # a stream left open holds its connection until garbage collection
+        close = getattr(stream, "close", None)
+        if close:
+            close()
+
+
+def _join_stream(stream: Iterable, emit: Callable[[str], None]):
+    text: list[str] = []
+    calls: dict[int, dict] = {}
+    details: list[dict] = []
+    usage = finish = None
+    model = ""
+    for chunk in stream:
+        model = model or (getattr(chunk, "model", "") or "")
+        if getattr(chunk, "usage", None) is not None:
+            usage = chunk.usage  # OpenRouter sends it on its own chunk at the end
+        for choice in getattr(chunk, "choices", None) or []:
+            finish = getattr(choice, "finish_reason", None) or finish
+            delta = getattr(choice, "delta", None)
+            if delta is None:
+                continue
+            piece = getattr(delta, "content", None)
+            if piece:
+                text.append(piece)
+                emit(piece)
+            for c in getattr(delta, "tool_calls", None) or []:
+                slot = calls.setdefault(c.index, {"id": None, "name": None, "arguments": ""})
+                fn = getattr(c, "function", None)
+                slot["id"] = slot["id"] or getattr(c, "id", None)
+                slot["name"] = slot["name"] or getattr(fn, "name", None)
+                slot["arguments"] += getattr(fn, "arguments", None) or ""
+            got = getattr(delta, "reasoning_details", None)
+            if got is None:
+                got = (getattr(delta, "model_extra", None) or {}).get("reasoning_details")
+            details.extend(got or [])
+    if finish == "error":  # OpenRouter's mid-stream error, if the SDK did not raise on it
+        raise AdapterError("model stream reported an error")
+    # some servers stream tool calls without an id; the result message needs one to point at
+    tool_calls = [
+        SimpleNamespace(
+            id=c["id"] or f"call_{i}_{uuid4().hex[:8]}",
+            function=SimpleNamespace(name=c["name"], arguments=c["arguments"]),
+        )
+        for i, c in sorted(calls.items())
+    ]
+    message = SimpleNamespace(
+        content="".join(text) if text else None, tool_calls=tool_calls or None,
+        reasoning_details=_join_details(details),
+    )  # fmt: skip
+    choice = SimpleNamespace(message=message, finish_reason=finish)
+    return SimpleNamespace(choices=[choice], usage=usage, model=model)
+
+
+def _join_details(pieces: list[dict]) -> list[dict] | None:
+    """Thinking blocks stream in pieces. Pieces with the same index and type are one block:
+    its text, summary and data are joined in order, and any other field takes the last value
+    that is not null. The result has the shape a whole reply returns, in first-seen order."""
+    blocks: dict[tuple, dict] = {}
+    for p in pieces:
+        if not isinstance(p, dict):
+            p = p.model_dump() if hasattr(p, "model_dump") else dict(vars(p))
+        key = (p.get("index"), p.get("type"))
+        block = blocks.setdefault(key, {})
+        for k, v in p.items():
+            if k in ("text", "summary", "data") and isinstance(v, str):
+                block[k] = (block.get(k) or "") + v
+            elif v is not None or k not in block:
+                block[k] = v
+    return list(blocks.values()) or None
+
+
 def _field_name(param) -> bool:
     """A request field name like reasoning_effort or messages[2].content, never free text."""
-    return isinstance(param, str) and 0 < len(param) <= 64 and all(
-        c.isalnum() or c in "_.[]" for c in param
+    return (
+        isinstance(param, str)
+        and 0 < len(param) <= 64
+        and all(c.isalnum() or c in "_.[]" for c in param)
     )
 
 

@@ -5,6 +5,7 @@ from .loop import (
     MAX_CALLS_PER_STEP,
     MAX_STEPS,
     MEMORY_BLOCKED,
+    REPLY_STOPPED,
     STEP_SKIPPED,
     Event,
     Session,
@@ -21,6 +22,7 @@ from .types import (
     ToolCall,
     ToolInfo,
     Usage,
+    call_inner,
 )
 
 __all__ = [
@@ -30,6 +32,7 @@ __all__ = [
     "MAX_CALLS_PER_STEP",
     "MAX_STEPS",
     "MEMORY_BLOCKED",
+    "REPLY_STOPPED",
     "SOMETHING_WENT_WRONG",
     "STEP_SKIPPED",
     "Adapter",
@@ -43,5 +46,6 @@ __all__ = [
     "ToolCall",
     "ToolInfo",
     "Usage",
+    "call_inner",
     "run_loop",
 ]

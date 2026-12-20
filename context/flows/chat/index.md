@@ -19,7 +19,7 @@ sequenceDiagram
 
 ## Worked example
 
-The person types "relabel account A-01". The model calls `profile_propose_change`; the loop emits an `approval` frame with the diff. The loop thread blocks in `ApprovalBroker.wait`. They tap Yes, the browser posts the answer, the thread resumes, `apply()` commits to the data repo, the model writes its answer, and the stream ends with `done`. Each tool result also writes one row to the activity log.
+"relabel account A-01": the model calls `profile_propose_change`, and the loop emits an `approval` frame with the diff and blocks in `ApprovalBroker.wait`. A tap on Yes posts the answer; `apply()` commits to the data repo, the model answers, and the stream ends with `done`. Each tool result also writes one activity row.
 
 
 ## The Ka entity and the composer
@@ -41,13 +41,14 @@ The request body's other fields and how the page uses them (voice, attachments, 
 ## Why this way
 
 - **Loop unchanged.** The loop's `approve` callback is synchronous, so the web layer blocks a worker thread instead of changing the loop. Cost: one thread per running turn.
-- **Answer arrives whole.** Adapters do not stream tokens. The UI types the answer out; reduced-motion users get it instantly.
+- **Answer streams (flag `streaming`).** Text leaves the loop as `delta` events ([agent core: streaming](../agent-core/streaming.md)). `DeltaJoiner` joins them: at most one frame per 50 ms (`DELTA_EVERY`), sent when that time is up and before the next event. Browser side: [streaming.md](streaming.md).
 - **Message saved first, in one transaction.** `Db.start_turn` (`begin immediate`) creates the chat if new, stores the picked model and effort, saves the user message with the browser's `client_id`, links its files and adds a `turns` row; any refusal rolls all of it back. The worker only adds the reply and deletes the row in `finally` (`end_turn`). Before 17 Dec (KA-049) these were separate steps: a refused file left an empty chat, a failure left files with no message, and the busy check lived in server memory, lost on restart. This is the pattern of idempotency keys (Stripe), client message ids (Slack, Matrix) and chat apps that store the message on arrival. A turn queue with workers was rejected: one process is the deployment, and it overlaps streaming (F-007).
 - **No retry on stream errors yet.** `client_id` makes a resend safe (the server refuses a repeat), but no retry UI exists.
 
 
 ## More
 
+- [Streaming reply](streaming.md): one arriving item, words paced, blocks rendered once, half-written Markdown held back.
 - [Private chats](private.md): which tools mark a chat private and what that stops from leaving Ka.
 - [Failure cases](failures.md): every refusal and error with what the person sees.
 
