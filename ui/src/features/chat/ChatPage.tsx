@@ -10,7 +10,7 @@ import { ApprovalCard } from './ApprovalCard'
 import { SentAttachments } from './AttachmentChips'
 import { attachWhileDictating, filesFrom, MAX_ATTACHMENTS, useAttachments, useClearOnChatChange, useHeldDictation } from './attachments'
 import { Composer } from './Composer'
-import { followGrowth, nearBottom } from './follow'
+import { createFollower, type Follower } from './follow'
 import { emptyState, HEADLINE } from './emptyState'
 import { Feedback } from './Feedback'
 import { ReplyActions } from './ReplyActions'
@@ -78,9 +78,7 @@ export function ChatPage() {
   const abort = useRef<AbortController | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const thread = useRef<HTMLDivElement>(null)
-  const following = useRef(true)
-  const jump = useRef(true) // a freshly loaded chat opens at its end with no glide
-  const lastTop = useRef(0)
+  const follower = useRef<Follower | null>(null) // the one owner of the thread's scroll position
   const [replied, setReplied] = useState(false) // the status line says it once per answer
   const loaded = useRef<string | null>(null) // conversation the screen currently shows
   const [typing, setTyping] = useState(false) // composer focused on the empty home: the entity becomes its border
@@ -103,8 +101,7 @@ export function ChatPage() {
           const kept = { model: c.model, effort: c.effort }
           setStored(kept)
           setChoice(kept)
-          following.current = jump.current = true
-          lastTop.current = 0
+          follower.current?.pin() // a freshly loaded chat opens at its end
           dispatch({ type: 'load', conversationId: chatId, items, notice })
         },
         () => {
@@ -131,24 +128,21 @@ export function ChatPage() {
       setBase(0)
       setStored(NO_CHOICE)
       setChoice(NO_CHOICE)
-      following.current = jump.current = true
-      lastTop.current = 0
+      follower.current?.pin()
       return dispatch({ type: 'load', conversationId: null, items: [] })
     }
     return openChat(id)
   }, [id, openChat])
 
   // Follow the stream only while the reader is at the end; scrolling up to read stops it.
-  const toEnd = useCallback(() => {
-    const el = scroller.current
-    if (!el || !following.current) return
-    el.scrollTo({ top: el.scrollHeight, behavior: jump.current ? 'auto' : 'smooth' })
-    jump.current = false
-  }, [])
-  useEffect(() => toEnd(), [state.items, state.phase, toEnd])
   useEffect(() => {
     if (!scroller.current || !thread.current) return
-    return followGrowth(scroller.current, thread.current, () => following.current)
+    const f = createFollower(scroller.current, thread.current)
+    follower.current = f
+    return () => {
+      f.stop()
+      follower.current = null
+    }
   }, [])
 
   const tooMany = useCallback(
@@ -178,7 +172,7 @@ export function ChatPage() {
   const takeHeld = useRef<() => string | null>(() => null)
   const send = useCallback(
     (typed: string) => {
-      following.current = true
+      follower.current?.pin()
       // spoken words still waiting for uploads go with this message, not after it as a second send
       const waiting = takeHeld.current()
       const text = waiting ? (typed ? `${waiting} ${typed}` : waiting) : typed
@@ -361,17 +355,7 @@ export function ChatPage() {
       <div
         className="msgs"
         ref={scroller}
-        // a new row opens from 0px, so scroll again once it has its full height
-        onScroll={(e) => {
-          const el = e.currentTarget
-          // only an upward move unfollows: a smooth scroll in flight passes through mid positions
-          if (el.scrollTop < lastTop.current - 2) following.current = nearBottom(el)
-          else if (nearBottom(el)) following.current = true
-          lastTop.current = el.scrollTop
-        }}
-        onAnimationEnd={(e) => {
-          if ((e.target as HTMLElement).classList.contains('reveal')) toEnd()
-        }}
+        onScroll={() => follower.current?.onScroll()}
       >
         <div className="thread" ref={thread}>
           {rows.map((r) =>

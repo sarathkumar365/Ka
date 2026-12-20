@@ -19,6 +19,7 @@ With the flag off the `answer` arrives whole and shows at once. The fake typing 
 - **Blocks rendered once.** `Markdown.tsx` splits the text at blank lines outside code fences (`splitBlocks` in `blocks.ts`) and renders each block through a memoised `Block`. Only the last block re-renders while text arrives. The split is the same when done, so nothing reflows at the end.
 - **Half-written Markdown held back.** `settle` closes an unfinished `**`, `*` or `` ` ``, shows an unfinished link as its words, and draws an open code block or table as plain text (`.md-plain`) until it closes.
 - **No moving layout.** A reply row only fades in (`.fade`, opacity only); other new rows keep the height reveal. `text-wrap: pretty` applies only to a done reply (`.md[data-done]`), because re-balancing lines while text arrives moves lines already read. Copy, feedback and code copy buttons show only when `done`.
+- **One scroll owner.** `createFollower` (`follow.ts`) makes every scroll write, instant and once per frame, and only while the reader is at the end ([entity.md](entity.md)).
 - **Screen readers.** The reply has `aria-busy` while it arrives and no live region; the hidden status line says `S.replied` once.
 
 ## Why this way
