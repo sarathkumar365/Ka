@@ -91,6 +91,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-063 | Chat | Selects and text boxes had cut edges (feedback note, Settings, Loops form) | low | fixed |
 | KA-064 | Chat | Reply text flickers and jumps while it appears (priority) | high | open |
 | KA-065 | UI | Cards, rows and loading states looked different on every page | medium | fixed |
+| KA-066 | Chat | A long search turn hits the 10-call limit and ends with no answer (priority) | high | open |
 
 ## Buckets
 
@@ -1107,6 +1108,19 @@ desktop, and by the review after it.
   https://smashingmagazine.com/2026/05/designing-stable-interfaces-streaming-content/ ;
   https://ai-sdk.dev/docs/reference/ai-sdk-core/smooth-stream.md ;
   https://www.librechat.ai/docs/features/smooth_streaming
+
+### KA-066 A long search turn hits the 10-call limit and ends with no answer (priority)
+
+- **Bucket:** Chat (agent loop)
+- **Severity:** high
+- **Status:** open (priority)
+- **Evidence:** conversation `C-20261219-9f4739450e377b34`, messages 400-415. The owner asked for recent local coding models with benchmarks. The model searched 4 times (401), then asked for 4 page reads and 4 more searches in one reply (406). Calls 9 and 10 ran; calls 11 and 12 got `step limit reached` (413-414), and the turn ended with the canned text "Stopped after 10 tool calls without an answer" (415). Ten tool results were already in the history, but the model never got to read them and answer.
+- **Cause:** `server/agent/core/loop.py` counts single tool calls (`MAX_TOOL_CALLS = 10`), not model steps, so one wide parallel reply spends most of the budget. When the budget runs out, the loop stops at once and writes a canned message instead of giving the model one last call to answer from what it gathered.
+- **Direction for the fix:**
+  - Budget model steps (rounds of tool calls), not single calls, with a separate cap on calls in one reply, so parallel searches stay cheap.
+  - When the budget is spent, make one final model call with no tools offered and a short note that the tool budget is used, so the model answers from the results it has (the common "final answer step" pattern in agent frameworks).
+  - Keep a hard stop for runaway loops (a reply that still asks for tools on the final call gets the canned stop text).
+  - Update `context/flows/agent-core/` (summary, failure cases) in the same commit.
 
 ## Security
 
