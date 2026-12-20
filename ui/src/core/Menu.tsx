@@ -53,8 +53,7 @@ export function Menu({
     const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
     if (!step) return
     e.preventDefault()
-    // every button, so a Segmented row inside the menu (model picker) is reachable too: Tab closes
-    const items = [...(list.current?.querySelectorAll<HTMLElement>('button:not(:disabled)') ?? [])]
+    const items = [...(list.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])]
     const at = items.indexOf(document.activeElement as HTMLElement)
     items[(at + step + items.length) % items.length]?.focus()
   }
@@ -73,17 +72,20 @@ export function Menu({
   )
 }
 
-/** One action in a Menu. `checked` (even false) makes it a pick-one item with a check on the chosen one. */
+/** One action in a Menu. `checked` (even false) makes it a pick-one item with a check on the chosen one;
+ *  `keepOpen` leaves the menu open after it is chosen (a setting picked among others, like a thinking level). */
 export function MenuItem({
   icon,
   danger,
   checked,
+  keepOpen,
   onSelect,
   children,
 }: {
   icon?: IconName
   danger?: boolean
   checked?: boolean
+  keepOpen?: boolean
   onSelect: () => void
   children: ReactNode
 }) {
@@ -96,7 +98,7 @@ export function MenuItem({
       className={danger ? 'c-menu-item c-menu-danger' : 'c-menu-item'}
       onClick={() => {
         onSelect()
-        close()
+        if (!keepOpen) close()
       }}
     >
       {icon && <Icon name={icon} size={16} />}

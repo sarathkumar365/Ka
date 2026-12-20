@@ -3,21 +3,24 @@ import type { PendingAttachment } from './attachments'
 import type { AttachmentRef } from './state'
 import { S } from '../../lib/strings'
 
-/** Picked files above the composer (AttachmentChip): thumbnail or file Tile, name, upload state, remove. */
+/** Picked files above the composer (AttachmentChip): thumbnail or file icon, name, the error under it, upload state, remove. */
 export function PendingChips({ items, onRemove }: { items: PendingAttachment[]; onRemove: (key: string) => void }) {
   if (!items.length) return null
   return (
-    <div className="c-attchips" aria-label={S.attached}>
+    <div className="attchips" aria-label={S.attached}>
       {items.map((x) => (
-        <div key={x.key} className="c-attchip" data-state={x.error ? 'error' : x.ref ? 'ready' : 'uploading'} title={x.error ?? x.name}>
+        <div key={x.key} className="attchip" data-state={x.error ? 'error' : x.ref ? 'ready' : 'uploading'} title={x.error ?? x.name}>
           {x.previewUrl ? (
             <img src={x.previewUrl} alt="" />
           ) : (
-            <span className="c-attchip-file">
+            <span className="attchip-file">
               <Icon name="file" size={14} />
             </span>
           )}
-          <span className="c-attchip-name">{x.error ?? x.name}</span>
+          <span className="attchip-text">
+            <span className="attchip-name">{x.name}</span>
+            {x.error && <span className="attchip-error">{x.error}</span>}
+          </span>
           <IconButton size="sm" icon="close" label={S.remove(x.name)} onClick={() => onRemove(x.key)} />
         </div>
       ))}

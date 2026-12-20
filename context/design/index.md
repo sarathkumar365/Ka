@@ -60,7 +60,7 @@ Each core export has a block marked `data-component="Name"`. `ui/src/core/sheet.
 | `EmptyState` | Tile, title, line in a card; `tabIndex={-1}` for focus. |
 | `PageHeader`, `Section` | Title, line, action; a titled group. |
 | `SettingRow` | A line in a list Card; `to` makes it a link with a chevron. |
-| `Menu`, `MenuItem`, `MenuSeparator` | Caller draws the trigger. Closes on Escape, outside click, Tab, a pick; focus returns. |
+| `Menu`, `MenuItem`, `MenuSeparator` | Caller draws the trigger. Closes on Escape, outside click, Tab, a pick (not a `keepOpen` item); focus returns. |
 | `Loading` | L3 Ring after `delayMs` (300), `role="status"`. |
 
 Visible text comes from `ui/src/lib/strings.ts`.

@@ -24,8 +24,8 @@ function codeLanguage(node: ReactNode): string {
 function CodeBlock({ children }: { children?: ReactNode }) {
   const { state, copy } = useCopy()
   return (
-    <div className="c-code">
-      <div className="c-code-bar">
+    <div className="codeblock">
+      <div className="codeblock-bar">
         <span>{codeLanguage(children)}</span>
         <IconButton
           size="sm"

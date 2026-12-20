@@ -72,8 +72,8 @@ const picker = (over: Partial<Parameters<typeof ModelPicker>[0]> = {}) => {
 test('the sheet offers Off only for a model that can turn thinking off', () => {
   const onChange = picker()
   fireEvent.click(screen.getByRole('button', { name: 'GPT-6.1 Terra · Thinking: medium' }))
-  expect(screen.getByRole('button', { name: 'Off' })).toBeTruthy()
-  fireEvent.click(screen.getByRole('button', { name: 'Off' }))
+  expect(screen.getByRole('menuitemradio', { name: 'Off' })).toBeTruthy()
+  fireEvent.click(screen.getByRole('menuitemradio', { name: 'Off' }))
   expect(onChange).toHaveBeenLastCalledWith({ model: terra.id, effort: 'none' })
   fireEvent.click(screen.getByRole('menuitemradio', { name: /Claude Opus 5/ }))
   expect(onChange).toHaveBeenLastCalledWith({ model: opus.id, effort: 'high' })
@@ -82,8 +82,8 @@ test('the sheet offers Off only for a model that can turn thinking off', () => {
 test('the sheet shows no Off for a model that cannot turn thinking off', () => {
   picker({ choice: { model: opus.id, effort: 'low' } })
   fireEvent.click(screen.getByRole('button', { name: 'Claude Opus 5 · Thinking: low' }))
-  expect(screen.getByRole('button', { name: 'low' })).toBeTruthy()
-  expect(screen.queryByRole('button', { name: 'Off' })).toBeNull()
+  expect(screen.getByRole('menuitemradio', { name: 'low' })).toBeTruthy()
+  expect(screen.queryByRole('menuitemradio', { name: 'Off' })).toBeNull()
 })
 
 test('a turn starting closes the sheet; it stays closed after the turn', () => {

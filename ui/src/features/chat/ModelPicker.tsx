@@ -1,5 +1,5 @@
 import type { ModelList } from '../../lib/api'
-import { Icon, Menu, MenuItem, MenuSeparator, Segmented } from '../../core'
+import { Icon, Menu, MenuItem, MenuSeparator } from '../../core'
 import { chipLabel, effortLabel, pickModel, shown, type Choice } from './modelChoice'
 import { S } from '../../lib/strings'
 
@@ -63,14 +63,23 @@ export function ModelPicker({
         {picked && efforts.length > 0 && (
           <>
             <MenuSeparator />
-            <div className="model-thinking">
-              <span className="c-meta">{S.picker.thinking}</span>
-              <Segmented
-                label={S.picker.thinking}
-                options={efforts.map((e) => ({ value: e, label: effortLabel(e) }))}
-                value={now.effort}
-                onChange={(e) => onChange({ model: picked.id, effort: e })}
-              />
+            {/* pick-one items in a labelled group, so arrow keys reach them and the menu stays open */}
+            <div className="model-thinking" role="group" aria-label={S.picker.thinking}>
+              <span className="c-meta" aria-hidden="true">
+                {S.picker.thinking}
+              </span>
+              <div className="model-levels">
+                {efforts.map((e) => (
+                  <MenuItem
+                    key={e}
+                    checked={e === now.effort}
+                    keepOpen
+                    onSelect={() => onChange({ model: picked.id, effort: e })}
+                  >
+                    {effortLabel(e)}
+                  </MenuItem>
+                ))}
+              </div>
             </div>
           </>
         )}

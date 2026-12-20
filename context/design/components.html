@@ -314,14 +314,16 @@ svg.ic { flex: none; }
 .decision { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; color: var(--t3); }
 .decision span { color: var(--t1); }
 .decision[data-decision="yes"] { color: var(--sage); }
-.c-code { margin: 0 0 12px; border-radius: var(--r-ctl); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
-.c-code pre { margin: 0; padding: 12px 14px; font: 13.5px/1.6 ui-monospace, Menlo, monospace; overflow-x: auto; }
-.c-code [role="alert"] { display: block; padding: 0 14px 8px; color: var(--t3); font-size: 13px; }
-.c-code-bar { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 4px 14px; font-size: 12.5px; color: var(--t3); border-bottom: 1px solid var(--line); }
-.c-attchip { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 36px; max-width: 220px; padding: 0 2px 0 6px; border-radius: var(--r-tile); background: var(--surf2); font-size: 13.5px; }
-.c-attchip img, .c-attchip-file { width: 24px; height: 24px; flex: none; border-radius: 6px; object-fit: cover; }
-.c-attchip-file { display: grid; place-items: center; background: var(--surf); color: var(--t2); }
-.c-attchip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.codeblock { margin: 0 0 12px; border-radius: var(--r-ctl); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.codeblock pre { margin: 0; padding: 12px 14px; font: 13.5px/1.6 ui-monospace, Menlo, monospace; overflow-x: auto; }
+.codeblock [role="alert"] { display: block; padding: 0 14px 8px; color: var(--t3); font-size: 13px; }
+.codeblock-bar { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 4px 14px; font-size: 12.5px; color: var(--t3); border-bottom: 1px solid var(--line); }
+.attchip { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 36px; max-width: 220px; padding: 0 2px 0 6px; border-radius: var(--r-tile); background: var(--surf2); font-size: 13.5px; }
+.attchip img, .attchip-file { width: 24px; height: 24px; flex: none; border-radius: 6px; object-fit: cover; }
+.attchip-file { display: grid; place-items: center; background: var(--surf); color: var(--t2); }
+.attchip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.attchip-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.attchip-error { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--err); }
 .model-chip { max-width: 100%; height: 30px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--t2); font-size: 13px; white-space: nowrap; transition: background-color 150ms ease, opacity 200ms ease; }
 .model-chip:hover, .model-chip[aria-expanded="true"] { background: color-mix(in srgb, var(--t1) 6%, transparent); color: var(--t1); }
 .model-chip-name { overflow: hidden; text-overflow: ellipsis; }
@@ -332,7 +334,7 @@ svg.ic { flex: none; }
 .composer-demo { display: flex; align-items: center; gap: 4px; padding: 10px 10px 10px 16px; border-radius: var(--r-card); background: var(--raise); box-shadow: var(--sh-card); }
 .composer-demo .ph { flex: 1; color: var(--t3); }
 .composer-demo .send { background: var(--lapis-btn); color: #fff; }
-.att .thumb, .c-attchip .thumb { width: 24px; height: 24px; border-radius: 6px; background: linear-gradient(135deg, #6c7a9a, #3c4660); }
+.att .thumb, .attchip .thumb { width: 24px; height: 24px; border-radius: 6px; background: linear-gradient(135deg, #6c7a9a, #3c4660); }
 .swatch { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--t3); }
 .swatch i { width: 64px; height: 44px; border-radius: var(--r-tile); box-shadow: inset 0 0 0 1px var(--line); }
 .rsample { width: 64px; height: 44px; background: var(--surf2); }
@@ -480,7 +482,7 @@ svg.ic { flex: none; }
   <div class="stack" data-component="Chip"><div class="tag">Chip · grey, lapis, sage, err · dot</div>
     <div class="row wrap"><span class="c-chip c-chip-sage"><span class="c-chip-dot"></span>Active</span><span class="c-chip c-chip-grey"><span class="c-chip-dot"></span>Paused</span><span class="c-chip c-chip-err"><span class="c-chip-dot"></span>Failed</span><span class="c-chip c-chip-lapis">Shadow mode</span><span class="c-chip c-chip-grey">Built in</span></div>
     <div class="tag">AttachmentChip (chat, styles.css)</div>
-    <div class="row wrap"><span class="c-attchip"><span class="thumb"></span><span class="c-attchip-name">receipt.jpg</span><button class="c-iconbtn c-iconbtn-sm" aria-label="Remove receipt.jpg"><svg class="ic" width="16" height="16"><use href="#i-close"/></svg></button></span><span class="c-attchip"><span class="c-attchip-file"><svg class="ic" width="14" height="14"><use href="#i-file"/></svg></span><span class="c-attchip-name">statement.pdf</span><button class="c-iconbtn c-iconbtn-sm" aria-label="Remove statement.pdf"><svg class="ic" width="16" height="16"><use href="#i-close"/></svg></button></span></div>
+    <div class="row wrap"><span class="attchip"><span class="thumb"></span><span class="attchip-name">receipt.jpg</span><button class="c-iconbtn c-iconbtn-sm" aria-label="Remove receipt.jpg"><svg class="ic" width="16" height="16"><use href="#i-close"/></svg></button></span><span class="attchip"><span class="attchip-file"><svg class="ic" width="14" height="14"><use href="#i-file"/></svg></span><span class="attchip-name">statement.pdf</span><button class="c-iconbtn c-iconbtn-sm" aria-label="Remove statement.pdf"><svg class="ic" width="16" height="16"><use href="#i-close"/></svg></button></span></div>
   </div>
 </div>
 
@@ -547,7 +549,7 @@ svg.ic { flex: none; }
   <div class="stack" data-component="Menu"><div class="tag">Menu · ⋯ on a loop (open; it renders nothing when closed)</div>
     <div class="c-menu-wrap" style="min-height:190px"><div class="c-menu" role="menu" aria-label="Task actions" style="position:static"><button class="c-menu-item" role="menuitem" tabindex="-1"><svg class="ic" width="16" height="16"><use href="#i-pause"/></svg><span class="c-grow">Pause</span></button><button class="c-menu-item" role="menuitem" tabindex="-1"><svg class="ic" width="16" height="16"><use href="#i-check"/></svg><span class="c-grow">Allow direct writes</span></button><button class="c-menu-item" role="menuitem" tabindex="-1"><svg class="ic" width="16" height="16"><use href="#i-list"/></svg><span class="c-grow">Show runs</span></button><hr class="c-menu-sep"><button class="c-menu-item c-menu-danger" role="menuitem" tabindex="-1"><svg class="ic" width="16" height="16"><use href="#i-trash"/></svg><span class="c-grow">Delete</span></button></div></div>
   </div>
-  <div class="stack" data-component="MenuItem"><div class="tag">MenuItem · icon, danger, checked (model picker)</div>
+  <div class="stack" data-component="MenuItem"><div class="tag">MenuItem · icon, danger, checked (model picker), keepOpen (thinking levels: chosen without closing)</div>
     <div class="c-menu-wrap"><div class="c-menu" role="menu" aria-label="Model" style="position:static"><button class="c-menu-item" role="menuitemradio" aria-checked="true" tabindex="-1"><span class="c-grow">Model A</span><svg class="ic" width="16" height="16"><use href="#i-check"/></svg></button><button class="c-menu-item" role="menuitemradio" aria-checked="false" tabindex="-1"><span class="c-grow">Model B</span></button><hr class="c-menu-sep"><div class="row" style="padding:4px 10px 6px"><span class="c-meta c-grow">Thinking</span><div class="c-seg" role="group" aria-label="Thinking"><button type="button" aria-pressed="false">Low</button><button type="button" aria-pressed="true">Med</button><button type="button" aria-pressed="false">High</button></div></div></div></div>
   </div>
   <div class="stack" data-component="MenuSeparator"><div class="tag">MenuSeparator · a hairline between groups (above Delete in the first menu)</div><div class="c-menu-wrap"><div class="c-menu" role="menu" aria-label="Separator sample" style="position:static"><button class="c-menu-item" role="menuitem" tabindex="-1"><span class="c-grow">Pause</span></button><hr class="c-menu-sep"><button class="c-menu-item c-menu-danger" role="menuitem" tabindex="-1"><span class="c-grow">Delete</span></button></div></div></div>
@@ -577,7 +579,7 @@ svg.ic { flex: none; }
     <div class="decision" data-decision="no"><svg class="ic" width="16" height="16"><use href="#i-dash"/></svg><span>Left as it was.</span></div>
   </div>
   <div class="stack"><div class="tag">CodeBlock · language from the fence, else "code"</div>
-    <div class="c-code"><div class="c-code-bar"><span>python</span><button class="c-iconbtn c-iconbtn-sm" aria-label="Copy code"><svg class="ic" width="16" height="16"><use href="#i-copy"/></svg></button></div><pre>total = sum(r.amount for r in rows)
+    <div class="codeblock"><div class="codeblock-bar"><span>python</span><button class="c-iconbtn c-iconbtn-sm" aria-label="Copy code"><svg class="ic" width="16" height="16"><use href="#i-copy"/></svg></button></div><pre>total = sum(r.amount for r in rows)
 print(total)</pre></div>
     <div class="tag">Composer · ModelChip (no ring and no status here while Ka works)</div>
     <div><button class="model-chip"><span class="model-chip-name">Model A</span><span class="model-chip-effort">Medium</span><svg class="ic" width="14" height="14"><use href="#i-chevronDown"/></svg></button></div>
