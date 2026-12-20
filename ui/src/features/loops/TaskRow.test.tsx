@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { expect, test } from 'vitest'
-import type { LoopTask } from '../../lib/api'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { expect, test, vi } from 'vitest'
+import { api, type LoopTask } from '../../lib/api'
 import { TaskRow } from './TaskRow'
 
 const task = (over: Partial<LoopTask>): LoopTask =>
@@ -26,4 +26,15 @@ test('a built-in task has no Delete in its menu; a made task does', () => {
   renderRow(task({ name: 'Job digest' }))
   fireEvent.click(screen.getByRole('button', { name: 'Job digest actions' }))
   expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy()
+})
+
+test('Hide runs closes the panel even while an error shows', async () => {
+  vi.spyOn(api, 'updateLoop').mockRejectedValue(new Error('boom'))
+  renderRow(task({ name: 'Job digest' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Job digest actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Pause' }))
+  await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy())
+  fireEvent.click(screen.getByRole('button', { name: 'Job digest actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Hide runs' }))
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
 })

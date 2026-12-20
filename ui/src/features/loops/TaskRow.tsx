@@ -11,10 +11,20 @@ export function TaskRow({ t, now }: { t: LoopTask; now: Date }) {
   const T = S.loops
   const [open, setOpen] = useState(false)
   const running = runningId === t.id
-  const error = update.error ?? run.error ?? remove.error
+  // The newest failure of the three actions; hiding the panel clears them all so Hide runs always works.
+  const failed = [update, run, remove].filter((m) => m.error).sort((a, b) => b.submittedAt - a.submittedAt)[0]
+  const error = failed?.error
   const shown = open || !!error
   const active = t.status === 'active'
   const mutating = update.isPending || remove.isPending || run.isPending
+  const hideOrShow = () => {
+    if (shown) {
+      update.reset()
+      run.reset()
+      remove.reset()
+    }
+    setOpen(!shown)
+  }
   const toggleMode = () => {
     const next = t.mode === 'shadow' ? 'direct' : 'shadow'
     if (next === 'direct' && !window.confirm(T.confirmDirect)) return
@@ -51,7 +61,7 @@ export function TaskRow({ t, now }: { t: LoopTask; now: Date }) {
           <MenuItem icon={t.mode === 'shadow' ? 'edit' : 'inbox'} onSelect={toggleMode}>
             {t.mode === 'shadow' ? T.allowDirect : T.backToShadow}
           </MenuItem>
-          <MenuItem icon="list" onSelect={() => setOpen(!shown)}>
+          <MenuItem icon="list" onSelect={hideOrShow}>
             {shown ? T.hideRuns : T.showRuns}
           </MenuItem>
           {t.kind !== 'builtin' && (

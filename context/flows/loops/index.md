@@ -27,7 +27,7 @@ A task Ka or the person creates (`loops_schedule_task`, risky, approved in chat;
 
 ## Limits and switches
 
-Each run has hard limits (300 s, 20 model calls, 30 tool calls, $0.50), and each account at most 10 active agent loops with one run at a time, on the scheduler's own `loops` workers. **Run now** returns 202 and the screen polls the runs.  See [limits.md](limits.md).
+Each run has hard limits (300 s, 20 model calls, 30 tool calls, $0.50), and each account at most 10 active agent loops with one run at a time, on the scheduler's own `loops` workers. **Run now** returns 202 and the screen polls the runs. Details, the stop switch and the watchdog: [limits.md](limits.md).
 
 ## Routes
 
@@ -51,6 +51,6 @@ All need a session.
 
 A body that raises, a limit hit, the stop switch and bad triggers: see [limits.md](limits.md#failure-cases).
 
-**UI.** `/loops` (`ui/src/features/loops/*`) lists compact rows (`TaskRow`: trigger, next and last run, Active and Shadow chips, Run with a busy ring, a ⋯ menu). The menu pauses, switches shadow/direct (confirm before direct), shows runs with the approval counts and the could-go-direct hint (five approvals, no rejections), and deletes (confirm; not built-ins). New task opens `NewTaskForm`. Settings has the Pause all loops switch. Pending shows `tool_write` and `alert` cards (`ui/src/features/pending/LoopCards.tsx`); see `flows/pending.md`.
+**UI.** `/loops` (`ui/src/features/loops/*`, from the Sidebar and Settings) lists compact rows (`TaskRow`: trigger, next and last run, Active and Shadow chips, Run with a busy ring, a ⋯ menu). The menu pauses, switches shadow/direct (confirm before direct), shows runs with the approval counts and the could-go-direct hint (five approvals, no rejections), and deletes (confirm; not built-ins). New task opens `NewTaskForm`. Settings has the Pause all loops switch; Pending shows `tool_write` and `alert` cards (`ui/src/features/pending/LoopCards.tsx`); see `flows/pending.md`.
 
 Source: `ui/src/features/loops/*`, `ui/src/features/pending/LoopCards.tsx`, `server/loops/*`, `server/api/loops.py`, `server/toolkits/core/schedule.py`, `server/memory/pending.py`, `server/api/app.py`, `server/cli.py`

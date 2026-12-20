@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Button, EmptyState, Loading, PageHeader } from '../../core'
+import { Button, EmptyState, Loading, Notice, PageHeader } from '../../core'
+import { errorText } from '../../lib/api'
 import { S } from '../../lib/strings'
 import { NewTaskForm } from './NewTaskForm'
 import { TaskRow } from './TaskRow'
@@ -24,7 +25,8 @@ export function LoopsPage() {
       />
       {adding && <NewTaskForm onDone={() => setAdding(false)} />}
       {list.isLoading && <Loading label={T.loading} />}
-      {!list.isLoading && tasks.length === 0 && <EmptyState icon="loop" tone="grey" title={T.emptyTitle} body={T.emptyBody} />}
+      {list.error && <Notice tone="error">{errorText(list.error)}</Notice>}
+      {!list.isLoading && !list.error && tasks.length === 0 && <EmptyState icon="loop" tone="grey" title={T.emptyTitle} body={T.emptyBody} />}
       {tasks.length > 0 && (
         <div className="tasks">
           {tasks.map((t) => (

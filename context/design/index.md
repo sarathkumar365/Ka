@@ -41,7 +41,7 @@ Each core export has a block marked `data-component="Name"`. `ui/src/core/sheet.
 |---|---|
 | `Button` | Kinds primary, secondary (default), outline, quiet, danger; md or sm; icon; busy (L2). |
 | `ButtonLink` | A router link styled as a Button. |
-| `IconButton` | Icon-only, `aria-label`; `pressed` toggles; `badge` adds a CountBadge. |
+| `IconButton` | Icon-only, `aria-label`; `pressed` toggles; `badge` adds a CountBadge; native props and ref pass through. |
 | `CountBadge` | Small count; always rendered, scales in above 0. |
 | `Icon` | One icon by name (`ICON_NAMES`, `IconName`). |
 | `Ring` | The loading mark; 16 default, 28 in chat; still under reduced motion. |
