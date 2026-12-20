@@ -30,7 +30,7 @@
 .c-side-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; scrollbar-color: var(--surf2) transparent; }
 .c-side-group { padding: 12px 10px 4px; font-size: 12.5px; color: var(--t3); }
 .c-nav {
-  flex: none; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 10px;
+  flex: none; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: var(--r-tile);
   color: var(--t2); font-size: 15px; text-decoration: none;
 }
 .c-nav:hover { color: var(--t1); }
@@ -38,5 +38,5 @@
 .c-nav .ic { flex: none; }
 .c-nav .c-badge { position: static; margin-left: auto; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; }
 .c-nav .c-meta { margin-left: auto; padding-left: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.c-side-foot { flex: none; height: 46px; margin-top: 6px; border-radius: 0 0 10px 10px; box-shadow: 0 -1px 0 var(--line); }
+.c-side-foot { flex: none; height: 46px; margin-top: 6px; border-radius: 0 0 var(--r-tile) var(--r-tile); box-shadow: 0 -1px 0 var(--line); }
 .c-ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

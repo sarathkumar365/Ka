@@ -1,8 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { expect, test, vi } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { api, type LoopTask } from '../../lib/api'
 import { TaskRow } from './TaskRow'
+
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 const task = (over: Partial<LoopTask>): LoopTask =>
   ({
@@ -36,5 +41,16 @@ test('Hide runs closes the panel even while an error shows', async () => {
   await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy())
   fireEvent.click(screen.getByRole('button', { name: 'Job digest actions' }))
   fireEvent.click(screen.getByRole('menuitem', { name: 'Hide runs' }))
+  await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+})
+
+test('an older failure is dropped once a newer action succeeds', async () => {
+  vi.spyOn(api, 'updateLoop').mockRejectedValue(new Error('boom'))
+  vi.spyOn(api, 'runLoop').mockResolvedValue({ started: true })
+  renderRow(task({ name: 'Job digest' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Job digest actions' }))
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Pause' }))
+  await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy())
+  fireEvent.click(screen.getByRole('button', { name: 'Run' }))
   await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
 })

@@ -17,6 +17,7 @@
 |---|---|
 | Unknown tool name | "Used <name>." |
 | Provider error | an `error` row with the readable message |
+| The list cannot be fetched | an error Notice with the readable text, not "Nothing yet." |
 
 Source: `server/api/{activity,describe}.py`, `server/store/db.py`, `ui/src/features/activity/*`
 

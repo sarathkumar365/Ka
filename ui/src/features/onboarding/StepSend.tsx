@@ -180,6 +180,8 @@ export function StepSend({
   const provider = providerName(settings?.models.chat?.provider)
   const b = draft.basics
   const memory = toItems(draft.memory)
+  const SS = S.onboarding.sendStep
+  const none = S.onboarding.none
 
   if (stage)
     return (
@@ -191,7 +193,7 @@ export function StepSend({
           </span>
         </div>
         <div className={`ringcaption${showDone ? ' out' : ''}`} aria-live="polite">
-          {phase === 'done' ? 'Finishing up' : job?.step || 'Sending'}…
+          {phase === 'done' ? S.onboarding.finishing : job?.step || S.onboarding.sending}…
         </div>
         <div className={`summarygroup${showDone ? ' in' : ''}`} aria-live="polite">
           {showDone && r && (
@@ -199,7 +201,7 @@ export function StepSend({
               <p className="lead">
                 {summaryLine({ cards: r.cards ?? 0, jobs: r.jobs ?? 0, highlights: r.highlights ?? 0, memories: r.memories ?? 0 })}
               </p>
-              {[...(r.warnings ?? []), ...(r.skipped ?? []).map((s) => `Skipped: ${s}`)].map((w, i) => (
+              {[...(r.warnings ?? []), ...(r.skipped ?? []).map((s) => S.onboarding.skipped(s))].map((w, i) => (
                 <div key={`${i}-${w}`} className="sub">
                   {w}
                 </div>
@@ -216,14 +218,20 @@ export function StepSend({
     )
   return (
     <div key="form" className={`step${leaving ? ' leaving' : ''}`}>
-      <h1>Send it to Ka</h1>
-      <p className="lead">Ka reads everything in one go and puts what it finds in Pending. Nothing is saved until you approve it.</p>
+      <h1>{SS.title}</h1>
+      <p className="lead">{SS.lead}</p>
       <ul className="lines">
-        <li>Basics: {[b.name, b.where, b.role].filter((v) => v.trim()).join(', ') || 'none'}</li>
-        <li>Documents: {draft.files.map((f) => f.name).join(', ') || 'none'}</li>
-        <li>Memory from: {memory.map((m) => m.source).join(', ') || 'none'}</li>
+        <li>
+          {SS.basics}: {[b.name, b.where, b.role].filter((v) => v.trim()).join(', ') || none}
+        </li>
+        <li>
+          {SS.documents}: {draft.files.map((f) => f.name).join(', ') || none}
+        </li>
+        <li>
+          {SS.memoryFrom}: {memory.map((m) => m.source).join(', ') || none}
+        </li>
       </ul>
-      <div className="sub">Ka sends this to {provider} to read it.</div>
+      <div className="sub">{SS.to(provider)}</div>
       {phase === 'failed' && (
         <Notice tone="error">{send.isError ? errorText(send.error) : job?.message}</Notice>
       )}

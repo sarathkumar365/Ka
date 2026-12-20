@@ -13,7 +13,7 @@ export function Progress({ current }: { current: number }) {
         ))}
       </div>
       <div className="steplabel" aria-live="polite">
-        Step {current + 1} of {STEPS.length}
+        {S.auth.step(current + 1, STEPS.length)}
         <span className="vh">: {STEPS[current]}</span>
       </div>
     </div>
@@ -39,8 +39,8 @@ export function AuthFrame(props: {
     <div className="app">
       <header className="bar">
         <div className="row">
-          <Link className="textbtn wordmark" to="/welcome" aria-label="Ka home">
-            Ka
+          <Link className="textbtn wordmark" to="/welcome" aria-label={S.auth.home}>
+            {S.auth.wordmark}
           </Link>
         </div>
       </header>

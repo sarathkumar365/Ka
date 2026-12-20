@@ -3,6 +3,7 @@ import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Field, Input } from '../../core'
 import { api, errorText, keys } from '../../lib/api'
+import { S } from '../../lib/strings'
 import { AuthFrame } from './AuthFrame'
 import { setupProblem } from './rules'
 
@@ -21,6 +22,7 @@ export function SignupPage() {
     set(e.target.value)
     setError(null)
   }
+  const T = S.auth.signup
   const mismatch = again !== '' && !password.startsWith(again)
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -40,17 +42,17 @@ export function SignupPage() {
   }
   return (
     <AuthFrame
-      label="Create your account"
-      title="Welcome to Ka"
-      lead="First, an account. It keeps your data private and lets you sign in from your phone too."
+      label={T.label}
+      title={T.title}
+      lead={T.lead}
       step={0}
       error={error}
       busy={busy}
-      submit="Create account"
+      submit={T.submit}
       onSubmit={submit}
-      switchTo={{ prompt: 'Already have an account?', label: 'Sign in', to: '/login' }}
+      switchTo={{ prompt: T.haveOne, label: T.signIn, to: '/login' }}
     >
-      <Field label="Username" hint="Letters, numbers, - or _, starting with a letter">
+      <Field label={S.auth.username} hint={T.usernameHint}>
         <Input
           autoComplete="username"
           autoCapitalize="none"
@@ -60,10 +62,10 @@ export function SignupPage() {
           onChange={edit((v) => setUsername(v.toLowerCase()))}
         />
       </Field>
-      <Field label="Password" hint={`${rules.min_password} characters or more`}>
+      <Field label={S.auth.password} hint={T.passwordHint(rules.min_password)}>
         <Input type="password" autoComplete="new-password" value={password} onChange={edit(setPassword)} />
       </Field>
-      <Field label="Password again" hint={mismatch ? 'Does not match yet' : undefined}>
+      <Field label={S.auth.passwordAgain} hint={mismatch ? T.mismatch : undefined}>
         <Input type="password" autoComplete="new-password" value={again} onChange={edit(setAgain)} />
       </Field>
     </AuthFrame>

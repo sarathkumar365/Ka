@@ -4,7 +4,7 @@ import { Button, Card, CardActions, Field, Input, Notice, Section, SettingRow } 
 import { api, errorText, keys } from '../../lib/api'
 import { S } from '../../lib/strings'
 
-const when = (at?: string) => (at ? new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : 'Not yet')
+const when = (at?: string) => (at ? new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : S.settings.google.notYet)
 
 /** "Connected accounts" in the design: one row per account or job, status under the name, action on the right. */
 export function GoogleSection() {
@@ -22,7 +22,7 @@ export function GoogleSection() {
   const save = useMutation({
     mutationFn: () => api.googleSave({ drive_folder_id: folder.trim() || null, sheet_id: sheetId.trim() || null }),
     onSuccess: () => {
-      setMsg({ text: 'Saved', error: false })
+      setMsg({ text: S.settings.google.saved, error: false })
       qc.invalidateQueries({ queryKey: keys.settings })
     },
     onError: (e: Error) => setMsg({ text: errorText(e), error: true }),
@@ -40,7 +40,7 @@ export function GoogleSection() {
     mutationFn: (what: 'sync' | 'push' | 'disconnect') =>
       what === 'sync' ? api.googleSync() : what === 'push' ? api.googlePush() : api.googleDisconnect(),
     onSuccess: (r, what) => {
-      if (what === 'sync' && r && 'new' in r) setMsg({ text: `${r.new} new statement(s) in Pending`, error: false })
+      if (what === 'sync' && r && 'new' in r) setMsg({ text: S.settings.google.newStatements(Number(r.new)), error: false })
       else setMsg(null)
       refresh()
     },
@@ -55,14 +55,14 @@ export function GoogleSection() {
   const sheet = data.sheet
   const T = S.settings.google
   const doing = (what: 'sync' | 'push' | 'disconnect') => run.isPending && run.variables === what
-  // only a lost sign-in needs Reconnect; offline or a missing Sheet keep the sign-in (flows/google.md)
+  // only a lost sign-in needs Reconnect; offline or a missing Sheet keep the sign-in (flows/google/index.md)
   const failed = [drive?.error, sheet?.error].some((e) => e && /reconnect/i.test(e))
   return (
-    <Section title="Connected accounts">
+    <Section title={T.section}>
       <Card className="c-card-list">
         <SettingRow
-          title="Google"
-          detail={data.connected ? (data.email ?? 'Connected') : 'Not connected'}
+          title={T.name}
+          detail={data.connected ? (data.email ?? T.connected) : T.notConnected}
           action={
             !data.connected ? (
               <Button size="sm" onClick={login}>
@@ -88,12 +88,12 @@ export function GoogleSection() {
         {data.connected && (
           <>
             <SettingRow
-              title="Drive statements"
+              title={T.drive}
               detail={
                 <>
-                  <div>{drive?.error ? `Failed: ${drive.error}` : `Checked ${when(drive?.at)}`}</div>
+                  <div>{drive?.error ? T.failed(drive.error) : T.checked(when(drive?.at))}</div>
                   {(drive?.skipped ?? []).map((s) => (
-                    <div key={s}>Skipped: {s}</div>
+                    <div key={s}>{T.skipped(s)}</div>
                   ))}
                 </>
               }
@@ -104,8 +104,8 @@ export function GoogleSection() {
               }
             />
             <SettingRow
-              title="Sheet copy"
-              detail={sheet?.error ? `Failed: ${sheet.error}` : `Copied ${when(sheet?.at)}`}
+              title={T.sheet}
+              detail={sheet?.error ? T.failed(sheet.error) : T.copied(when(sheet?.at))}
               action={
                 <Button size="sm" busy={doing('push')} busyLabel={T.push.busy} disabled={run.isPending} onClick={() => run.mutate('push')}>
                   {T.push.label}
@@ -118,10 +118,10 @@ export function GoogleSection() {
       {data.connected && (
         // each account's own folder and Sheet: never shared, never taken from config.yaml
         <Card as="form" onSubmit={submit}>
-          <Field label="Statements folder ID (from the Drive folder's address)">
+          <Field label={T.folderLabel}>
             <Input value={folder} onChange={(e) => setFolder(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} />
           </Field>
-          <Field label="Sheet ID (from the Sheet's address)">
+          <Field label={T.sheetLabel}>
             <Input value={sheetId} onChange={(e) => setSheetId(e.target.value)} autoCapitalize="none" autoCorrect="off" spellCheck={false} />
           </Field>
           <CardActions>

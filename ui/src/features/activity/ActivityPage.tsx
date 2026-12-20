@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
-import { Card, EmptyState, Loading, PageHeader, Section, SettingRow, Tile } from '../../core'
+import { Card, EmptyState, Loading, Notice, PageHeader, Section, SettingRow, Tile } from '../../core'
 import type { IconName } from '../../core'
-import { type ActivityRow, api, keys } from '../../lib/api'
+import { type ActivityRow, api, errorText, keys } from '../../lib/api'
 import { S } from '../../lib/strings'
 import { groupByDay } from './group'
 
@@ -15,13 +15,14 @@ function tile(kind: ActivityRow['kind']): { icon: IconName; tone: 'grey' | 'sage
 }
 
 export function ActivityPage() {
-  const { data = [], isLoading } = useQuery({ queryKey: keys.activity, queryFn: api.activity })
+  const { data = [], isLoading, error } = useQuery({ queryKey: keys.activity, queryFn: api.activity })
   const T = S.activity
   return (
     <div className="col page page-stack">
       <PageHeader title={T.title} sub={T.sub} />
       {isLoading && <Loading label={T.loading} />}
-      {!isLoading && data.length === 0 && <EmptyState icon="list" tone="grey" title={T.emptyTitle} body={T.emptyBody} />}
+      {error && <Notice tone="error">{errorText(error)}</Notice>}
+      {!isLoading && !error && data.length === 0 && <EmptyState icon="list" tone="grey" title={T.emptyTitle} body={T.emptyBody} />}
       {groupByDay(data, new Date()).map((g) => (
         <Section key={g.label} title={g.label}>
           <Card className="c-card-list">

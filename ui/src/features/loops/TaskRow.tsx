@@ -11,9 +11,9 @@ export function TaskRow({ t, now }: { t: LoopTask; now: Date }) {
   const T = S.loops
   const [open, setOpen] = useState(false)
   const running = runningId === t.id
-  // The newest failure of the three actions; hiding the panel clears them all so Hide runs always works.
-  const failed = [update, run, remove].filter((m) => m.error).sort((a, b) => b.submittedAt - a.submittedAt)[0]
-  const error = failed?.error
+  // The newest finished action decides: a failure shows until a later action succeeds. Hiding the panel clears them all so Hide runs always works.
+  const latest = [update, run, remove].filter((m) => m.error || m.isSuccess).sort((a, b) => b.submittedAt - a.submittedAt)[0]
+  const error = latest?.error
   const shown = open || !!error
   const active = t.status === 'active'
   const mutating = update.isPending || remove.isPending || run.isPending

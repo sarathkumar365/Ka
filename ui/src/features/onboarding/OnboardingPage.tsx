@@ -13,7 +13,7 @@ import { StepSources } from './StepSources'
 import { Progress } from '../auth/AuthFrame'
 
 // account creation is step 1 (SignupPage); these follow it
-const LABELS = ['Basics', 'Documents', 'Sources', 'Memory', 'Send']
+const LABELS = S.onboarding.stepNames
 
 export function OnboardingPage() {
   const [step, setStep] = useState(0)
@@ -38,7 +38,7 @@ export function OnboardingPage() {
     nav(to, { state })
   }
   const skip = () => {
-    if (unsent && !window.confirm('Leave setup? What you entered is not saved.')) return
+    if (unsent && !window.confirm(S.onboarding.leave)) return
     leave('/chat')
   }
   const onPhase = useCallback((p: SendPhase) => setPhase(p), [])

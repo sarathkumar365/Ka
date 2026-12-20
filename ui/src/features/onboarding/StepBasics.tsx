@@ -1,19 +1,21 @@
 import { Field, Input } from '../../core'
+import { S } from '../../lib/strings'
 import type { BasicsDraft } from './draft'
 
 export function StepBasics({ value, onChange }: { value: BasicsDraft; onChange: (v: BasicsDraft) => void }) {
   const set = (k: keyof BasicsDraft) => (e: React.ChangeEvent<HTMLInputElement>) => onChange({ ...value, [k]: e.target.value })
+  const T = S.onboarding.basics
   return (
     <div className="step">
-      <h1>First, the basics</h1>
-      <p className="lead">Only what you want Ka to know. You can change any of it later.</p>
-      <Field label="What should Ka call you?">
+      <h1>{T.title}</h1>
+      <p className="lead">{T.lead}</p>
+      <Field label={T.name}>
         <Input value={value.name} onChange={set('name')} />
       </Field>
-      <Field label="Where do you live?">
+      <Field label={T.where}>
         <Input value={value.where} onChange={set('where')} />
       </Field>
-      <Field label="What do you do for work?">
+      <Field label={T.role}>
         <Input value={value.role} onChange={set('role')} />
       </Field>
     </div>

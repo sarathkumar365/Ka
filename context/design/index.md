@@ -6,7 +6,7 @@ Every screen is built from `ui/src/core/`; a missing piece is added to core, nev
 
 `context/design/components.html` shows every core component in both themes; open it in any browser.
 
-Each core export has a block marked `data-component="Name"`. `ui/src/core/sheet.test.ts` fails when one is missing, or a token line of `core/tokens.css` is missing from the same theme block of the sheet. Any core change updates the sheet in the same commit. The Sidebar and NavItem live in `ui/src/app/Sidebar.tsx` with `app/shell.css`, which the sheet also pastes verbatim (the test checks every rule of base, controls, containers and shell CSS). Chat pieces (Bubble, ActivityRow, ToolLine, ReplyActions, FeedbackNote, CodeBlock, AttachmentChip, ApprovalCard, Composer, ModelChip) are built from core in `ui/src/features/chat`; their look lives in `ui/src/styles.css` and the sheet copies those rules (not test-checked: keep them in step by hand).
+Each core export has a block marked `data-component="Name"`. `ui/src/core/sheet.test.ts` fails when one is missing, or a token line of `core/tokens.css` is missing from the same theme block of the sheet. Any core change updates the sheet in the same commit. The Sidebar and NavItem live in `ui/src/app/Sidebar.tsx` with `app/shell.css`, which the sheet also pastes verbatim (the test checks every rule of base, controls, containers and shell CSS). It also fails when a class rule in `styles.css` or core CSS has no component that uses it (classes set only at runtime are listed in its `ALLOWED_DYNAMIC`). Chat pieces (Bubble, ActivityRow, ToolLine, ReplyActions, FeedbackNote, CodeBlock, AttachmentChip, ApprovalCard, Composer, ModelChip) are built from core in `ui/src/features/chat`; their look lives in `ui/src/styles.css` and the sheet copies those rules (not test-checked: keep them in step by hand).
 
 ## Rules
 
@@ -37,30 +37,6 @@ Each core export has a block marked `data-component="Name"`. `ui/src/core/sheet.
 
 ## Components
 
-| Export | One line |
-|---|---|
-| `Button` | Kinds primary, secondary (default), outline, quiet, danger; md or sm; icon; busy (L2). |
-| `ButtonLink` | A router link styled as a Button. |
-| `IconButton` | Icon-only, `aria-label`; `pressed` toggles; `badge` adds a CountBadge; native props and ref pass through. |
-| `CountBadge` | Small count; always rendered, scales in above 0. |
-| `Icon` | One icon by name (`ICON_NAMES`, `IconName`). |
-| `Ring` | The loading mark; 16 default, 28 in chat; still under reduced motion. |
-| `Field` | Label, control, then hint or error; the control gets `aria-invalid` and `aria-describedby`. |
-| `Input`, `Textarea`, `Select` | Native controls, field look; native props and ref pass through. |
-| `Checkbox` | Native checkbox, drawn box. |
-| `Switch` | `role="switch"`; without `onClick` it only shows state; optional `title` is the hover hint (why it is read only). |
-| `Segmented` | Exclusive options. |
-| `Chip` | Status pill: grey, lapis, sage, err; optional dot. |
-| `Notice` | Message in the page: info, error, ok. |
-| `Card` | Raised container (`div`, `section`, `form`); `c-card-list` for rows. |
-| `CardHead`, `CardActions` | Tile, title, meta, aside; and the right-aligned button strip. |
-| `Tile` | 36px (28 `sm`) icon square: lapis, sage, grey. |
-| `Row` | A list item: flat raised strip. |
-| `Stats` | Labelled figures on a recessed strip. |
-| `EmptyState` | Tile, title, line in a card; `tabIndex={-1}` for focus. |
-| `PageHeader`, `Section` | Title, line, action; a titled group. |
-| `SettingRow` | A line in a list Card; optional `lead` (a small Tile); `to` makes it a link with a chevron. |
-| `Menu`, `MenuItem`, `MenuSeparator` | Caller draws the trigger. Closes on Escape, outside click, Tab, a pick (not a `keepOpen` item); focus returns. |
-| `Loading` | L3 Ring after `delayMs` (300), `role="status"`. |
+Every core export with its one line: [core-components.md](core-components.md).
 
-Visible text comes from `ui/src/lib/strings.ts`.
+Visible text comes from `ui/src/lib/strings.ts`, for every screen.

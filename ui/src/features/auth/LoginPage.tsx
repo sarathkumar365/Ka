@@ -3,6 +3,7 @@ import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Field, Input } from '../../core'
 import { api, errorText, keys } from '../../lib/api'
+import { S } from '../../lib/strings'
 import { AuthFrame } from './AuthFrame'
 import { takeReturn } from './session'
 
@@ -15,10 +16,11 @@ export function LoginPage() {
   const nav = useNavigate()
   const qc = useQueryClient()
   const { data: auth } = useQuery({ queryKey: keys.auth, queryFn: api.authStatus, retry: false })
+  const T = S.auth.login
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!username.trim() || !password) {
-      setError('Enter your username and password.')
+      setError(T.missing)
       return
     }
     setBusy(true)
@@ -36,16 +38,16 @@ export function LoginPage() {
   }
   return (
     <AuthFrame
-      label="Sign in"
-      title="Welcome back"
-      lead="Sign in to pick up where you left off."
+      label={T.label}
+      title={T.title}
+      lead={T.lead}
       error={error}
       busy={busy}
-      submit="Sign in"
+      submit={T.submit}
       onSubmit={submit}
-      switchTo={auth?.signup ? { prompt: 'New here?', label: 'Create an account', to: '/signup' } : undefined}
+      switchTo={auth?.signup ? { prompt: T.newHere, label: T.create, to: '/signup' } : undefined}
     >
-      <Field label="Username">
+      <Field label={S.auth.username}>
         <Input
           autoComplete="username"
           autoCapitalize="none"
@@ -58,7 +60,7 @@ export function LoginPage() {
           }}
         />
       </Field>
-      <Field label="Password">
+      <Field label={S.auth.password}>
         <Input
           type="password"
           autoComplete="current-password"

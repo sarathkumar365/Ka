@@ -1,19 +1,21 @@
 import { Button, Row } from '../../core'
+import { S } from '../../lib/strings'
 
 export function StepSources() {
+  const T = S.onboarding.sources
   return (
     <div className="step">
-      <h1>Connect your sources</h1>
-      <p className="lead">Ka reads from these. It never changes anything in them.</p>
+      <h1>{T.title}</h1>
+      <p className="lead">{T.lead}</p>
       <div className="obrows">
-        {['Bank accounts', 'Email', 'Calendar'].map((n) => (
+        {T.names.map((n) => (
           <Row key={n}>
             <div className="c-grow">
               <div>{n}</div>
-              <div className="c-meta">Not available yet</div>
+              <div className="c-meta">{T.unavailable}</div>
             </div>
             <Button size="sm" disabled>
-              Connect
+              {T.connect}
             </Button>
           </Row>
         ))}

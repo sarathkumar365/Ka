@@ -8,12 +8,11 @@ export function StepDocuments({ files, onChange }: { files: File[]; onChange: (f
   const input = useRef<HTMLInputElement>(null)
   const pick = (list: FileList | null) => list && onChange([...files, ...Array.from(list)].slice(0, 5))
   const T = S.onboarding
+  const D = T.documents
   return (
     <div className="step">
-      <h1>Add your documents</h1>
-      <p className="lead">
-        A resume or anything that describes your work. Bank statements go through the statement import, not here.
-      </p>
+      <h1>{D.title}</h1>
+      <p className="lead">{D.lead}</p>
       <button
         type="button"
         className="obdrop"
@@ -38,20 +37,20 @@ export function StepDocuments({ files, onChange }: { files: File[]; onChange: (f
         }}
       />
       {files.length === 0 ? (
-        <div className="sub">No files yet. You can skip this and add them later.</div>
+        <div className="sub">{D.none}</div>
       ) : (
         <ul className="obrows">
           {files.map((f, i) => (
             <Row as="li" key={`${i}-${f.name}`}>
               <span className="c-grow obname">{f.name}</span>
-              <Button kind="quiet" size="sm" onClick={() => onChange(files.filter((_, j) => j !== i))}>
+              <Button kind="quiet" size="sm" aria-label={S.remove(f.name)} onClick={() => onChange(files.filter((_, j) => j !== i))}>
                 {T.remove}
               </Button>
             </Row>
           ))}
         </ul>
       )}
-      <div className="sub">Nothing is sent yet. You send everything together on the last step.</div>
+      <div className="sub">{D.note}</div>
     </div>
   )
 }

@@ -256,7 +256,7 @@ select.c-in { padding-right: 40px; }
 .c-side-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; scrollbar-color: var(--surf2) transparent; }
 .c-side-group { padding: 12px 10px 4px; font-size: 12.5px; color: var(--t3); }
 .c-nav {
-  flex: none; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 10px;
+  flex: none; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: var(--r-tile);
   color: var(--t2); font-size: 15px; text-decoration: none;
 }
 .c-nav:hover { color: var(--t1); }
@@ -264,7 +264,7 @@ select.c-in { padding-right: 40px; }
 .c-nav .ic { flex: none; }
 .c-nav .c-badge { position: static; margin-left: auto; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; }
 .c-nav .c-meta { margin-left: auto; padding-left: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.c-side-foot { flex: none; height: 46px; margin-top: 6px; border-radius: 0 0 10px 10px; box-shadow: 0 -1px 0 var(--line); }
+.c-side-foot { flex: none; height: 46px; margin-top: 6px; border-radius: 0 0 var(--r-tile) var(--r-tile); box-shadow: 0 -1px 0 var(--line); }
 .c-ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
 /* ===== sheet layout only (not part of core) ===== */
@@ -520,7 +520,7 @@ svg.ic { flex: none; }
   </div>
   <div class="stack" data-component="SettingRow"><div class="tag">SettingRow · Settings (switch), Activity log (tile), link with chevron</div>
     <div class="c-card c-card-list"><div class="c-setrow"><div class="c-grow"><div class="c-setrow-title">Light mode</div><div class="c-meta">Soft dark grey is the default.</div></div><button class="c-switch" type="button" role="switch" aria-checked="false" aria-label="Light mode"><span></span></button></div><div class="c-setrow"><div class="c-grow"><div class="c-setrow-title">Pause all loops</div><div class="c-meta">Scheduled tasks stop until you resume.</div></div><button class="c-switch" type="button" role="switch" aria-checked="true" aria-label="Pause all loops"><span></span></button></div></div>
-    <div class="c-card c-card-list"><div class="c-setrow"><span class="c-tile c-tile-grey c-tile-sm"><svg class="ic" width="16" height="16"><use href="#i-loop"/></svg></span><div class="c-grow"><div class="c-setrow-title ell">extracted 18 Dec: 4 chats read, 0 facts found</div><div class="c-meta">00:28</div></div></div><div class="c-setrow"><span class="c-tile c-tile-sage c-tile-sm"><svg class="ic" width="16" height="16"><use href="#i-check"/></svg></span><div class="c-grow"><div class="c-setrow-title ell">Approved: metric units</div><div class="c-meta">09:12</div></div></div></div>
+    <div class="c-card c-card-list"><div class="c-setrow"><span class="c-tile c-tile-grey c-tile-sm"><svg class="ic" width="16" height="16"><use href="#i-loop"/></svg></span><div class="c-grow"><div class="c-setrow-title">extracted 18 Dec: 4 chats read, 0 facts found</div><div class="c-meta">00:28</div></div></div><div class="c-setrow"><span class="c-tile c-tile-sage c-tile-sm"><svg class="ic" width="16" height="16"><use href="#i-check"/></svg></span><div class="c-grow"><div class="c-setrow-title">Approved: metric units</div><div class="c-meta">09:12</div></div></div></div>
     <div class="c-card c-card-list"><a class="c-setrow c-setrow-link" href="#containers"><div class="c-grow"><div class="c-setrow-title">Memory</div><div class="c-meta">What Ka remembers about you</div></div><svg class="ic" width="16" height="16"><use href="#i-chevron"/></svg></a></div>
   </div>
   <div class="stack" data-component="EmptyState"><div class="tag">EmptyState · sage or grey Tile</div>

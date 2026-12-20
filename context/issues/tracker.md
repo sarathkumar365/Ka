@@ -90,6 +90,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-062 | Chat | The loading ring sometimes vanished while Ka was still working; a busy turn showed a row per tool step | medium | fixed |
 | KA-063 | Chat | Selects and text boxes had cut edges (feedback note, Settings, Loops form) | low | fixed |
 | KA-064 | Chat | Reply text flickers and jumps while it appears (priority) | high | open |
+| KA-065 | UI | Cards, rows and loading states looked different on every page | medium | fixed |
 
 ## Buckets
 
@@ -104,6 +105,7 @@ here; any change that fixes one updates its status in the same commit.
 - **Ops:** keys, config, running server, devices.
 - **Security:** who can get in, and what one account can read, cost or break.
 - **Chat:** sending a message, attachments, and what the chat screen shows.
+- **UI:** how every screen looks and behaves the same way: shared components, styles, loading.
 
 ---
 
@@ -915,7 +917,7 @@ here; any change that fixes one updates its status in the same commit.
 - **Root cause:** `ka serve` exits with 1 when systemd stops it with SIGTERM. Not yet traced to
   the exact line.
 - **Fix idea:** find where the exit code comes from and return 0 on a clean shutdown, or add
-  `SuccessExitStatus=1` to the service file (outside this repo, see `context/flows/pwa.md`).
+  `SuccessExitStatus=1` to the service file (outside this repo, see `context/flows/pwa/new-machine.md`).
 - **Related:** KA-044.
 
 ## Chat
@@ -1040,7 +1042,7 @@ desktop, and by the review after it.
 
 ### KA-062 The loading ring sometimes vanished while Ka was still working
 
-- **Status:** fixed (branch `chat-activity`)
+- **Status:** fixed (branch `chat-activity`; the ring's place and the one-style loading rules are completed by branch `ui-core`: `Ring` in `ui/src/core`, rule L1 in `context/design/index.md`)
 - **Severity:** medium
 - **Found:** 2026-12-19, owner: "sometimes I don't see anything, even if I hit enter"; screenshot of a
   turn with 12 tool rows, "Thinking" inside the input box and the ring floating over the first row
@@ -1054,7 +1056,7 @@ desktop, and by the review after it.
 
 ### KA-063 Selects and text boxes had cut edges
 
-- **Status:** fixed (branch `chat-activity`)
+- **Status:** fixed (branch `chat-activity`; the full fix is branch `ui-core`: one `Field`, `Input`, `Select`, `Textarea` in `ui/src/core` with the lapis focus edge, used by every form)
 - **Severity:** low
 - **Found:** 2026-12-19, owner screenshots of the feedback note and the Settings model list; the
   Loops form had the same problem
@@ -1157,3 +1159,16 @@ attacked live, and three reviewers read the code. Fixes are on branch `security-
 - **Not done:** nightly extraction is not counted; history is not truncated. The
   `max_completion_tokens` name is not yet checked against the live OpenAI API.
 
+### KA-065 Cards, rows and loading states looked different on every page
+
+- **Status:** fixed (branch `ui-core`)
+- **Severity:** medium
+- **Found:** 2026-12-19, owner review of the app page by page: cards with and without borders,
+  three radii for the same kind of box, spinners and "Loading..." text in different places, and
+  Settings, Activity, Pending and Loops each styling their own rows.
+- **Root cause:** each page had its own CSS and markup for cards, rows, buttons, fields and loading,
+  copied and drifted over time.
+- **Fix:** one set of shared components in `ui/src/core` (`c-` classes, tokens in `tokens.css`) that
+  every page builds from, one loading rule per situation (L1 to L4), and a living sheet
+  (`context/design/components.html`) that `ui/src/core/sheet.test.ts` keeps in step, including a
+  check that no CSS rule is left without a user. Rules: `context/design/index.md`.
