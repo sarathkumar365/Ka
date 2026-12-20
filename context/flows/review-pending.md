@@ -1,6 +1,6 @@
 # Flow: review pending
 
-**Summary.** `ka pending` lists queued memories and intake cards (`approve ID` applies an intake card's selected lines as one commit, see [intake.md](intake.md)); `approve <id>` writes one to `memory/<toolkit>.yaml` (core facts in `memory/core.yaml`) as a validated git commit, `reject <id>` discards it. A memory has one `topic` and a topic holds one active entry: a card on a taken topic replaces that entry, in one commit that adds the new entry and retires the old with `replaced_by` pointing at the new id. Statement cards from Drive are listed but approved or rejected only in the web Pending screen.
+**Summary.** `ka pending` lists queued memories and intake cards (`approve ID` applies an intake card's selected lines as one commit, see [intake](intake/index.md)); `approve <id>` writes one to `memory/<toolkit>.yaml` (core facts in `memory/core.yaml`) as a validated git commit, `reject <id>` discards it. A memory has one `topic` and a topic holds one active entry: a card on a taken topic replaces that entry, in one commit that adds the new entry and retires the old with `replaced_by` pointing at the new id. Statement cards from Drive are listed but approved or rejected only in the web Pending screen.
 
 ```mermaid
 flowchart LR

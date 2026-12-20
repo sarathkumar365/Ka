@@ -53,6 +53,6 @@ A synthetic row `Mar 25  Point of sale purchase  4.50  495.50`, description `Apo
 | Import and recategorise at the same time | `CsvFinanceStore` holds a file lock around each read-modify-write, so no rows are lost |
 | Model down or unusable reply during suggestions | `suggestions skipped: ...`; the import itself is already written |
 
-Drive inbox: see [google.md](google.md).
+Drive inbox: see [google](google/index.md).
 
 Interview questions: [import-statement.interview.md](interview/import-statement.interview.md)

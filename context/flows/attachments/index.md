@@ -25,7 +25,8 @@ The owner, on the iPhone, taps the paperclip, takes a photo of a parking sign an
 
 ## Details
 
-- [Upload and storage](upload.md): routes, the checks each file passes, the table, the composer and iPhone picker.
+- [Upload and storage](upload.md): routes, the checks each file passes, the table.
+- [The composer](composer.md): the paperclip, paste, drag and drop, the picked-file chips and the iPhone picker.
 - [What the model sees](model.md): inline text, outlines and the two read tools, images and vision, taint.
 - [Failure cases](failures.md).
 
