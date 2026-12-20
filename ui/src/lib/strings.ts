@@ -45,6 +45,7 @@ export const toolDone = (name: string) => TOOL_LABELS[name]?.done ?? `Used ${nam
 
 export const S = {
   thinking: 'Thinking',
+  loading: 'Loading',
   rows: (n: number) => `${n} row${n === 1 ? '' : 's'}`,
   steps: (n: number) => `${n} steps`,
   showSteps: 'Show steps',

@@ -1,6 +1,14 @@
-import type { ComponentProps, ReactNode } from 'react'
+import { type ComponentProps, createContext, type ReactNode, useContext, useId } from 'react'
 
 const withIn = (className?: string) => (className ? `c-in ${className}` : 'c-in')
+
+const FieldContext = createContext<{ invalid: boolean; describedBy?: string }>({ invalid: false })
+
+/** What a control inside a Field passes on: aria-invalid, and aria-describedby for the error or hint. */
+function useFieldProps(own?: string) {
+  const { invalid, describedBy } = useContext(FieldContext)
+  return { 'aria-invalid': invalid || undefined, 'aria-describedby': own ?? describedBy }
+}
 
 /** A labelled field: label, the control, then the hint or the error under it. */
 export function Field({
@@ -14,27 +22,31 @@ export function Field({
   error?: string
   children: ReactNode
 }) {
+  const noteId = useId()
+  const note = error ?? hint
   return (
-    <label className="c-field" data-error={error ? true : undefined}>
-      <span className="c-field-label">{label}</span>
-      {children}
-      {error ? (
-        <span className="c-field-hint c-field-err">{error}</span>
-      ) : (
-        hint && <span className="c-field-hint">{hint}</span>
-      )}
-    </label>
+    <FieldContext.Provider value={{ invalid: !!error, describedBy: note ? noteId : undefined }}>
+      <label className="c-field" data-error={error ? true : undefined}>
+        <span className="c-field-label">{label}</span>
+        {children}
+        {note && (
+          <span id={noteId} className={error ? 'c-field-hint c-field-err' : 'c-field-hint'}>
+            {note}
+          </span>
+        )}
+      </label>
+    </FieldContext.Provider>
   )
 }
 
 export function Input({ className, ...rest }: ComponentProps<'input'>) {
-  return <input {...rest} className={withIn(className)} />
+  return <input {...rest} {...useFieldProps(rest['aria-describedby'])} className={withIn(className)} />
 }
 
 export function Textarea({ className, ...rest }: ComponentProps<'textarea'>) {
-  return <textarea {...rest} className={withIn(className)} />
+  return <textarea {...rest} {...useFieldProps(rest['aria-describedby'])} className={withIn(className)} />
 }
 
 export function Select({ className, ...rest }: ComponentProps<'select'>) {
-  return <select {...rest} className={withIn(className)} />
+  return <select {...rest} {...useFieldProps(rest['aria-describedby'])} className={withIn(className)} />
 }

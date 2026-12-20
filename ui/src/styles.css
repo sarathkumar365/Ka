@@ -2,6 +2,7 @@
 @import "./core/tokens.css";
 @import "./core/base.css";
 @import "./core/controls.css";
+@import "./core/containers.css";
 @import "@fontsource/inter/400.css";
 @import "@fontsource/inter/500.css";
 

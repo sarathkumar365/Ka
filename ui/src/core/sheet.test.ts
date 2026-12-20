@@ -19,15 +19,26 @@ const tokenLines = (css: string) =>
 
 const styleOf = (html: string) => [...html.matchAll(/<style>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join('\n')
 
+/** The body of the rule that starts with `selector {` at the start of a line. */
+const blockOf = (css: string, selector: string) => {
+  const start = css.indexOf(`\n${selector} {`)
+  expect(start, `${selector} block`).toBeGreaterThanOrEqual(0)
+  return css.slice(start, css.indexOf('\n}', start))
+}
+
 test('every core export has a block in the component sheet', () => {
   const sheet = readFileSync(SHEET, 'utf8')
   const missing = Object.keys(core).filter((n) => /^[A-Z]/.test(n) && !sheet.includes(`data-component="${n}"`))
   expect(missing).toEqual([])
 })
 
-test('the sheet uses the same token values as core/tokens.css', () => {
+test('the sheet uses the same token values as core/tokens.css, in the same theme block', () => {
   const sheetStyle = styleOf(readFileSync(SHEET, 'utf8'))
-  const lines = tokenLines(readFileSync(TOKENS, 'utf8'))
-  expect(lines.length).toBeGreaterThan(10)
-  expect(lines.filter((l) => !sheetStyle.includes(l))).toEqual([])
+  const tokens = '\n' + readFileSync(TOKENS, 'utf8')
+  for (const selector of [':root, [data-theme="dark"]', '[data-theme="light"]']) {
+    const lines = tokenLines(blockOf(tokens, selector))
+    expect(lines.length, selector).toBeGreaterThan(5)
+    const sheetBlock = blockOf('\n' + sheetStyle, selector)
+    expect(lines.filter((l) => !sheetBlock.includes(l)), selector).toEqual([])
+  }
 })

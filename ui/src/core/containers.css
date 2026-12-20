@@ -1,0 +1,61 @@
+/* Core containers, page parts, menu and page loading (option D). Shown in
+   context/design/components.html; keep the two in step. */
+.c-grow { flex: 1; min-width: 0; }
+.c-meta { font-size: 13.5px; color: var(--t3); }
+
+/* Card, Tile, CardHead, CardActions */
+.c-card { padding: 18px; border-radius: var(--r-card); background: var(--raise); box-shadow: var(--sh-card);
+  display: flex; flex-direction: column; gap: 14px; }
+.c-card-list { padding: 6px 18px; gap: 0; }
+.c-tile { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: var(--r-tile); }
+.c-tile-lapis { background: var(--lapis-wash); color: var(--lapis-hi); }
+.c-tile-sage { background: color-mix(in srgb, var(--sage) 16%, transparent); color: var(--sage); }
+.c-tile-grey { background: var(--surf2); color: var(--t2); }
+.c-tile-sm { width: 28px; height: 28px; border-radius: var(--r-sm); }
+.c-cardhead { display: flex; align-items: center; gap: 12px; }
+.c-cardhead-title { font-size: 14px; font-weight: 500; }
+.c-acts { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+
+/* Row */
+.c-row { padding: 12px 14px; border-radius: var(--r-row); background: var(--surf); box-shadow: var(--sh-row);
+  display: flex; align-items: center; gap: 12px; }
+
+/* Stats */
+.c-stats { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; }
+.c-stats > div { flex: 1 1 120px; min-width: 0; padding: 10px 12px; border-radius: var(--r-ctl); background: var(--bg); }
+.c-stats dt { font-size: 12.5px; color: var(--t3); }
+.c-stats dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+
+/* EmptyState */
+.c-empty { align-items: center; padding: 32px 16px; gap: 10px; text-align: center; }
+.c-empty:focus { outline: none; }
+.c-empty-title { font-size: 17px; line-height: 1.45; font-weight: 500; }
+.c-empty-body { font-size: 15px; color: var(--t2); }
+
+/* PageHeader, Section, SettingRow */
+.c-pagehead { display: flex; align-items: flex-start; flex-wrap: wrap; gap: 12px 16px; }
+.c-pagehead-title { margin: 0; font-size: 22px; line-height: 1.4; font-weight: 500; }
+.c-pagehead-sub { font-size: 15px; color: var(--t2); }
+.c-section { display: flex; flex-direction: column; gap: 10px; }
+.c-section-title { margin: 0; font-size: 13px; font-weight: 500; color: var(--t3); text-transform: uppercase; letter-spacing: .06em; }
+.c-setrow { display: flex; align-items: center; gap: 12px; padding: 12px 0; color: inherit; text-decoration: none; }
+.c-setrow + .c-setrow { border-top: 1px solid var(--line); }
+.c-setrow-link > .ic:last-child { color: var(--t3); }
+.c-setrow-link:hover .c-setrow-title { color: var(--lapis-hi); }
+
+/* Menu */
+.c-menu-wrap { position: relative; display: inline-flex; }
+.c-menu { position: absolute; z-index: 30; min-width: 220px; padding: 6px; border-radius: var(--r-row); background: var(--surf2);
+  box-shadow: var(--sh-pop), inset 0 0 0 1px var(--line); }
+.c-menu-below-end { top: calc(100% + 6px); right: 0; }
+.c-menu-above-start { bottom: calc(100% + 6px); left: 0; }
+.c-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; height: 38px; padding: 0 10px; border: 0;
+  border-radius: var(--r-tile); background: transparent; color: var(--t1); font-size: 14.5px; text-align: left; white-space: nowrap; }
+.c-menu-item:hover, .c-menu-item:focus-visible { background: color-mix(in srgb, var(--t1) 7%, transparent); }
+.c-menu-item:focus-visible { outline-offset: -2px; }
+.c-menu-item[aria-checked="true"] .ic:last-child { color: var(--lapis-hi); }
+.c-menu-danger { color: var(--err); }
+.c-menu-sep { border: 0; border-top: 1px solid var(--line); margin: 6px 4px; }
+
+/* Loading (rule L3) */
+.c-loading { display: grid; place-items: center; min-height: 160px; }

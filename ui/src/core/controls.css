@@ -19,6 +19,7 @@
 .c-btn-danger { color: var(--err); }
 .c-btn-sm { height: 32px; padding: 0 12px; font-size: 14px; border-radius: var(--r-tile); gap: 6px; }
 .c-btn:disabled:not([aria-busy="true"]) { opacity: .45; }
+.c-btn-lead { width: 16px; flex: none; }
 .c-btn-label { display: grid; }
 .c-btn-label > span { grid-area: 1 / 1; }
 .c-btn-label > [data-off] { visibility: hidden; }

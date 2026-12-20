@@ -28,7 +28,7 @@ function Label({ busy, busyLabel, children }: { busy: boolean; busyLabel?: React
 
 /**
  * Ka's button. When busy (loading rule L2) it is disabled with aria-busy, a 16px Ring takes the
- * icon's place and the label says the verb (`busyLabel`), at the same width.
+ * icon's place (or an idle spacer's, with no icon) and the label says the verb (`busyLabel`), at the same width.
  */
 export function Button({
   kind = 'secondary',
@@ -56,7 +56,13 @@ export function Button({
       disabled={disabled || busy}
       aria-busy={busy || undefined}
     >
-      {busy ? <Ring size={16} /> : icon && <Icon name={icon} size={16} />}
+      {busy ? (
+        <Ring size={16} />
+      ) : icon ? (
+        <Icon name={icon} size={16} />
+      ) : (
+        busyLabel != null && <span className="c-btn-lead" aria-hidden="true" /> // holds the Ring's place
+      )}
       <Label busy={busy} busyLabel={busyLabel}>
         {children}
       </Label>

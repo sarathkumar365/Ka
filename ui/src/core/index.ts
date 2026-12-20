@@ -1,10 +1,15 @@
 // Ka's shared UI. Every screen builds from these; the living sheet is
 // context/design/components.html (rules: context/design/index.md).
 export { Button, ButtonLink } from './Button'
+export { Card, CardActions, CardHead, EmptyState, Stats, Tile } from './Card'
 export { Chip } from './Chip'
 export { Field, Input, Select, Textarea } from './Field'
 export { ICON_NAMES, Icon, type IconName } from './Icon'
 export { CountBadge, IconButton } from './IconButton'
+export { Loading } from './Loading'
+export { Menu, MenuItem, MenuSeparator } from './Menu'
 export { Notice } from './Notice'
+export { PageHeader, Section, SettingRow } from './Page'
 export { Ring } from './Ring'
+export { Row } from './Row'
 export { Checkbox, Segmented, Switch } from './Toggle'

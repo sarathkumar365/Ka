@@ -17,3 +17,15 @@ test('a busy button is disabled, says busy, keeps its label slot, and ignores cl
   fireEvent.click(b)
   expect(onClick).not.toHaveBeenCalled()
 })
+
+test('a button without an icon reserves the ring\'s place while idle, so busy does not widen it', () => {
+  const { container, rerender } = render(<Button busyLabel="Saving">Save</Button>)
+  expect(container.querySelector('.c-btn-lead')).not.toBeNull()
+  rerender(
+    <Button busy busyLabel="Saving">
+      Save
+    </Button>,
+  )
+  expect(container.querySelector('.c-btn-lead')).toBeNull()
+  expect(container.querySelector('.c-ring')).not.toBeNull()
+})

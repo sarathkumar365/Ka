@@ -1,0 +1,110 @@
+import { createContext, type KeyboardEvent, type ReactNode, type Ref, useContext, useEffect, useRef, useState } from 'react'
+import { Icon, type IconName } from './Icon'
+
+const MenuContext = createContext<() => void>(() => {})
+
+/**
+ * A pop-up list of actions. The caller draws the trigger button and passes `ref` to it; the menu
+ * renders nothing while closed, focuses its first item on open, and closes on Escape, an outside
+ * click, Tab, or after an item is chosen, returning focus to the trigger.
+ */
+export function Menu({
+  label,
+  trigger,
+  children,
+  placement = 'below-end',
+}: {
+  label: string
+  trigger: (p: { open: boolean; toggle: () => void; ref: Ref<HTMLButtonElement> }) => ReactNode
+  children: ReactNode
+  placement?: 'below-end' | 'above-start'
+}) {
+  const [open, setOpen] = useState(false)
+  const wrap = useRef<HTMLSpanElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+
+  const close = (returnFocus: boolean) => {
+    setOpen(false)
+    if (returnFocus) button.current?.focus()
+  }
+
+  useEffect(() => {
+    if (!open) return
+    list.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus()
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') close(true)
+    }
+    const onDown = (e: Event) => {
+      if (!wrap.current?.contains(e.target as Node)) close(false)
+    }
+    document.addEventListener('keydown', onKey)
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('touchstart', onDown)
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('touchstart', onDown)
+    }
+  }, [open])
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Tab') return close(false)
+    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
+    if (!step) return
+    e.preventDefault()
+    const items = [...(list.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])]
+    const at = items.indexOf(document.activeElement as HTMLElement)
+    items[(at + step + items.length) % items.length]?.focus()
+  }
+
+  return (
+    <span className="c-menu-wrap" ref={wrap}>
+      {trigger({ open, toggle: () => setOpen((o) => !o), ref: button })}
+      {open && (
+        <MenuContext.Provider value={() => close(true)}>
+          <div className={`c-menu c-menu-${placement}`} role="menu" aria-label={label} ref={list} onKeyDown={onKeyDown}>
+            {children}
+          </div>
+        </MenuContext.Provider>
+      )}
+    </span>
+  )
+}
+
+/** One action in a Menu. `checked` (even false) makes it a pick-one item with a check on the chosen one. */
+export function MenuItem({
+  icon,
+  danger,
+  checked,
+  onSelect,
+  children,
+}: {
+  icon?: IconName
+  danger?: boolean
+  checked?: boolean
+  onSelect: () => void
+  children: ReactNode
+}) {
+  const close = useContext(MenuContext)
+  return (
+    <button
+      type="button"
+      role={checked === undefined ? 'menuitem' : 'menuitemradio'}
+      aria-checked={checked}
+      className={danger ? 'c-menu-item c-menu-danger' : 'c-menu-item'}
+      onClick={() => {
+        onSelect()
+        close()
+      }}
+    >
+      {icon && <Icon name={icon} size={16} />}
+      <span className="c-grow">{children}</span>
+      {checked && <Icon name="check" size={16} />}
+    </button>
+  )
+}
+
+export function MenuSeparator() {
+  return <hr className="c-menu-sep" />
+}
