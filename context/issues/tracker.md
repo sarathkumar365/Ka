@@ -92,7 +92,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-064 | Chat | Reply text flickers and jumps while it appears (priority) | high | open |
 | KA-065 | UI | Cards, rows and loading states looked different on every page | medium | fixed |
 | KA-066 | Chat | A long search turn hits the 10-call limit and ends with no answer (priority) | high | fixed |
-| KA-067 | Memory | A chat whose extraction reply is never readable blocks every later day and spends a model call each run | medium | in-progress |
+| KA-067 | Memory | A chat whose extraction reply is never readable blocks every later day and spends a model call each run | medium | fixed |
 
 ## Buckets
 
@@ -245,7 +245,7 @@ here; any change that fixes one updates its status in the same commit.
 
 ### KA-067 A chat whose extraction reply is never readable blocks every later day
 
-- **Status:** in-progress (branch `ui-core`)
+- **Status:** fixed (`dc0bfb5`, 2026-12-20)
 - **Severity:** medium
 - **Found:** 2026-12-20, final review of branch `ui-core` (carried from the KA-061 fix)
 - **Evidence:** code, `server/memory/extract.py` and `server/scheduler.py`: after the KA-061 fix
@@ -1060,7 +1060,7 @@ desktop, and by the review after it.
 
 ### KA-062 The loading ring sometimes vanished while Ka was still working
 
-- **Status:** fixed (branch `chat-activity`; the ring's place and the one-style loading rules are completed by branch `ui-core`: `Ring` in `ui/src/core`, rule L1 in `context/design/index.md`)
+- **Status:** fixed (`5eb040a`, 2026-12-19; completed by `d308115` (`Ring` in `ui/src/core`) and `0412b4e` (one ring per turn, rule L1 in `context/design/index.md`))
 - **Severity:** medium
 - **Found:** 2026-12-19, owner: "sometimes I don't see anything, even if I hit enter"; screenshot of a
   turn with 12 tool rows, "Thinking" inside the input box and the ring floating over the first row
@@ -1074,7 +1074,7 @@ desktop, and by the review after it.
 
 ### KA-063 Selects and text boxes had cut edges
 
-- **Status:** fixed (branch `chat-activity`; the full fix is branch `ui-core`: one `Field`, `Input`, `Select`, `Textarea` in `ui/src/core` with the lapis focus edge, used by every form)
+- **Status:** fixed (`5eb040a`, 2026-12-19; the full fix is `d308115`: one `Field`, `Input`, `Select`, `Textarea` in `ui/src/core` with the lapis focus edge, used by every form from `3b26586` and `e94b6f6`)
 - **Severity:** low
 - **Found:** 2026-12-19, owner screenshots of the feedback note and the Settings model list; the
   Loops form had the same problem
@@ -1130,7 +1130,7 @@ desktop, and by the review after it.
 
 - **Bucket:** Chat (agent loop)
 - **Severity:** high
-- **Status:** fixed (`d72dcc0`, 2026-12-20). `MAX_STEPS = 8` replies with tools, `MAX_CALLS_PER_STEP = 8`, then one final call with `tool_choice="none"`; its text is the answer. Review fixes in the following commit.
+- **Status:** fixed (`d72dcc0`, 2026-12-20). `MAX_STEPS = 8` replies with tools, `MAX_CALLS_PER_STEP = 8`, then one final call with `tool_choice="none"`; its text is the answer. Review fixes: `ac6b11c` (the final call keeps the tool specs; skipped calls send no `tool_result`), `2b44b87` (the final call follows the 8th step directly, no 9th call with tools).
 - **Evidence:** conversation `C-20261219-9f4739450e377b34`, messages 400-415. The owner asked for recent local coding models with benchmarks. The model searched 4 times (401), then asked for 4 page reads and 4 more searches in one reply (406). Calls 9 and 10 ran; calls 11 and 12 got `step limit reached` (413-414), and the turn ended with the canned text "Stopped after 10 tool calls without an answer" (415). Ten tool results were already in the history, but the model never got to read them and answer.
 - **Cause:** `server/agent/core/loop.py` counts single tool calls (`MAX_TOOL_CALLS = 10`), not model steps, so one wide parallel reply spends most of the budget. When the budget runs out, the loop stops at once and writes a canned message instead of giving the model one last call to answer from what it gathered.
 - **Direction for the fix:**
@@ -1192,7 +1192,7 @@ attacked live, and three reviewers read the code. Fixes are on branch `security-
 
 ### KA-065 Cards, rows and loading states looked different on every page
 
-- **Status:** fixed (branch `ui-core`)
+- **Status:** fixed (core `d308115`, `1577412`; pages `4a3438d`, `d620a96`, `0412b4e`, `3b26586`, `e94b6f6`; checks `b26945d`; 2026-12-19 to 20)
 - **Severity:** medium
 - **Found:** 2026-12-19, owner review of the app page by page: cards with and without borders,
   three radii for the same kind of box, spinners and "Loading..." text in different places, and
