@@ -17,7 +17,7 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 | F-006 | Spoken replies (text to speech) | todo | 4 |
 | F-007 | Reasoning with tools, kept across the tool loop | done | 1 |
 | F-008 | The thinking shown live while the model works | parked | 3 |
-| F-009 | Streaming replies: text appears as the model writes it (fixes KA-064 at the root) | todo | 1 |
+| F-009 | Streaming replies: text appears as the model writes it (fixes KA-064 at the root) | in-progress | 1 |
 
 ---
 
@@ -122,8 +122,12 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 
 ### F-009 Streaming replies: text appears as the model writes it
 
-- **Status:** todo (owner chose streaming on 2026-12-20). Behind flag `streaming`, default off,
-  until checked on the iPhone; with the flag off the current path stays.
+- **Status:** in-progress (built 2026-12-20 on branch `worktree-streaming`, commits `2caac84`..`cd20090`).
+  Behind flag `streaming`, default off, until checked on the iPhone. The fake typing is gone for
+  everyone: with the flag off the reply shows at once. Checked live on a throwaway copy
+  (OpenRouter, GPT-6.1 Terra): real deltas, no sideways jumps, reload matches, thinking blocks
+  stored in the same shape streamed or whole (OpenAI encrypted, GLM text). Still to check: the
+  iPhone screen recording, and Anthropic thinking blocks (Sonnet did not think in the check).
 - **Why:** today no reply streams. The adapter waits for the whole reply, the loop sends one
   `answer` event, and the UI fakes typing it 2 characters every 24 ms (`useTypewriter.ts`),
   re-parsing all Markdown each tick. That fake animation is the root of the flicker in KA-064.
