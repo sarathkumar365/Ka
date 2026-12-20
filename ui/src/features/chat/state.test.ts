@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { editable, initialState, reduce, type ChatAction, type ChatItem } from './state'
+import { S } from '../../lib/strings'
 
 const run = (actions: ChatAction[]) => actions.reduce(reduce, initialState)
 
@@ -42,8 +43,8 @@ test('conversation event gives the sent message its id', () => {
 })
 test('edit drops the message and everything after it', () => {
   const items: ChatItem[] = [
-    { kind: 'user', text: 'a', messageId: 1 }, { kind: 'assistant', text: 'b' },
-    { kind: 'user', text: 'c', messageId: 3 }, { kind: 'assistant', text: 'd' },
+    { kind: 'user', text: 'a', messageId: 1 }, { kind: 'assistant', text: 'b', status: 'done' },
+    { kind: 'user', text: 'c', messageId: 3 }, { kind: 'assistant', text: 'd', status: 'done' },
   ]
   const s = reduce({ ...initialState, items }, { type: 'edit', index: 2, text: 'c2' })
   expect(s.items.map((i) => i.kind === 'user' || i.kind === 'assistant' ? i.text : '')).toEqual(['a', 'b', 'c2'])
@@ -51,7 +52,7 @@ test('edit drops the message and everything after it', () => {
 })
 
 test('a reload after a refused edit keeps the error under the history', () => {
-  const items: ChatItem[] = [{ kind: 'user', text: 'a', messageId: 1 }, { kind: 'assistant', text: 'b' }]
+  const items: ChatItem[] = [{ kind: 'user', text: 'a', messageId: 1 }, { kind: 'assistant', text: 'b', status: 'done' }]
   const s = reduce(initialState, { type: 'load', conversationId: 'C-1', items, notice: "That message can't be edited." })
   expect(s.items).toEqual([...items, { kind: 'notice', text: "That message can't be edited." }])
   expect(s.phase).toBe('idle')
@@ -60,4 +61,29 @@ test('only a sent message with text can be edited', () => {
   expect(editable({ kind: 'user', text: 'a', messageId: 1 })).toBe(true)
   expect(editable({ kind: 'user', text: 'a' })).toBe(false)
   expect(editable({ kind: 'user', text: ' ', messageId: 2, attachments: [{ id: 'f', kind: 'image', name: 'x.png' }] })).toBe(false)
+})
+
+test('deltas build one arriving reply that answer completes', () => {
+  let s = reduce(initialState, { type: 'send', text: 'hi' })
+  s = reduce(s, { type: 'delta', text: 'Hel' })
+  s = reduce(s, { type: 'delta', text: 'lo' })
+  expect(s.items.at(-1)).toEqual({ kind: 'assistant', text: 'Hello', status: 'arriving' })
+  expect(s.phase).toBe('answering')
+  s = reduce(s, { type: 'answer', text: 'Hello.', messageId: 9 })
+  expect(s.items.at(-1)).toEqual({ kind: 'assistant', text: 'Hello.', messageId: 9, status: 'done' })
+  expect(s.items).toHaveLength(2)
+})
+
+test('draft_end turns arriving text into a step', () => {
+  let s = reduce(reduce(initialState, { type: 'send', text: 'hi' }), { type: 'delta', text: 'Let me check.' })
+  s = reduce(s, { type: 'draft_end' })
+  expect(s.items.at(-1)).toMatchObject({ status: 'done', step: true })
+  expect(s.phase).toBe('thinking')
+})
+
+test('an error mid-reply keeps the text, marked stopped', () => {
+  let s = reduce(reduce(initialState, { type: 'send', text: 'hi' }), { type: 'delta', text: 'Half' })
+  s = reduce(s, { type: 'error', message: 'Something went wrong. Try again.' })
+  expect(s.items.at(-2)).toEqual({ kind: 'assistant', text: 'Half\n\n' + S.replyStopped, status: 'stopped' })
+  expect(s.items.at(-1)).toEqual({ kind: 'notice', text: 'Something went wrong. Try again.' })
 })

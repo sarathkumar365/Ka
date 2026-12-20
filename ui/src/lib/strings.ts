@@ -46,6 +46,9 @@ export const toolDone = (name: string) => TOOL_LABELS[name]?.done ?? `Used ${nam
 
 export const S = {
   thinking: 'Thinking',
+  /** ends a reply that stopped mid-stream; the server saves the same text (core REPLY_STOPPED) */
+  replyStopped: '_(The reply stopped before it finished.)_',
+  replied: 'Ka replied',
   loading: 'Loading',
   rows: (n: number) => `${n} row${n === 1 ? '' : 's'}`,
   steps: (n: number) => `${n} steps`,

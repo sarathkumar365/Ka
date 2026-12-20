@@ -25,6 +25,10 @@ function toEvent(name: string, d: Record<string, unknown>): ChatEvent | null {
       return { type: 'tool_result', name: String(d.name), result: String(d.result) }
     case 'approval':
       return { type: 'approval', approvalId: String(d.approval_id), summary: String(d.summary), diff: String(d.diff ?? '') }
+    case 'delta':
+      return { type: 'delta', text: String(d.text) }
+    case 'draft_end':
+      return { type: 'draft_end' }
     case 'answer':
       return { type: 'answer', text: String(d.text), messageId: typeof d.message_id === 'number' ? d.message_id : undefined }
     case 'stopped':

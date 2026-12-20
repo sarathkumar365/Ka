@@ -1,10 +1,15 @@
 import type { HistoryItem } from '../../lib/api'
+import { S } from '../../lib/strings'
 
 export type ChatEvent =
   | { type: 'conversation'; id: string; messageId?: number }
   | { type: 'tool_call'; name: string; args: Record<string, unknown> }
   | { type: 'tool_result'; name: string; result: string }
   | { type: 'approval'; approvalId: string; summary: string; diff: string }
+  /** a piece of the reply as the model writes it (flag `streaming`) */
+  | { type: 'delta'; text: string }
+  /** the text streamed in this step came before tool calls: a lead-in, not the answer */
+  | { type: 'draft_end' }
   | { type: 'answer'; text: string; messageId?: number }
   | { type: 'stopped'; text: string }
   | { type: 'error'; message: string }
@@ -14,11 +19,21 @@ export type AttachmentRef = { id: string; kind: 'image' | 'document'; name: stri
 
 export type ChatItem =
   | { kind: 'user'; text: string; attachments?: AttachmentRef[]; messageId?: number }
-  | { kind: 'assistant'; text: string; messageId?: number; feedback?: { rating: 'up' | 'down'; note?: string | null } | null }
+  | {
+      kind: 'assistant'
+      text: string
+      /** the one source of truth for whether Ka is still writing this reply */
+      status: ReplyStatus
+      /** lead-in text before tool calls: drawn in the turn's activity row */
+      step?: true
+      messageId?: number
+      feedback?: { rating: 'up' | 'down'; note?: string | null } | null
+    }
   | { kind: 'tool'; name: string; args: Record<string, unknown>; result?: string }
   | { kind: 'approval'; approvalId: string; summary: string; diff: string; decision?: 'yes' | 'no' }
   | { kind: 'notice'; text: string }
 
+export type ReplyStatus = 'arriving' | 'done' | 'stopped'
 export type Phase = 'idle' | 'thinking' | 'searching' | 'answering' | 'waiting'
 type ChatState = { items: ChatItem[]; phase: Phase; conversationId: string | null }
 export type ChatAction =
@@ -39,7 +54,11 @@ export function editable(it: ChatItem): it is Extract<ChatItem, { kind: 'user' }
 export function fromHistory(items: HistoryItem[]): ChatItem[] {
   return items.map((i) => {
     if (i.kind === 'tool') return { ...i, result: i.result ?? undefined }
-    if (i.kind === 'assistant') return { kind: 'assistant', text: i.text, messageId: i.id, feedback: i.feedback }
+    if (i.kind === 'assistant') {
+      // a reply cut off mid-stream was saved with the stopped note at its end
+      const status: ReplyStatus = i.text.endsWith(S.replyStopped) ? 'stopped' : 'done'
+      return { kind: 'assistant', text: i.text, status, messageId: i.id, feedback: i.feedback }
+    }
     return { kind: 'user', text: i.text, messageId: i.id, ...(i.attachments?.length ? { attachments: i.attachments } : {}) }
   })
 }
@@ -52,6 +71,10 @@ export function reduce(state: ChatState, a: ChatAction): ChatState {
     items: [...state.items, item],
     phase,
   })
+  const last = state.items.at(-1)
+  const arriving = last?.kind === 'assistant' && last.status === 'arriving' ? last : null
+  /** the state with the arriving reply replaced by `item` */
+  const settle = (item: ChatItem, phase: Phase): ChatState => ({ ...state, items: [...state.items.slice(0, -1), item], phase })
   const userItem = (text: string, attachments?: AttachmentRef[]): ChatItem =>
     attachments?.length ? { kind: 'user', text, attachments } : { kind: 'user', text }
   switch (a.type) {
@@ -91,12 +114,23 @@ export function reduce(state: ChatState, a: ChatAction): ChatState {
           x.kind === 'approval' && x.approvalId === a.approvalId ? { ...x, decision: a.approve ? 'yes' : 'no' } : x,
         ),
       }
-    case 'answer':
-      return add({ kind: 'assistant', text: a.text, messageId: a.messageId }, 'answering')
+    case 'delta':
+      return arriving
+        ? settle({ ...arriving, text: arriving.text + a.text }, 'answering')
+        : add({ kind: 'assistant', text: a.text, status: 'arriving' }, 'answering')
+    case 'draft_end':
+      return arriving ? settle({ ...arriving, status: 'done', step: true }, 'thinking') : { ...state, phase: 'thinking' }
+    case 'answer': {
+      // the answer's text is the truth: it replaces whatever the deltas built
+      const done: ChatItem = { kind: 'assistant', text: a.text, messageId: a.messageId, status: 'done' }
+      return arriving ? settle(done, 'answering') : add(done, 'answering')
+    }
     case 'stopped':
       return add({ kind: 'notice', text: a.text }, 'idle')
-    case 'error':
-      return add({ kind: 'notice', text: a.message }, 'idle')
+    case 'error': {
+      const kept = arriving ? settle({ ...arriving, text: `${arriving.text}\n\n${S.replyStopped}`, status: 'stopped' }, 'idle') : state
+      return { ...kept, items: [...kept.items, { kind: 'notice', text: a.message }], phase: 'idle' }
+    }
     case 'done':
       return { ...state, phase: 'idle' }
   }
