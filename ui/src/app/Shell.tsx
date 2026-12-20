@@ -1,10 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
 import { type MouseEvent, useEffect, useRef, useState } from 'react'
-import { Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api, keys } from '../lib/api'
 import { useFirstRunRedirect } from '../features/onboarding/gate'
 import { Icon } from '../core/Icon'
-import { Drawer } from './Sidebar'
+import { CountBadge, IconButton } from '../core/IconButton'
+import { Loading } from '../core/Loading'
+import { S } from '../lib/strings'
+import { Sidebar } from './Sidebar'
+import { useWide } from './useWide'
 import { KaRingLayer } from '../features/onboarding/KaRing'
 
 export function Shell() {
@@ -16,12 +20,12 @@ export function Shell() {
     retry: false,
     refetchOnWindowFocus: false,
   })
-  if (isLoading || !auth) return null
+  if (isLoading || !auth) return <Loading />
   if (!auth.user) return <Navigate to="/welcome" replace />
-  return <SignedIn />
+  return <SignedIn username={auth.username} />
 }
 
-function SignedIn() {
+function SignedIn({ username }: { username: string | null }) {
   const [open, setOpen] = useState(false)
   const nav = useNavigate()
   const { pathname } = useLocation()
@@ -45,42 +49,37 @@ function SignedIn() {
     e.preventDefault()
     nav(lastChat.current)
   }
+  const wide = useWide()
   return (
     <KaRingLayer>
-    <div className="app">
-      <header className="bar">
-        <div className="row">
-          <button className="iconbtn" aria-label="Chat history" onClick={() => setOpen(true)}>
-            <Icon name="history" />
-          </button>
-          <button className="textbtn" onClick={() => nav('/chat')}>
-            Ka
-          </button>
+      <div className="app app-shell" data-wide={wide}>
+        <Sidebar mode={wide ? 'fixed' : 'drawer'} open={open} onClose={() => setOpen(false)} pending={count} username={username} />
+        <div className="c-pane">
+          {!wide && (
+            <header className="c-topbar">
+              <div className="c-topbar-side">
+                <IconButton icon="menu" label={S.nav.openMenu} onClick={() => setOpen(true)} />
+                <Link to="/chat" className="c-wordmark">
+                  {S.ka}
+                </Link>
+              </div>
+              <NavLink
+                to="/pending"
+                className="c-iconbtn"
+                data-pending-bell
+                aria-label={S.nav.pendingWaiting(count)}
+                onClick={backToChat('/pending')}
+              >
+                <Icon name="inbox" size={16} />
+                <CountBadge count={count} />
+              </NavLink>
+            </header>
+          )}
+          <main className="screen">
+            <Outlet />
+          </main>
         </div>
-        <div className="row">
-          <NavLink
-            to="/pending"
-            className="iconbtn"
-            data-pending-bell
-            aria-label={`Pending, ${count} waiting`}
-            onClick={backToChat('/pending')}
-          >
-            <Icon name="inbox" />
-            {/* always rendered so it can scale in and out (design) */}
-            <span className="badge" data-on={count > 0}>
-              {count || ''}
-            </span>
-          </NavLink>
-          <NavLink to="/settings" className="iconbtn" aria-label="Settings" onClick={backToChat('/settings')}>
-            <Icon name="sliders" />
-          </NavLink>
-        </div>
-      </header>
-      <main className="screen">
-        <Outlet />
-      </main>
-      <Drawer open={open} onClose={() => setOpen(false)} />
-    </div>
+      </div>
     </KaRingLayer>
   )
 }

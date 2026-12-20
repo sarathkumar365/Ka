@@ -31,7 +31,7 @@
 | pwa | `flows/pwa.md` | `ui/vite.config.ts`, `ui/index.html`, `ui/src/lib/viewport.ts`, `ui/src/styles.css`, `ui/src/core/{tokens,base}.css`, `server/api/app.py`, `ui/src/main.tsx`, `ui/scripts/make-icons.mjs`, `scripts/setup.sh` |
 | intake | `flows/intake.md` | `server/intake/*`, `server/sandbox.py`, `server/api/{intake,onboarding}.py`, `ui/src/features/onboarding/*`, `ui/src/app/Shell.tsx` |
 | data repo | `flows/data-repo.md` | `server/integrations/data_repo/{loader,writer}.py`, `server/integrations/data_repo/schemas/*`, `server/users.py`, `server/users_starter/*` |
-| login | `flows/login.md` | `ui/src/features/auth/*`, `ui/src/app/{Shell,routes}.tsx`, `server/auth/*`, `server/api/{auth,deps}.py`, `server/users.py`, `server/locks.py`, `server/jobs.py`, `server/store/migrations.py` |
+| login | `flows/login.md` | `ui/src/features/auth/*`, `ui/src/app/{Shell,routes}.tsx`, `ui/src/app/{useWide.ts,shell.css}`, `server/auth/*`, `server/api/{auth,deps}.py`, `server/users.py`, `server/locks.py`, `server/jobs.py`, `server/store/migrations.py` |
 | tracing | `flows/tracing.md` | `server/tracing.py`, `server/agent/turn.py` |
 | voice | `flows/voice/index.md` | `server/voice/*`, `server/api/voice.py`, `ui/src/features/voice/*`, `ui/src/features/chat/{Composer,ChatPage}.tsx`, `ui/src/features/chat/entityStyle.ts` |
 | flags | `flows/flags.md` | `server/flags.py`, `server/api/settings.py` |

@@ -4,10 +4,10 @@ const withIn = (className?: string) => (className ? `c-in ${className}` : 'c-in'
 
 const FieldContext = createContext<{ invalid: boolean; describedBy?: string }>({ invalid: false })
 
-/** What a control inside a Field passes on: aria-invalid, and aria-describedby for the error or hint. */
-function useFieldProps(own?: string) {
+/** What a control inside a Field passes on: aria-invalid, and aria-describedby for the error or hint. A caller's own values win. */
+function useFieldProps(own: { 'aria-invalid'?: ComponentProps<'input'>['aria-invalid']; 'aria-describedby'?: string }) {
   const { invalid, describedBy } = useContext(FieldContext)
-  return { 'aria-invalid': invalid || undefined, 'aria-describedby': own ?? describedBy }
+  return { 'aria-invalid': own['aria-invalid'] ?? (invalid || undefined), 'aria-describedby': own['aria-describedby'] ?? describedBy }
 }
 
 /** A labelled field: label, the control, then the hint or the error under it. */
@@ -40,13 +40,13 @@ export function Field({
 }
 
 export function Input({ className, ...rest }: ComponentProps<'input'>) {
-  return <input {...rest} {...useFieldProps(rest['aria-describedby'])} className={withIn(className)} />
+  return <input {...rest} {...useFieldProps(rest)} className={withIn(className)} />
 }
 
 export function Textarea({ className, ...rest }: ComponentProps<'textarea'>) {
-  return <textarea {...rest} {...useFieldProps(rest['aria-describedby'])} className={withIn(className)} />
+  return <textarea {...rest} {...useFieldProps(rest)} className={withIn(className)} />
 }
 
 export function Select({ className, ...rest }: ComponentProps<'select'>) {
-  return <select {...rest} {...useFieldProps(rest['aria-describedby'])} className={withIn(className)} />
+  return <select {...rest} {...useFieldProps(rest)} className={withIn(className)} />
 }

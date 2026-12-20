@@ -226,7 +226,7 @@ export function KaRingLayer({ children }: { children: ReactNode }) {
         if (t.mode === "badge" && t.label && w < 40) {
           ctx.globalAlpha = s.alpha;
           ctx.fillStyle = "#fff";
-          ctx.font = "500 12px system-ui, sans-serif"; // matches .badge in styles.css for the hand-over
+          ctx.font = "500 12px system-ui, sans-serif"; // matches .c-badge in core/controls.css for the hand-over
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillText(t.label, s.x, s.y + 0.5);

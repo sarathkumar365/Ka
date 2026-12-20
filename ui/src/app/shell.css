@@ -1,0 +1,42 @@
+/* The app frame (the sign-in screens share .app; the signed-in Shell adds .app-shell): Sidebar, phone top bar and page area. Drawn in context/design/components.html. */
+.app { position: relative; height: 100%; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+.app-shell { flex-direction: row; }
+.app-shell[data-wide="true"] { display: grid; grid-template-columns: 272px 1fr; }
+.c-pane { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.c-topbar {
+  flex: none; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.c-topbar-side { display: flex; align-items: center; gap: 4px; }
+.c-topbar .c-iconbtn { width: 44px; height: 44px; color: var(--t2); }
+.c-topbar .c-iconbtn[aria-current="page"] { background: var(--surf2); color: var(--t1); }
+.c-wordmark { padding: 0 10px; font-weight: 500; color: var(--t1); text-decoration: none; }
+.c-sidebar { background: var(--surf); display: flex; flex-direction: column; min-height: 0; }
+.c-sidebar > nav { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding: 12px; }
+.c-sidebar[data-mode="fixed"] { box-shadow: 1px 0 0 var(--line); }
+.c-sidebar[data-mode="drawer"] {
+  position: absolute; top: 0; bottom: 0; left: 0; width: min(320px, 86vw); z-index: 30;
+  padding: env(safe-area-inset-top) 0 var(--safe-b); box-shadow: var(--sh-pop);
+  transform: translateX(-104%); visibility: hidden; transition: transform 420ms var(--S), visibility 0s linear 420ms;
+}
+.c-sidebar[data-mode="drawer"][data-open="true"] { transform: none; visibility: visible; transition-delay: 0s; }
+.c-scrim { position: absolute; inset: 0; border: 0; padding: 0; background: var(--scrim); opacity: 0; visibility: hidden;
+  transition: opacity 260ms ease, visibility 0s linear 260ms; z-index: 20; }
+.c-scrim[data-open="true"] { opacity: 1; visibility: visible; transition-delay: 0s; }
+.c-side-head { padding: 4px 0 10px; }
+.c-side-head .c-wordmark { padding: 0 6px; font-size: 17px; }
+.c-side-new { justify-content: flex-start; }
+.c-side-gap { height: 6px; }
+.c-side-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; scrollbar-color: var(--surf2) transparent; }
+.c-side-group { padding: 12px 10px 4px; font-size: 12.5px; color: var(--t3); }
+.c-nav {
+  flex: none; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 10px;
+  color: var(--t2); font-size: 15px; text-decoration: none;
+}
+.c-nav:hover { color: var(--t1); }
+.c-nav[aria-current="page"] { background: var(--surf2); color: var(--t1); }
+.c-nav .ic { flex: none; }
+.c-nav .c-badge { position: static; margin-left: auto; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; }
+.c-nav .c-meta { margin-left: auto; padding-left: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.c-side-foot { flex: none; height: 46px; margin-top: 6px; border-radius: 0 0 10px 10px; box-shadow: 0 -1px 0 var(--line); }
+.c-ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

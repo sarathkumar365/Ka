@@ -20,3 +20,12 @@ test('a field error marks the control invalid and points at the error; a hint is
   expect(screen.getByRole('textbox').getAttribute('aria-invalid')).toBeNull()
   expect(document.getElementById(screen.getByRole('textbox').getAttribute('aria-describedby')!)?.textContent).toBe('Shown in Loops.')
 })
+
+test("a caller's own aria-invalid wins over the field's", () => {
+  render(
+    <Field label="Email" error="Wrong.">
+      <Input aria-invalid="false" />
+    </Field>,
+  )
+  expect(screen.getByRole('textbox').getAttribute('aria-invalid')).toBe('false')
+})

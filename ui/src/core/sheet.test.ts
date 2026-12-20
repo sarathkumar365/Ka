@@ -42,3 +42,28 @@ test('the sheet uses the same token values as core/tokens.css, in the same theme
     expect(lines.filter((l) => !sheetBlock.includes(l)), selector).toEqual([])
   }
 })
+
+/** Top-level rules of a CSS file (comments dropped), each a `selector { ... }` or an `@media { ... }` chunk. */
+const rulesOf = (css: string) => {
+  const rules: string[] = []
+  let depth = 0
+  let start = 0
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, '')
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '{') depth++
+    if (text[i] === '}' && --depth === 0) {
+      rules.push(text.slice(start, i + 1).trim())
+      start = i + 1
+    }
+  }
+  return rules
+}
+
+test('the sheet pastes every rule of the core stylesheets verbatim', () => {
+  const sheetStyle = styleOf(readFileSync(SHEET, 'utf8'))
+  for (const file of ['base.css', 'controls.css', 'containers.css', '../app/shell.css']) {
+    const rules = rulesOf(readFileSync(resolve(HERE, file), 'utf8'))
+    expect(rules.length, file).toBeGreaterThan(5)
+    expect(rules.filter((r) => !sheetStyle.includes(r)), file).toEqual([])
+  }
+})

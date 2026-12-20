@@ -160,7 +160,7 @@ export function StepSend({
       mode: 'badge',
       label: String(pending.length),
       rect: () => {
-        const badge = document.querySelector('[data-pending-bell] .badge')
+        const badge = document.querySelector('[data-pending-bell] .c-badge')
         if (badge) return badge.getBoundingClientRect()
         const bell = document.querySelector('[data-pending-bell]')?.getBoundingClientRect()
         return bell ? new DOMRect(bell.right - 14, bell.top - 2, 18, 18) : null

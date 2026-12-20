@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Ka components</title>
 <!-- Living sheet for ui/src/core. Opens from disk; reads no app code. The <style> holds
-     core/tokens.css verbatim (checked by ui/src/core/sheet.test.ts), then base.css, controls.css and containers.css. -->
+     core/tokens.css, base.css, controls.css, containers.css and app/shell.css verbatim (checked by ui/src/core/sheet.test.ts). -->
 <style>
 /* Ka design tokens (option D). One copy: context/design/components.html pastes these lines
    verbatim and src/core/sheet.test.ts checks it. */
@@ -86,6 +86,7 @@ button:disabled { cursor: default; }
 .c-btn-danger { color: var(--err); }
 .c-btn-sm { height: 32px; padding: 0 12px; font-size: 14px; border-radius: var(--r-tile); gap: 6px; }
 .c-btn:disabled:not([aria-busy="true"]) { opacity: .45; }
+.c-btn-lead { width: 16px; flex: none; }
 .c-btn-label { display: grid; }
 .c-btn-label > span { grid-area: 1 / 1; }
 .c-btn-label > [data-off] { visibility: hidden; }
@@ -222,7 +223,52 @@ select.c-in { padding-right: 40px; }
 /* Loading (rule L3) */
 .c-loading { display: grid; place-items: center; min-height: 160px; }
 
+/* The app frame (the sign-in screens share .app; the signed-in Shell adds .app-shell): Sidebar, phone top bar and page area. Drawn in context/design/components.html. */
+.app { position: relative; height: 100%; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+.app-shell { flex-direction: row; }
+.app-shell[data-wide="true"] { display: grid; grid-template-columns: 272px 1fr; }
+.c-pane { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.c-topbar {
+  flex: none; height: calc(56px + env(safe-area-inset-top)); padding: env(safe-area-inset-top) 12px 0;
+  display: flex; align-items: center; justify-content: space-between;
+}
+.c-topbar-side { display: flex; align-items: center; gap: 4px; }
+.c-topbar .c-iconbtn { width: 44px; height: 44px; color: var(--t2); }
+.c-topbar .c-iconbtn[aria-current="page"] { background: var(--surf2); color: var(--t1); }
+.c-wordmark { padding: 0 10px; font-weight: 500; color: var(--t1); text-decoration: none; }
+.c-sidebar { background: var(--surf); display: flex; flex-direction: column; min-height: 0; }
+.c-sidebar > nav { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 2px; padding: 12px; }
+.c-sidebar[data-mode="fixed"] { box-shadow: 1px 0 0 var(--line); }
+.c-sidebar[data-mode="drawer"] {
+  position: absolute; top: 0; bottom: 0; left: 0; width: min(320px, 86vw); z-index: 30;
+  padding: env(safe-area-inset-top) 0 var(--safe-b); box-shadow: var(--sh-pop);
+  transform: translateX(-104%); visibility: hidden; transition: transform 420ms var(--S), visibility 0s linear 420ms;
+}
+.c-sidebar[data-mode="drawer"][data-open="true"] { transform: none; visibility: visible; transition-delay: 0s; }
+.c-scrim { position: absolute; inset: 0; border: 0; padding: 0; background: var(--scrim); opacity: 0; visibility: hidden;
+  transition: opacity 260ms ease, visibility 0s linear 260ms; z-index: 20; }
+.c-scrim[data-open="true"] { opacity: 1; visibility: visible; transition-delay: 0s; }
+.c-side-head { padding: 4px 0 10px; }
+.c-side-head .c-wordmark { padding: 0 6px; font-size: 17px; }
+.c-side-new { justify-content: flex-start; }
+.c-side-gap { height: 6px; }
+.c-side-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; scrollbar-color: var(--surf2) transparent; }
+.c-side-group { padding: 12px 10px 4px; font-size: 12.5px; color: var(--t3); }
+.c-nav {
+  flex: none; display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 10px;
+  color: var(--t2); font-size: 15px; text-decoration: none;
+}
+.c-nav:hover { color: var(--t1); }
+.c-nav[aria-current="page"] { background: var(--surf2); color: var(--t1); }
+.c-nav .ic { flex: none; }
+.c-nav .c-badge { position: static; margin-left: auto; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; }
+.c-nav .c-meta { margin-left: auto; padding-left: 8px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.c-side-foot { flex: none; height: 46px; margin-top: 6px; border-radius: 0 0 10px 10px; box-shadow: 0 -1px 0 var(--line); }
+.c-ell { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
 /* ===== sheet layout only (not part of core) ===== */
+.side-demo { width: 272px; height: 520px; border-radius: var(--r-card); box-shadow: var(--sh-row); overflow: hidden; }
+.topbar-demo { width: 272px; height: 56px; padding-top: 0; border-radius: var(--r-card); background: var(--surf); box-shadow: var(--sh-row); }
 header.top { position: sticky; top: 0; z-index: 9; display: flex; justify-content: space-between; align-items: center; gap: 12px;
   padding: 12px 24px; background: var(--bg); border-bottom: 1px solid var(--line); }
 header.top b { font-weight: 500; }
@@ -249,12 +295,6 @@ svg.ic { flex: none; }
 .c-in.is-focus { border-color: var(--lapis); box-shadow: 0 0 0 3px var(--lapis-wash); }
 .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
 .icons > span { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--t2); }
-/* drawn as approved; these join core in later steps */
-.navi { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 10px; border-radius: 10px; color: var(--t2); font-size: 15px; }
-.navi.cur { background: var(--surf2); color: var(--t1); }
-.navi .count { margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--lapis-btn); color: #fff; font-size: 12px; line-height: 20px; text-align: center; }
-.side { width: 260px; padding: 12px; border-radius: var(--r-card); background: var(--surf); box-shadow: var(--sh-row); display: flex; flex-direction: column; gap: 4px; }
-.side .grp2 { padding: 12px 10px 4px; font-size: 12.5px; color: var(--t3); }
 .bubble { align-self: flex-end; max-width: 80%; padding: 10px 14px; border-radius: var(--r-card); border-bottom-right-radius: 6px; background: var(--surf2); }
 .actrow { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: var(--r-ctl); background: var(--surf); box-shadow: var(--sh-row); font-size: 14.5px; color: var(--t2); width: fit-content; }
 .tool { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; color: var(--t2); }
@@ -457,21 +497,24 @@ svg.ic { flex: none; }
 <h1 class="sec" id="nav">5 · Menus and navigation</h1>
 <div class="grid">
   <div class="stack"><div class="tag">Sidebar + NavItem (desktop fixed, phone drawer)</div>
-    <div class="side">
-      <div class="row" style="padding:4px 6px 10px"><b style="font-weight:500;flex:1">Ka</b></div>
-      <button class="c-btn c-btn-secondary" style="justify-content:flex-start"><svg class="ic" width="16" height="16"><use href="#i-plus"/></svg><span class="c-btn-label"><span>New chat</span></span></button>
-      <div style="height:6px"></div>
-      <div class="navi"><svg class="ic" width="16" height="16"><use href="#i-inbox"/></svg>Pending<span class="count">3</span></div>
-      <div class="navi cur"><svg class="ic" width="16" height="16"><use href="#i-loop"/></svg>Loops</div>
-      <div class="navi"><svg class="ic" width="16" height="16"><use href="#i-list"/></svg>Activity</div>
-      <div class="grp2">This week</div>
-      <div class="navi"><span class="ell">A question about clocks</span></div>
-      <div class="navi"><span class="ell">Model list</span></div>
-      <div class="grp2">Earlier</div>
-      <div class="navi"><span class="ell">Statement for November</span></div>
-      <div style="height:10px"></div>
-      <div class="navi" style="border-top:1px solid var(--line);border-radius:0;padding-top:6px;height:46px"><svg class="ic" width="16" height="16"><use href="#i-settings"/></svg>Settings<span class="meta" style="margin-left:auto">username</span></div>
-    </div>
+    <aside class="c-sidebar side-demo" data-mode="fixed" data-open="true"><nav aria-label="Ka">
+      <div class="c-side-head"><a class="c-wordmark" href="#nav">Ka</a></div>
+      <button class="c-btn c-btn-secondary c-side-new"><svg class="ic" width="16" height="16"><use href="#i-plus"/></svg><span class="c-btn-label"><span class="c-btn-idle">New chat</span></span></button>
+      <div class="c-side-gap"></div>
+      <a class="c-nav" href="#nav" data-pending-bell><svg class="ic" width="16" height="16"><use href="#i-inbox"/></svg><span class="c-ell">Pending</span><span class="c-badge" data-on="true">3</span></a>
+      <a class="c-nav" href="#nav" aria-current="page"><svg class="ic" width="16" height="16"><use href="#i-loop"/></svg><span class="c-ell">Loops</span></a>
+      <a class="c-nav" href="#nav"><svg class="ic" width="16" height="16"><use href="#i-list"/></svg><span class="c-ell">Activity</span></a>
+      <div class="c-side-list">
+        <div class="c-side-group">This week</div>
+        <a class="c-nav" href="#nav"><span class="c-ell">A question about clocks</span></a>
+        <a class="c-nav" href="#nav"><span class="c-ell">Model list</span></a>
+        <div class="c-side-group">Earlier</div>
+        <a class="c-nav" href="#nav"><span class="c-ell">Statement for November</span></a>
+      </div>
+      <a class="c-nav c-side-foot" href="#nav"><svg class="ic" width="16" height="16"><use href="#i-settings"/></svg><span class="c-ell">Settings</span><span class="c-meta">username</span></a>
+    </nav></aside>
+    <div class="tag">Phone top bar (below 900px; the Sidebar then slides in as a drawer)</div>
+    <header class="c-topbar topbar-demo"><div class="c-topbar-side"><button class="c-iconbtn" aria-label="Open menu"><svg class="ic" width="16" height="16"><use href="#i-menu"/></svg></button><a class="c-wordmark" href="#nav">Ka</a></div><a class="c-iconbtn" href="#nav" aria-label="Pending, 3 waiting"><svg class="ic" width="16" height="16"><use href="#i-inbox"/></svg><span class="c-badge" data-on="true">3</span></a></header>
   </div>
   <div class="stack" data-component="Menu"><div class="tag">Menu · ⋯ on a loop (open; it renders nothing when closed)</div>
     <div class="c-menu-wrap" style="min-height:190px"><div class="c-menu" role="menu" aria-label="Task actions" style="position:static"><button class="c-menu-item" role="menuitem" tabindex="-1"><svg class="ic" width="16" height="16"><use href="#i-pause"/></svg><span class="c-grow">Pause</span></button><button class="c-menu-item" role="menuitem" tabindex="-1"><svg class="ic" width="16" height="16"><use href="#i-check"/></svg><span class="c-grow">Allow direct writes</span></button><button class="c-menu-item" role="menuitem" tabindex="-1"><svg class="ic" width="16" height="16"><use href="#i-list"/></svg><span class="c-grow">Show runs</span></button><hr class="c-menu-sep"><button class="c-menu-item c-menu-danger" role="menuitem" tabindex="-1"><svg class="ic" width="16" height="16"><use href="#i-trash"/></svg><span class="c-grow">Delete</span></button></div></div>
@@ -479,7 +522,7 @@ svg.ic { flex: none; }
   <div class="stack" data-component="MenuItem"><div class="tag">MenuItem · icon, danger, checked (model picker)</div>
     <div class="c-menu-wrap"><div class="c-menu" role="menu" aria-label="Model" style="position:static"><button class="c-menu-item" role="menuitemradio" aria-checked="true" tabindex="-1"><span class="c-grow">Model A</span><svg class="ic" width="16" height="16"><use href="#i-check"/></svg></button><button class="c-menu-item" role="menuitemradio" aria-checked="false" tabindex="-1"><span class="c-grow">Model B</span></button><hr class="c-menu-sep"><div class="row" style="padding:4px 10px 6px"><span class="c-meta c-grow">Thinking</span><div class="c-seg" role="group" aria-label="Thinking"><button type="button" aria-pressed="false">Low</button><button type="button" aria-pressed="true">Med</button><button type="button" aria-pressed="false">High</button></div></div></div></div>
   </div>
-  <div class="stack" data-component="MenuSeparator"><div class="tag">MenuSeparator · a hairline between groups (above Delete in the first menu)</div></div>
+  <div class="stack" data-component="MenuSeparator"><div class="tag">MenuSeparator · a hairline between groups (above Delete in the first menu)</div><div class="c-menu-wrap"><div class="c-menu" role="menu" aria-label="Separator sample" style="position:static"><button class="c-menu-item" role="menuitem" tabindex="-1"><span class="c-grow">Pause</span></button><hr class="c-menu-sep"><button class="c-menu-item c-menu-danger" role="menuitem" tabindex="-1"><span class="c-grow">Delete</span></button></div></div></div>
   <div class="stack" data-component="PageHeader"><div class="tag">PageHeader · title, one line, main action</div>
     <header class="c-pagehead"><div class="c-grow"><h1 class="c-pagehead-title">Loops</h1><div class="c-pagehead-sub">Tasks Ka runs on its own. Their changes wait in Pending until you trust them.</div></div><button class="c-btn c-btn-primary"><svg class="ic" width="16" height="16"><use href="#i-plus"/></svg><span class="c-btn-label"><span class="c-btn-idle">New task</span></span></button></header>
   </div>

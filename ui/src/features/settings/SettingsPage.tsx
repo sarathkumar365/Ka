@@ -158,10 +158,6 @@ export function SettingsPage() {
       </section>
       <section>
         <h2>More</h2>
-        <Link className="morerow" to="/activity">
-          <span>Activity log</span>
-          <Icon name="chevron" />
-        </Link>
         <Link className="morerow" to="/onboarding">
           <span>Go through setup again</span>
           <Icon name="chevron" />

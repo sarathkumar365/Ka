@@ -20,7 +20,7 @@ export function Menu({
   placement?: 'below-end' | 'above-start'
 }) {
   const [open, setOpen] = useState(false)
-  const wrap = useRef<HTMLSpanElement>(null)
+  const wrap = useRef<HTMLDivElement>(null)
   const button = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
 
@@ -59,7 +59,7 @@ export function Menu({
   }
 
   return (
-    <span className="c-menu-wrap" ref={wrap}>
+    <div className="c-menu-wrap" ref={wrap}>
       {trigger({ open, toggle: () => setOpen((o) => !o), ref: button })}
       {open && (
         <MenuContext.Provider value={() => close(true)}>
@@ -68,7 +68,7 @@ export function Menu({
           </div>
         </MenuContext.Provider>
       )}
-    </span>
+    </div>
   )
 }
 

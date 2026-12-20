@@ -6,7 +6,7 @@ Every screen is built from `ui/src/core/`; a missing piece is added to core, nev
 
 `context/design/components.html` shows every core component in both themes; open it in any browser.
 
-Each core export has a block marked `data-component="Name"`. `ui/src/core/sheet.test.ts` fails when one is missing, or a token line of `core/tokens.css` is missing from the same theme block of the sheet. Any core change updates the sheet in the same commit. Sidebar and chat pieces are drawn as approved and join core later.
+Each core export has a block marked `data-component="Name"`. `ui/src/core/sheet.test.ts` fails when one is missing, or a token line of `core/tokens.css` is missing from the same theme block of the sheet. Any core change updates the sheet in the same commit. The Sidebar and NavItem live in `ui/src/app/Sidebar.tsx` with `app/shell.css`, which the sheet also pastes verbatim (the test checks every rule of base, controls, containers and shell CSS). Chat pieces are drawn as approved and join core later.
 
 ## Rules
 

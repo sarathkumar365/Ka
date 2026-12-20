@@ -86,4 +86,16 @@ export const S = {
     vision: 'Takes images',
     thinking: 'Thinking',
   },
+  nav: {
+    openMenu: 'Open menu',
+    close: 'Close menu',
+    newChat: 'New chat',
+    pending: 'Pending',
+    pendingWaiting: (n: number) => `Pending, ${n} waiting`,
+    loops: 'Loops',
+    activity: 'Activity',
+    settings: 'Settings',
+    thisWeek: 'This week',
+    earlier: 'Earlier',
+  },
 } as const
