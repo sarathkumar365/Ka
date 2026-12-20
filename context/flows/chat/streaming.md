@@ -1,0 +1,28 @@
+# Chat: a streaming reply in the browser
+
+With flag `streaming`, the server sends the reply as `delta` frames while the model writes it ([server half](index.md), [agent core: streaming](../agent-core/streaming.md)). This page covers how the browser draws it without the flicker of KA-064.
+
+## One arriving item
+
+`state.ts` `reduce` keeps the reply as one assistant item with `status: 'arriving' | 'done' | 'stopped'`. That status is the only source of truth for whether Ka is still writing.
+
+- `delta` appends to the arriving item (or makes it), with phase `answering`.
+- `answer` replaces the item's text with the final text and sets `done`.
+- `draft_end` marks the item `step: true`. `layout` (`activity.ts`) then folds it into the turn's activity row at once, so a "Let me check…" lead-in moves out of the answer's place.
+- `error` while arriving keeps the text, appends `S.replyStopped` (the same note the server saves) and sets `stopped`. A reopened chat reads the note at the end of the saved text and shows the same thing.
+
+With the flag off the `answer` arrives whole and shows at once. The fake typing (`useTypewriter.ts`) is gone for everyone.
+
+## Drawing it
+
+- **Words, not letters.** `usePacedText` shows whole words on animation frames, at least 30 words a second and faster when behind, so it never trails the model by more than about a second. A last word with nothing after it waits for the next piece, so a word never grows letter by letter or hops lines. Replies that did not stream here, and everyone with reduced motion, get the whole text.
+- **Blocks rendered once.** `Markdown.tsx` splits the text at blank lines outside code fences (`splitBlocks` in `blocks.ts`) and renders each block through a memoised `Block`. Only the last block re-renders while text arrives. The split is the same when done, so nothing reflows at the end.
+- **Half-written Markdown held back.** `settle` closes an unfinished `**`, `*` or `` ` ``, shows an unfinished link as its words, and draws an open code block or table as plain text (`.md-plain`) until it closes.
+- **No moving layout.** A reply row only fades in (`.fade`, opacity only); other new rows keep the height reveal. `text-wrap: pretty` applies only to a done reply (`.md[data-done]`), because re-balancing lines while text arrives moves lines already read. Copy, feedback and code copy buttons show only when `done`.
+- **Screen readers.** The reply has `aria-busy` while it arrives and no live region; the hidden status line says `S.replied` once.
+
+## Why this way
+
+Streamdown (Vercel) does the same block memoising and Markdown completion, but it depends on raw HTML support and Tailwind, which Ka does not allow or use. The in-house version uses the `react-markdown` setup Ka already had, with its safety rules (no raw HTML, no images, links in a new tab).
+
+Back to [chat](index.md).

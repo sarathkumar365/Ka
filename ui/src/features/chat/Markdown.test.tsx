@@ -22,3 +22,18 @@ test('Markdown images are not loaded from outside servers', () => {
   const { container } = render(<Markdown text={'![x](https://evil.example/?d=secret)'} />)
   expect(container.querySelector('img')).toBeNull()
 })
+
+test('while arriving, unclosed emphasis renders closed and finished blocks keep their nodes', () => {
+  const { container, rerender } = render(<Markdown arriving text={'Done para.\n\nstill **typ'} />)
+  expect(container.querySelector('strong')?.textContent).toBe('typ')
+  const first = container.querySelector('p')
+  rerender(<Markdown arriving text={'Done para.\n\nstill **typing** more'} />)
+  expect(container.querySelector('p')).toBe(first)
+  expect(container.querySelector('.md')?.hasAttribute('data-done')).toBe(false)
+})
+
+test('an open code fence shows as plain text until it closes, with no copy button', () => {
+  const { container } = render(<Markdown arriving text={'Code:\n\n```py\nprint(1)'} />)
+  expect(container.querySelector('.codeblock')).toBeNull()
+  expect(container.textContent).toContain('print(1)')
+})

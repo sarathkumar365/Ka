@@ -37,6 +37,7 @@ main.screen > * { animation: ka-screen-o 220ms ease both, ka-screen-t 380ms var(
 .detailwrap[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
 .detailwrap > div { min-height: 0; overflow: hidden; margin: 0 -8px; padding: 0 8px 8px; } /* room for the steps card's shadow */
 .reveal { display: grid; animation: ka-rows 380ms var(--E) both, ka-screen-o 220ms ease both; }
+.fade { animation: ka-screen-o 220ms ease both; }
 .reveal > div { min-height: 0; overflow: hidden; margin: 0 -8px; padding: 0 8px; }
 @keyframes ka-rows { from { grid-template-rows: 0fr; } to { grid-template-rows: 1fr; } }
 /* ActivityRow: a raised pill, the Ring while Ka works (L1), a grey Tile with the chevron once done */
@@ -53,7 +54,9 @@ main.screen > * { animation: ka-screen-o 220ms ease both, ka-screen-t 380ms var(
 .toolline-btn:hover { color: var(--t1); }
 .detail { margin: 0 0 8px 24px; font-size: 13.5px; color: var(--t3); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* answer text */
-.md { padding-bottom: 12px; text-wrap: pretty; overflow-wrap: anywhere; }
+.md { padding-bottom: 12px; overflow-wrap: anywhere; }
+.md[data-done] { text-wrap: pretty; } /* only once done: re-balancing lines while text arrives moves them (KA-064) */
+.md .md-plain { margin: 0 0 12px; white-space: pre-wrap; font-family: ui-monospace, Menlo, monospace; font-size: .92em; color: var(--t2); }
 .md p { margin: 0 0 12px; }
 .md > :last-child, .md > .tablewrap:last-child { margin-bottom: 0; }
 .md a { color: var(--lapis-hi); }

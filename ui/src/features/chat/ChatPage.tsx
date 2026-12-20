@@ -23,7 +23,7 @@ import { editable, fromHistory, initialState, reduce, type AttachmentRef, type C
 import { ToolLine } from './ToolLine'
 import { layout } from './activity'
 import { ActivityRow } from './ActivityRow'
-import { useTypewriter } from './useTypewriter'
+import { usePacedText } from './usePacedText'
 import type { Dictation } from '../voice/dictation'
 import { useDictation } from '../voice/useDictation'
 
@@ -53,8 +53,14 @@ function placeholderFor(phase: Phase, hasItems: boolean, voice?: Dictation, seco
 /** a user row being edited: sending replaces it and everything after it (design: edit keeps attachments) */
 type Editing = { index: number; messageId: number; attachments?: AttachmentRef[]; chat: string | null }
 
-function Answer({ text, animate }: { text: string; animate: boolean }) {
-  return <Markdown text={useTypewriter(text, animate)} />
+/** A reply: paced word by word while it streams; `aria-busy` until it is done (no live region on
+ *  growing text: the status line says once that Ka replied). */
+function Answer({ text, arriving }: { text: string; arriving: boolean }) {
+  return (
+    <div aria-busy={arriving}>
+      <Markdown text={usePacedText(text, arriving)} arriving={arriving} />
+    </div>
+  )
 }
 
 export function ChatPage() {
@@ -75,7 +81,7 @@ export function ChatPage() {
   const following = useRef(true)
   const jump = useRef(true) // a freshly loaded chat opens at its end with no glide
   const lastTop = useRef(0)
-  const live = useRef(false) // an answer arrived in this session, so type it out
+  const [replied, setReplied] = useState(false) // the status line says it once per answer
   const loaded = useRef<string | null>(null) // conversation the screen currently shows
   const [typing, setTyping] = useState(false) // composer focused on the empty home: the entity becomes its border
   const [base, setBase] = useState(0) // items that came with the loaded history: they appear without the reveal
@@ -118,7 +124,7 @@ export function ChatPage() {
   useEffect(() => {
     if ((id ?? null) === loaded.current) return
     abort.current?.abort()
-    live.current = false
+    setReplied(false)
     loaded.current = id ?? null
     if (!id) {
       setLoading(false) // a chat that was still loading must not leave the new one busy
@@ -178,6 +184,7 @@ export function ChatPage() {
       const text = waiting ? (typed ? `${waiting} ${typed}` : waiting) : typed
       // an edit changes the text only: the row's own files go again, picked ones wait for the next message
       const attachments = editing ? (editing.attachments ?? []) : readyRefs
+      setReplied(false)
       if (editing) {
         setEditing(null)
         setBase((b) => Math.min(b, editing.index)) // the replacement row opens like any new one
@@ -200,7 +207,7 @@ export function ChatPage() {
           ...sent,
         },
         (e) => {
-          if (e.type === 'answer') live.current = true
+          if (e.type === 'answer') setReplied(true)
           if (e.type === 'conversation') {
             claimed = true
             loaded.current = e.id
@@ -261,7 +268,6 @@ export function ChatPage() {
   const [dropping, setDropping] = useState(false)
   const canDrop = attachWhileDictating(dictation.state.s)
   const empty = state.items.length === 0
-  const lastAssistant = state.items.findLastIndex((i) => i.kind === 'assistant')
   // only a turn's last assistant text is its answer; text before a tool call is not rated
   const isAnswer = (i: number) => {
     for (let j = i + 1; j < state.items.length; j++) {
@@ -303,8 +309,8 @@ export function ChatPage() {
       case 'assistant':
         return (
           <>
-            <Answer text={it.text} animate={live.current && i === lastAssistant} />
-            {isAnswer(i) && (
+            <Answer text={it.text} arriving={it.status === 'arriving'} />
+            {isAnswer(i) && it.status === 'done' && (
               <ReplyActions text={it.text}>
                 {it.messageId !== undefined && (
                   <Feedback key={it.messageId} messageId={it.messageId} initial={it.feedback ?? {}} />
@@ -323,7 +329,7 @@ export function ChatPage() {
       ? working.status
       : state.phase === 'waiting'
         ? S.composer.waiting
-        : (voiceText(dictation.state, dictation.seconds) ?? '')
+        : (voiceText(dictation.state, dictation.seconds) ?? (replied ? S.replied : ''))
   return (
     <div
       className="chat"
@@ -371,7 +377,8 @@ export function ChatPage() {
           {rows.map((r) =>
             r.kind === 'item' ? (
               // new rows open from 0fr to 1fr and fade in (design: 380ms var(--E), opacity 220ms)
-              <div key={r.index} className={r.index >= base ? 'reveal' : undefined}>
+              // a reply only fades: a height animation while its text grows makes it jump (KA-064)
+              <div key={r.index} className={r.index < base ? undefined : r.item.kind === 'assistant' ? 'fade' : 'reveal'}>
                 <div>{row(r.item, r.index)}</div>
               </div>
             ) : (

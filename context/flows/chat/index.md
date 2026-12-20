@@ -48,6 +48,7 @@ The request body's other fields and how the page uses them (voice, attachments, 
 
 ## More
 
+- [Streaming reply](streaming.md): one arriving item, words paced, blocks rendered once, half-written Markdown held back.
 - [Private chats](private.md): which tools mark a chat private and what that stops from leaving Ka.
 - [Failure cases](failures.md): every refusal and error with what the person sees.
 
