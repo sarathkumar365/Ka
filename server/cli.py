@@ -344,16 +344,16 @@ def _intake(args: argparse.Namespace) -> int:
 def _extract(args: argparse.Namespace) -> int:
     load_env()
     cfg = _cfg()
-    if args.local and "local" not in cfg.models:
-        print("error: no models.local in config.yaml")
-        return 2
     day = date.fromisoformat(args.date) if args.date else date.today()
-    if args.log:  # what each chat sent and got back; works with tracing off
+    if args.log:  # what each chat sent and got back; reads the DB only, so --local is moot
         for r in Db(cfg.db_path, cfg.user_id).extraction_log(day):
             print(f"== {r.conversation_id} {r.at} {r.status}: {r.found} found, {r.queued} queued,"
                   f" {r.known} known, {r.dropped} dropped")  # fmt: skip
             print(f"-- in:\n{r.input}\n-- out:\n{r.output}\n")
         return 0
+    if args.local and "local" not in cfg.models:
+        print("error: no models.local in config.yaml")
+        return 2
     try:
         done = extract_memories(
             day,

@@ -1,13 +1,13 @@
 import json
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 
 from server.agent.adapters import FakeAdapter
 from server.agent.core import AdapterError, Reply
 from server.integrations.data_repo.loader import load_data
-from server.memory.extract import extract_memories
-from server.store.db import Db
+from server.memory.extract import LOG_DAYS, MAX_UNREADABLE, extract_memories
+from server.store.db import Db, ExtractionLogRow
 from tests.conftest import FIXTURE
 
 NOW = datetime(2031, 4, 5, 22, 0, tzinfo=UTC)
@@ -52,6 +52,41 @@ def test_unreadable_reply_is_not_taken_as_no_facts():
         extract_memories(DAY, db, load_data(FIXTURE), adapter, NOW)
     assert "could not be read" in e.value.user_text
     assert db.list_pending() == [] and db.get_state(f"extraction_done:{DAY}") is None
+
+
+def test_a_chat_that_stays_unreadable_lets_the_day_finish_after_two_retries():
+    """An unreadable reply is a per-chat failure, not an outage: after the retry cap the chat
+    counts as done so later days are not blocked; a real outage still stops the day."""
+    db = Db(":memory:", "avery")
+    cid = conversation(db)
+    data = load_data(FIXTURE)
+    for _ in range(MAX_UNREADABLE - 1):  # the first try and the first retry: the day is tried again
+        with pytest.raises(AdapterError):
+            extract_memories(DAY, db, data, FakeAdapter([Reply(text="sorry, no json")]), NOW)
+    result = extract_memories(DAY, db, data, FakeAdapter([Reply(text="still no json")]), NOW)
+    assert result.unreadable == 1 and "1 chat given up (reply unreadable)" in result.summary()
+    assert json.loads(db.get_state(f"extraction_done:{DAY}")) == [cid]
+    assert [r.status for r in db.extraction_log(DAY)] == ["unreadable"] * MAX_UNREADABLE
+    later = FakeAdapter([])
+    extract_memories(DAY, db, data, later, NOW)  # done: no model call spent on it again
+    assert later.calls == []
+    other = conversation(db)  # a real outage is not counted against the cap: it still stops
+    class Down:
+        def complete(self, messages, tools, tool_choice=None):
+            raise AdapterError("provider down")
+
+    with pytest.raises(AdapterError) as e:
+        extract_memories(DAY, db, data, Down(), NOW)
+    assert "unavailable" in e.value.user_text and other not in json.loads(db.get_state(f"extraction_done:{DAY}"))
+
+
+def test_a_finished_run_prunes_log_rows_older_than_the_window():
+    db = Db(":memory:", "avery")
+    old, kept = DAY - timedelta(days=LOG_DAYS + 1), DAY - timedelta(days=LOG_DAYS)
+    for day in (old, kept):
+        db.add_extraction_log(day, NOW, ExtractionLogRow("c", NOW.isoformat(), "ok", "", "[]", 0, 0, 0, 0))
+    extract_memories(DAY, db, load_data(FIXTURE), FakeAdapter([]), NOW)  # no chats that day
+    assert db.extraction_log(old) == [] and len(db.extraction_log(kept)) == 1
 
 
 def test_empty_array_is_recorded_as_no_facts():

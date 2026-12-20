@@ -17,7 +17,7 @@ flowchart LR
 ## Details
 
 - **[Worked example](worked-example.md)**: one chat traced from transcript to pending card and log row, then how the scheduler picks the days.
-- **[Failure cases](failures.md)**: provider down, unreadable replies, bad topics, private chats, long gaps.
+- **[Failure cases](failures.md)**: provider down, unreadable replies (retried twice, then the chat is given up so later days are not blocked), bad topics, private chats, long gaps, log pruning.
 
 ## Why this way
 
@@ -28,6 +28,6 @@ flowchart LR
 - **Topic, not contradiction.** The model rewrites a whole topic; code maps topic to the entry to replace, so no id guessing.
 - **Every N hours, configurable.** A shorter interval makes a finished day land sooner, but each run still only catches up to yesterday: today is never extracted, because it is not over. Same-day learning comes from `remember` in chat (KA-005).
 - **One call per conversation, not per day.** Source accuracy beats a few cents.
-- **Own log, not only tracing.** Tracing is optional and drops content for private chats; zero facts must still be checkable, so what went in and came out stays in the account's own database.
+- **Own log, not only tracing.** Tracing is optional and drops content for private chats; zero facts must still be checkable, so what went in and came out stays in the account's own database, for the last 30 days.
 
 Interview questions: [nightly-extraction.interview.md](../interview/nightly-extraction.interview.md)

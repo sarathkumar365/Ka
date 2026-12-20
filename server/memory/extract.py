@@ -5,7 +5,7 @@ import logging
 import re
 from contextlib import nullcontext
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from server.agent.core import Adapter, AdapterError
 from server.integrations.data_repo.loader import KaData
@@ -18,6 +18,10 @@ log = logging.getLogger(__name__)
 
 TOPIC = re.compile(r"^[a-z][a-z_]{1,30}$")  # same pattern as MemoryEntry.topic
 TYPES = {"fact", "preference", "rule"}
+# Tries per chat whose reply holds no JSON array (the first try and two retries). Past that the
+# chat counts as done: one chat the model cannot answer must not block every later day.
+MAX_UNREADABLE = 3
+LOG_DAYS = 30  # extraction_log keeps the days extracted in this window before the run
 
 INSTRUCTION = """You read what the owner said to their assistant and list NEW lasting things worth
 remembering about the owner: facts, preferences, rules. Only the owner's own words are evidence.
@@ -64,16 +68,22 @@ class Extracted:
     queued: int = 0
     known: int = 0  # already in memory or already pending
     dropped: int = 0  # a number from a private chat, a bad topic, or refused by the queue
+    unreadable: int = 0  # chats given up after MAX_UNREADABLE unreadable replies
 
     def summary(self) -> str:
         chats = f"{self.chats} chat{'' if self.chats == 1 else 's'} read"
         facts = f"{self.found} fact{'' if self.found == 1 else 's'} found"
+        gave_up = (
+            f"; {self.unreadable} chat{'' if self.unreadable == 1 else 's'} given up (reply unreadable)"
+            if self.unreadable
+            else ""
+        )
         if not self.found:
-            return f"{chats}, {facts}"
+            return f"{chats}, {facts}{gave_up}"
         parts = [f"{self.queued} queued"]
         parts += [f"{self.known} already known"] if self.known else []
         parts += [f"{self.dropped} dropped"] if self.dropped else []
-        return f"{chats}, {facts}: {', '.join(parts)}"
+        return f"{chats}, {facts}: {', '.join(parts)}{gave_up}"
 
 
 def extract_memories(
@@ -96,6 +106,8 @@ def extract_memories(
     done_key = f"extraction_done:{day.isoformat()}"
     # A retried day skips chats that already succeeded: a second pass rewords facts into duplicates.
     done = set(json.loads(db.get_state(done_key) or "[]"))
+    tries_key = f"extraction_unreadable:{day.isoformat()}"
+    tries: dict[str, int] = json.loads(db.get_state(tries_key) or "{}")  # chat id -> unreadable replies
     for cid in db.conversations_on(day):
         if cid in done:
             continue
@@ -120,10 +132,18 @@ def extract_memories(
         row.output = reply.text or ""
         items = read_items(row.output)
         if items is None:
-            log.warning("extraction reply for %s could not be read", cid)
-            unreadable += 1
             row.status = "unreadable"
             db.add_extraction_log(day, now, row)
+            tries[cid] = tries.get(cid, 0) + 1
+            db.set_state(tries_key, json.dumps(tries))
+            if tries[cid] < MAX_UNREADABLE:
+                log.warning("extraction reply for %s could not be read (try %d)", cid, tries[cid])
+                unreadable += 1
+                continue
+            log.warning("extraction gave up on %s: %d unreadable replies", cid, tries[cid])
+            result.unreadable += 1
+            done.add(cid)
+            db.set_state(done_key, json.dumps(sorted(done)))
             continue
         row.found = len(items)
         for item in items:
@@ -161,6 +181,7 @@ def extract_memories(
         result.dropped += row.dropped
         done.add(cid)
         db.set_state(done_key, json.dumps(sorted(done)))
+    db.prune_extraction_log(now.date() - timedelta(days=LOG_DAYS))
     if failed or unreadable:
         # Items already queued stay (the queue dedupes a retry); the day must be tried again.
         problems = [f"the model was unavailable for {failed} chat(s)"] if failed else []

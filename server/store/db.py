@@ -569,6 +569,14 @@ class Db:
                  row.input, row.output, row.found, row.queued, row.known, row.dropped),
             )  # fmt: skip
 
+    def prune_extraction_log(self, before: date) -> None:
+        """Drop the rows of days extracted before `before`; the log is for checking recent runs."""
+        with self.conn:
+            self.conn.execute(
+                "delete from extraction_log where user_id=? and day<?",
+                (self.user_id, before.isoformat()),
+            )
+
     def extraction_log(self, day: date) -> list[ExtractionLogRow]:
         rows = self.conn.execute(
             "select conversation_id, at, status, input, output, found, queued, known, dropped"

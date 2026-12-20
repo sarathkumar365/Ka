@@ -92,6 +92,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-064 | Chat | Reply text flickers and jumps while it appears (priority) | high | open |
 | KA-065 | UI | Cards, rows and loading states looked different on every page | medium | fixed |
 | KA-066 | Chat | A long search turn hits the 10-call limit and ends with no answer (priority) | high | fixed |
+| KA-067 | Memory | A chat whose extraction reply is never readable blocks every later day and spends a model call each run | medium | in-progress |
 
 ## Buckets
 
@@ -241,6 +242,22 @@ here; any change that fixes one updates its status in the same commit.
   known, dropped). `ka extract --date D --log` prints them. An unreadable reply is no longer taken
   as no facts: the chat is not marked done and the day is retried. Each day adds an activity line
   such as `extracted 2026-12-18: 4 chats read, 0 facts found`.
+
+### KA-067 A chat whose extraction reply is never readable blocks every later day
+
+- **Status:** in-progress (branch `ui-core`)
+- **Severity:** medium
+- **Found:** 2026-12-20, final review of branch `ui-core` (carried from the KA-061 fix)
+- **Evidence:** code, `server/memory/extract.py` and `server/scheduler.py`: after the KA-061 fix
+  an unreadable reply raised `AdapterError` at the end of the day, so `catch_up_extraction` never
+  advanced `last_extraction_day`. A chat the model keeps answering without a JSON array would hold
+  that day, and every day after it, forever, and each run would spend a model call on it.
+- **Fix:** an unreadable reply is a per-chat failure (`unreadable` row in `extraction_log`), with
+  its count kept per chat in `app_state` `extraction_unreadable:<day>`. The day is retried at most
+  twice for it (`MAX_UNREADABLE = 3` tries); the third unreadable reply marks the chat done, the
+  day finishes and its activity line ends `1 chat given up (reply unreadable)`. A provider error
+  never counts toward the cap: an outage still stops the day. Each run also drops `extraction_log`
+  rows of days more than 30 days old.
 
 ## Tools
 
