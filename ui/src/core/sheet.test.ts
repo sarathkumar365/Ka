@@ -118,7 +118,10 @@ const ALLOWED_DYNAMIC = new Set<string>([
 
 test('every class rule in styles.css and core CSS is used by some component', () => {
   const used = classNamesInSources(SRC)
-  const stems = [...used].filter((u) => u.endsWith('*')).map((u) => u.slice(0, -1)).filter(Boolean)
+  // a template stem (`c-btn-${kind}`) covers every class that continues it, but only when it ends in - or _;
+  // a bare stem (`page${x}`) must match a class exactly
+  const stems = [...used].filter((u) => u.endsWith('*')).map((u) => u.slice(0, -1)).filter((u) => /[-_]$/.test(u))
+  for (const u of used) if (u.endsWith('*')) used.add(u.slice(0, -1))
   const defined = classSelectorsIn(
     ['styles.css', 'core/tokens.css', 'core/base.css', 'core/controls.css', 'core/containers.css', 'app/shell.css'].map((f) => resolve(SRC, f)),
   )

@@ -24,11 +24,12 @@ Resume text (synthetic): "Northwind Test Co, Senior Backend Engineer, Mar 2023 t
 - **Code guards after the model.** A number is kept only if its digits appear in the source text. Year-only dates become `YYYY-01` because the data files need a month. A job without a start date is blocked and cannot be approved.
 - **Domains gate means "decided".** Highlights point at domain ids. A job card waits until the Domains card is approved or rejected. Rejecting it drops those tags instead of blocking the job.
 - **One writer.** `plan_batch` is the same validation, diff and lock as every other change; no new write path.
-- **Untrusted files are read in a child process** (`server/sandbox.py` `run_limited`, used by `read_document` and the statement check). A 6 KB PDF can expand to hundreds of megabytes inside `pdfplumber`, and a zip can claim a small size in its headers and inflate to gigabytes. The child is killed after 60 seconds and, on Linux, may grow 1 GB past the address space it starts with (`RLIMIT_AS` also counts reserved space, so a flat cap could fail normal files), so the server survives. The statement check and the text read run in the same child, so one file costs one process and one deadline. `spawn`, not `fork`, because the server has threads. Inside the child, PDFs stop at 60 pages and 2 million characters, and `_zip_guard` inflates every DOCX or ODT member and counts the bytes (50 MB) instead of trusting the headers. Alternatives: page caps alone (one page can still be the bomb) and a thread timeout (a thread cannot be killed). Chat attachments reuse the same readers: `read_document(allow_empty=True)` returns `""` for a scanned PDF instead of failing, and `is_statement` runs the statement check alone so a statement can be read and flagged rather than skipped ([attachments](../attachments/index.md)).
+- **Untrusted files are read in a child process** with a deadline and memory cap, so a hostile file cannot take the server down: [safe-reading.md](safe-reading.md).
 - **Files are deleted** when the job ends. Re-running needs the file again; stored jobs are skipped and only new highlights become a card.
 
 
 ## More
 
 - [Send once and the ring](send.md): the Onboarding screen keeps everything in page state until one request, the Send step's ring that becomes the Pending badge, and the Memory step with up to 5 assistants.
+- [Safe reading](safe-reading.md): the child process, limits and zip guard behind reading untrusted files.
 - [First run and failures](first-run-and-failures.md): when setup opens by itself, and what happens when a model, a file or a job fails.

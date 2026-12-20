@@ -41,6 +41,4 @@ Each run has hard limits (300 s, 20 model calls, 30 tool calls, $0.50), and each
 
 A body that raises, a limit hit, the stop switch and bad triggers: see [limits.md](limits.md#failure-cases).
 
-**UI.** `/loops` (`ui/src/features/loops/*`, from the Sidebar and Settings) lists compact rows (`TaskRow`: trigger, next and last run, Active and Shadow chips, Run with a busy ring, a ⋯ menu). The menu pauses, switches shadow/direct (confirm before direct), shows runs with the approval counts and the could-go-direct hint (five approvals, no rejections), and deletes (confirm; not built-ins). The newest finished action decides what a row shows: a failure stays until a later action on that task succeeds. New task opens `NewTaskForm`. Settings has the Pause all loops switch; Pending shows `tool_write` and `alert` cards (`ui/src/features/pending/LoopCards.tsx`); see `flows/pending.md`.
-
-Source: `ui/src/features/loops/*`, `ui/src/features/pending/LoopCards.tsx`, `server/loops/*`, `server/api/loops.py`, `server/toolkits/core/schedule.py`, `server/memory/pending.py`, `server/api/app.py`, `server/cli.py`
+The screen (`/loops`, the `TaskRow` menu, error handling) is described in [agent-tasks.md](agent-tasks.md#ui).
