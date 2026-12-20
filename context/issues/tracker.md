@@ -93,6 +93,12 @@ here; any change that fixes one updates its status in the same commit.
 | KA-065 | UI | Cards, rows and loading states looked different on every page | medium | fixed |
 | KA-066 | Chat | A long search turn hits the 10-call limit and ends with no answer (priority) | high | fixed |
 | KA-067 | Memory | A chat whose extraction reply is never readable blocks every later day and spends a model call each run | medium | fixed |
+| KA-068 | Model | The final no-tools answer is unchecked on real providers, and its failure leaves no log line | medium | open |
+| KA-069 | Chat | Loops page times go stale and a reset run loses its busy state | low | open |
+| KA-070 | Ops | `scripts/ui_shots.py` fails without a clear message when Chrome or the UI build is missing | low | open |
+| KA-071 | Ops | Ten flow docs are over the 700-word limit | low | open |
+| KA-072 | Feedback | UI tests miss keyboard, retry and confirm paths, and two tests leave patches behind | low | open |
+| KA-073 | UI | Two hard-coded radii and a faint focus ring on a checked Checkbox | low | open |
 
 ## Buckets
 
@@ -726,6 +732,21 @@ here; any change that fixes one updates its status in the same commit.
   carries `reasoning_details` before KA-034 can be verified.
 - **Related:** KA-034, F-007.
 
+### KA-068 The final no-tools answer is unchecked on real providers, and its failure leaves no log line
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-20, final review of the UI core branch (KA-066 fix).
+- **Evidence:** tests run the final call only against the fake adapter. No real chat has yet run
+  out of tool steps since `d72dcc0`.
+- **Root cause:** `_final` in `server/agent/core/loop.py` sends the tool specs with
+  `tool_choice="none"`. Some providers behind OpenRouter, and Ollama, may refuse that or ignore
+  it. On `AdapterError`, `_final` falls back to an empty `Reply()` without logging, so a refusal
+  looks like "Stopped after 8 tool steps" and nobody can tell why.
+- **Fix idea:** log the `AdapterError` (model id and status) in `_final`. Then run one long search
+  turn per chat model and fallback, plus Ollama, and record which accept the call.
+- **Related:** KA-066.
+
 ## Feedback
 
 ### KA-015 No eval cases for the behaviour failures above
@@ -783,6 +804,19 @@ here; any change that fixes one updates its status in the same commit.
 - **Fix idea:** at minimum, the prompt tells Ka to point to the thumbs and note under the reply;
   later, a safe tool that files the remark as feedback on the reply it is about.
 - **Related:** KA-019, KA-056.
+
+### KA-072 UI tests miss keyboard, retry and confirm paths, and two tests leave patches behind
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-19 to 20, task reviews of the UI core branch.
+- **Evidence:** no test drives the **Menu** with arrow keys; no test for the Loops delete and
+  pause confirm steps; no test that a failed approve on a Pending card can be retried.
+  `ui/src/app/Shell.test.tsx` patches `scrollTo` and the `TaskRow` test spies on a function, and
+  neither is restored after the test.
+- **Root cause:** the redesign kept tests few, as the repo asks, and these paths were left out.
+- **Fix idea:** one test each for Menu arrow keys, a Loops confirm and decide-then-retry; restore
+  both patches in `afterEach`.
 
 ## Voice
 
@@ -937,6 +971,33 @@ here; any change that fixes one updates its status in the same commit.
 - **Fix idea:** find where the exit code comes from and return 0 on a clean shutdown, or add
   `SuccessExitStatus=1` to the service file (outside this repo, see `context/flows/pwa/new-machine.md`).
 - **Related:** KA-044.
+
+### KA-070 `scripts/ui_shots.py` fails without a clear message when Chrome or the UI build is missing
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-20, review of Task 9 of the UI core branch.
+- **Evidence:** `ui_shots.py` launches `pw.chromium.launch(channel="chrome")` with no check, so a
+  machine without Chrome gets a Playwright stack trace. `npm run build` runs with
+  `capture_output=True`, so a failed build shows only the exit code. The script picks a free port
+  and then binds it later, so another process can take it in between.
+- **Fix idea:** catch the launch error and say "install Google Chrome"; print the build output on
+  failure; hold the socket until the server starts, or retry on a bind error.
+
+### KA-071 Ten flow docs are over the 700-word limit
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-20, word count of `context/flows/` after the UI core merge.
+- **Evidence:** `config.md` 1802, `ask-question.md` 1297, `toolkits.md` 1026, `evals.md` 991,
+  `web.md` 846, `data-repo.md` 843, `import-statement.md` 836, `models/catalogue.md` 801,
+  `models/index.md` 724, `models/choice.md` 722. Historical plans under `docs/superpowers/` also
+  link to flow docs that were since split into folders; those plans are a record and stay as
+  they are.
+- **Root cause:** the flow-docs rule asks for a folder once a doc passes about 700 words; these
+  grew over several changes.
+- **Fix idea:** split each into `<flow>/index.md` plus sub-docs with the `flow-docs` skill, and
+  update `context/index.md`.
 
 ## Chat
 
@@ -1138,6 +1199,20 @@ desktop, and by the review after it.
   - When the budget is spent, make one final model call with no tools offered and a short note that the tool budget is used, so the model answers from the results it has (the common "final answer step" pattern in agent frameworks).
   - Keep a hard stop for runaway loops (a reply that still asks for tools on the final call gets the canned stop text).
   - Update `context/flows/agent-core/` (summary, failure cases) in the same commit.
+- **Not verified:** the final call with `tool_choice="none"` and a tool history has not been tried on the real chat models (OpenRouter to OpenAI, Anthropic, Gemini, GLM) or on Ollama. See KA-068.
+
+### KA-069 Loops page times go stale and a reset run loses its busy state
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-19, review of Task 7 of the UI core branch.
+- **Evidence:** `ui/src/features/loops/LoopsPage.tsx` keeps `now` from the first render
+  (`useState(() => new Date())`), so "next run in 5 min" never moves while the page stays open.
+  `TaskRow.tsx` calls `reset()` on all three mutations when a row opens; resetting one that is
+  still running drops its busy ring although the request is in flight. An older failure message
+  can also stay after a newer action on the same row succeeds.
+- **Fix idea:** tick `now` once a minute; reset only settled mutations; clear the row error on
+  each new success.
 
 ## Security
 
@@ -1190,6 +1265,8 @@ attacked live, and three reviewers read the code. Fixes are on branch `security-
 - **Not done:** nightly extraction is not counted; history is not truncated. The
   `max_completion_tokens` name is not yet checked against the live OpenAI API.
 
+## UI
+
 ### KA-065 Cards, rows and loading states looked different on every page
 
 - **Status:** fixed (core `d308115`, `1577412`; pages `4a3438d`, `d620a96`, `0412b4e`, `3b26586`, `e94b6f6`; checks `b26945d`; 2026-12-19 to 20)
@@ -1203,3 +1280,15 @@ attacked live, and three reviewers read the code. Fixes are on branch `security-
   every page builds from, one loading rule per situation (L1 to L4), and a living sheet
   (`context/design/components.html`) that `ui/src/core/sheet.test.ts` keeps in step, including a
   check that no CSS rule is left without a user. Rules: `context/design/index.md`.
+
+### KA-073 Two hard-coded radii and a faint focus ring on a checked Checkbox
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-19, reviews of Tasks 3 and 4 of the UI core branch.
+- **Evidence:** `ui/src/core/base.css:13` gives `select, textarea` `border-radius: 10px` and
+  `ui/src/app/shell.css:40` gives the Sidebar badge `border-radius: 10px`, instead of the radius
+  tokens. The focus ring on a checked **Checkbox** sits on the lapis fill and is hard to see.
+- **Fix idea:** use `--r-tile` (or the pill radius) for both; give the checked Checkbox a ring
+  colour that contrasts with lapis. Update `context/design/components.html` and retake shots.
+- **Related:** KA-065.
