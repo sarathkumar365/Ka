@@ -1,0 +1,33 @@
+{
+  "_note": "Shared by tests/api/test_chat.py (stored messages -> to_items) and activity.test.ts (items -> layout), so the order the server emits is the order the transcript draws.",
+  "messages": [
+    { "role": "user", "content": "When does the new release come out?" },
+    {
+      "role": "assistant",
+      "content": "Let me search.",
+      "tool_calls": [{ "id": "s1", "type": "function", "function": { "name": "web_search", "arguments": "{\"q\": \"release date\"}" } }]
+    },
+    { "role": "tool", "tool_call_id": "s1", "content": "two results" },
+    {
+      "role": "assistant",
+      "content": "One page looks right; reading it.",
+      "tool_calls": [
+        { "id": "f1", "type": "function", "function": { "name": "fetch_page", "arguments": "{\"url\": \"https://example.com/a\"}" } },
+        { "id": "f2", "type": "function", "function": { "name": "fetch_page", "arguments": "{\"url\": \"https://example.com/b\"}" } }
+      ]
+    },
+    { "role": "tool", "tool_call_id": "f1", "content": "page text" },
+    { "role": "tool", "tool_call_id": "f2", "content": "skipped: at most 8 tool calls per step; ask again for the rest" },
+    { "role": "assistant", "content": "It comes out in May." }
+  ],
+  "assistant_ids": [11, 12, 13],
+  "user_ids": [10],
+  "items": [
+    { "kind": "user", "text": "When does the new release come out?", "id": 10 },
+    { "kind": "assistant", "text": "Let me search.", "id": 11, "feedback": null },
+    { "kind": "tool", "name": "web_search", "args": { "q": "release date" }, "result": "two results" },
+    { "kind": "assistant", "text": "One page looks right; reading it.", "id": 12, "feedback": null },
+    { "kind": "tool", "name": "fetch_page", "args": { "url": "https://example.com/a" }, "result": "page text" },
+    { "kind": "assistant", "text": "It comes out in May.", "id": 13, "feedback": null }
+  ]
+}

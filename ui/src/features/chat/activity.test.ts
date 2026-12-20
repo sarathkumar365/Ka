@@ -1,6 +1,8 @@
 import { expect, test } from 'vitest'
 import { layout, summary } from './activity'
-import type { ChatItem } from './state'
+import type { HistoryItem } from '../../lib/api'
+import history from './history.fixture.json'
+import { type ChatItem, fromHistory } from './state'
 
 const user = (text: string): ChatItem => ({ kind: 'user', text })
 const tool = (name: string, result = '[]'): ChatItem => ({ kind: 'tool', name, args: {}, result })
@@ -46,4 +48,15 @@ test('the ring stays while Ka works after writing text between steps', () => {
   const rows = layout([user('hi'), say('Let me look.'), { kind: 'tool', name: 'web_search', args: {} }], 'searching')
   expect(rows[1]).toMatchObject({ kind: 'activity', running: true, status: 'Searching the web' })
   expect(rows).toHaveLength(2)
+})
+
+test('a saved chat lays out like the live one: no text between the steps and the answer', () => {
+  // the exact items GET /api/conversations/{id} returns (pinned by tests/api/test_chat.py)
+  const rows = layout(fromHistory(history.items as HistoryItem[]), 'idle')
+  expect(rows.map((r) => r.kind)).toEqual(['item', 'activity', 'item'])
+  const act = rows[1]
+  if (act.kind !== 'activity') throw new Error('no activity row')
+  expect(act.steps.map((s) => s.item.kind)).toEqual(['assistant', 'tool', 'assistant', 'tool'])
+  expect(act.status).toBe('Searched the web, read a page · 2 steps')
+  expect(rows[2]).toMatchObject({ item: { kind: 'assistant', text: 'It comes out in May.' } })
 })

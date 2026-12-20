@@ -19,7 +19,7 @@ import { entityMode } from './entityStyle'
 import { Markdown } from './Markdown'
 import { afterSend, changes, NO_CHOICE, type Choice } from './modelChoice'
 import { ModelPicker } from './ModelPicker'
-import { editable, initialState, reduce, type AttachmentRef, type ChatItem, type Phase } from './state'
+import { editable, fromHistory, initialState, reduce, type AttachmentRef, type ChatItem, type Phase } from './state'
 import { ToolLine } from './ToolLine'
 import { layout } from './activity'
 import { ActivityRow } from './ActivityRow'
@@ -92,11 +92,7 @@ export function ChatPage() {
         (c) => {
           if (cancelled || loaded.current !== chatId) return // another chat opened meanwhile: never load over it
           setLoading(false)
-          const items: ChatItem[] = c.items.map((i) => {
-            if (i.kind === 'tool') return { ...i, result: i.result ?? undefined }
-            if (i.kind === 'assistant') return { kind: 'assistant', text: i.text, messageId: i.id, feedback: i.feedback }
-            return { kind: 'user', text: i.text, messageId: i.id, ...(i.attachments?.length ? { attachments: i.attachments } : {}) }
-          })
+          const items = fromHistory(c.items)
           setBase(items.length)
           const kept = { model: c.model, effort: c.effort }
           setStored(kept)

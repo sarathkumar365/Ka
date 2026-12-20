@@ -263,3 +263,16 @@ def test_to_items_pairs_user_ids_past_empty_rows():
     ]
     items = to_items(msgs, [7], {}, [1, 2])
     assert items[0] == {"kind": "user", "text": "a", "id": 2}
+
+
+def test_history_items_keep_the_models_order_and_drop_skipped_calls():
+    """Text a reply wrote comes before that reply's tool calls, and a call that never ran (its
+    result starts "skipped:") is not a step; the UI test lays out the same fixture."""
+    import json
+    from pathlib import Path
+
+    from server.api.conversations import to_items
+
+    fixture = Path(__file__).parents[2] / "ui/src/features/chat/history.fixture.json"
+    f = json.loads(fixture.read_text())
+    assert to_items(f["messages"], f["assistant_ids"], {}, f["user_ids"]) == f["items"]

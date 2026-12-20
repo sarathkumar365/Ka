@@ -1,3 +1,5 @@
+import type { HistoryItem } from '../../lib/api'
+
 export type ChatEvent =
   | { type: 'conversation'; id: string; messageId?: number }
   | { type: 'tool_call'; name: string; args: Record<string, unknown> }
@@ -31,6 +33,15 @@ export type ChatAction =
 /** Edit changes text only, so a files-only message has nothing to edit; an unsaved one has no id yet. */
 export function editable(it: ChatItem): it is Extract<ChatItem, { kind: 'user' }> & { messageId: number } {
   return it.kind === 'user' && it.messageId !== undefined && it.text.trim() !== ''
+}
+
+/** A saved chat's items as the transcript holds them. */
+export function fromHistory(items: HistoryItem[]): ChatItem[] {
+  return items.map((i) => {
+    if (i.kind === 'tool') return { ...i, result: i.result ?? undefined }
+    if (i.kind === 'assistant') return { kind: 'assistant', text: i.text, messageId: i.id, feedback: i.feedback }
+    return { kind: 'user', text: i.text, messageId: i.id, ...(i.attachments?.length ? { attachments: i.attachments } : {}) }
+  })
 }
 
 export const initialState: ChatState = { items: [], phase: 'idle', conversationId: null }

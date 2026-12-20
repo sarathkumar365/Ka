@@ -67,7 +67,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 export type ConversationRow = { id: string; title: string; started_at: string; last_at: string }
 export type Rating = { rating: 'up' | 'down'; note?: string | null }
-type HistoryItem =
+/** One item of a saved chat (`GET /api/conversations/{id}`), in the order the model produced it. */
+export type HistoryItem =
   | { kind: 'user'; text: string; id?: number; attachments?: AttachmentRef[] }
   | { kind: 'assistant'; text: string; id?: number; feedback?: Rating | null }
   | { kind: 'tool'; name: string; args: Record<string, unknown>; result: string | null }

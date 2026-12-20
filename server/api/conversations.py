@@ -49,20 +49,8 @@ def to_items(
             items.append(item)
         elif m["role"] == "assistant":
             message_id = next(ids, None)  # assistant rows and ids are in the same order
-            for c in m.get("tool_calls") or []:
-                fn = c["function"]
-                try:
-                    args = json.loads(fn["arguments"] or "{}")
-                except json.JSONDecodeError:
-                    args = {}
-                items.append(
-                    {
-                        "kind": "tool",
-                        "name": fn["name"],
-                        "args": args,
-                        "result": results.get(c["id"]),
-                    }
-                )
+            # The model wrote its text before asking for tools: keep that order, or text beside
+            # the last tool call would draw after the steps on reload.
             if m.get("content"):
                 items.append(
                     {
@@ -72,4 +60,14 @@ def to_items(
                         "feedback": feedback.get(message_id),
                     }
                 )
+            for c in m.get("tool_calls") or []:
+                result = results.get(c["id"])
+                if result is not None and result.startswith("skipped:"):
+                    continue  # never ran, never shown live; the model still sees it in the history
+                fn = c["function"]
+                try:
+                    args = json.loads(fn["arguments"] or "{}")
+                except json.JSONDecodeError:
+                    args = {}
+                items.append({"kind": "tool", "name": fn["name"], "args": args, "result": result})
     return items

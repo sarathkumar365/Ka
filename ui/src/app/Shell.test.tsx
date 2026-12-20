@@ -11,6 +11,7 @@ const bodies: Record<string, unknown> = {
   '/api/conversations': [{ id: 'c1', title: 'Clocks', started_at: new Date().toISOString(), last_at: new Date().toISOString() }],
   '/api/onboarding/status': { needed: false },
   '/api/loops': [],
+  '/api/conversations/c1': { id: 'c1', items: [], model: 'm', effort: null },
 }
 
 function renderSignedIn(path: string, { wide }: { wide: boolean }) {
