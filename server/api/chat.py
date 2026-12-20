@@ -6,6 +6,7 @@ import queue
 import threading
 import time
 from datetime import datetime
+from time import monotonic
 
 import anyio
 from fastapi import APIRouter, HTTPException, Request
@@ -17,6 +18,7 @@ from server.agent.tools import ToolContext
 from server.agent.turn import run_turn
 from server.config import Effort, ModelChoice
 from server.finance.store import CsvFinanceStore
+from server.flags import is_on
 from server.store.db import Db, DuplicateMessage, NotEditable, TooManyTurns, TurnBusy
 from server.usage import limited
 
@@ -27,6 +29,7 @@ router = APIRouter()
 MAX_TURNS = 2  # chat turns one account may run at once; each holds a worker thread
 log = logging.getLogger(__name__)
 GENERIC_ERROR = SOMETHING_WENT_WRONG
+DELTA_EVERY = 0.05  # seconds: streamed text leaves at most about 20 times a second
 MAX_TEXT = 8000
 TOO_LONG = "That message is too long (8,000 characters at most). Attach it as a file instead."
 
@@ -157,11 +160,28 @@ def chat(body: ChatBody, request: Request):
     def work() -> None:
         db: Db | None = None
         last_args: dict = {}
+        held: list[str] = []  # streamed text not sent yet
+        last_sent = 0.0
         out.put(("conversation", {"id": conv_id, "message_id": message_id}))
+
+        def flush() -> None:
+            nonlocal last_sent
+            if held:
+                out.put(("delta", {"text": "".join(held)}))
+                held.clear()
+                last_sent = monotonic()
 
         def on_event(e: Event) -> None:
             nonlocal last_args
-            if e.kind == "tool_call":
+            if e.kind == "delta":  # joined: one frame per piece would flood a phone
+                held.append(e.data["text"])
+                if monotonic() - last_sent >= DELTA_EVERY:
+                    flush()
+                return
+            flush()  # every other event follows the text before it
+            if e.kind == "draft_end":
+                out.put(("draft_end", {}))
+            elif e.kind == "tool_call":
                 last_args = e.data["args"]
                 out.put(("tool_call", e.data))
             elif e.kind == "tool_result":
@@ -196,8 +216,10 @@ def chat(body: ChatBody, request: Request):
                 on_event=on_event,
                 attachments=refs,
                 message_saved=True,
+                stream=is_on(cfg, "streaming"),
             )
         except AdapterError as e:
+            flush()  # the text shown before the failure, then the error
             log.warning("chat turn failed: %s", e)  # the detail stays here, never in the browser
             if db:
                 db.add_activity(
@@ -205,6 +227,7 @@ def chat(body: ChatBody, request: Request):
                 )
             out.put(("error", {"message": e.user_text}))
         except Exception:  # never leak internals to the browser
+            flush()
             log.exception("chat turn failed")
             out.put(("error", {"message": GENERIC_ERROR}))
         finally:

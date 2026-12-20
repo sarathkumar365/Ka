@@ -25,12 +25,13 @@ flowchart LR
 | Tracing exporter | `server/tracing.py` `setup_tracing` |
 | CLI command allowed | `server/cli.py` |
 | Sign-up after the first account | `open_signup`, checked in `server/api/auth.py` `_signup_open` |
+| Chat replies stream | `streaming`, checked in `server/api/chat.py` `work` (passes `stream` to `run_turn`); the browser has one path for both |
 
 ## Why this way
 
 - **One list, checked at load.** A misspelt flag is an error, not a silent "off".
 - **No flag library.** Booleans in YAML plus a dict in code are enough for one operator.
-- **Remove the flag when the feature is stable**, deleting its entry in `FLAGS` and every `is_on` for it. On 17 Dec nine went this way, with no `REMOVED_FLAGS` entry: `web_ui`, `intake`, `nightly_extraction`, `category_suggestions`, `loops`, `voice`, `voice_wave`, `feedback`, `attachments`. Their features are always on; loops still stop with the stop switch, and the mic shows when `OPENAI_API_KEY` is set (`voice_ready` in `/api/settings`). Six remain: `google`, `tracing`, `web_search`, `movies`, `local_models`, `open_signup`.
+- **Remove the flag when the feature is stable**, deleting its entry in `FLAGS` and every `is_on` for it. On 17 Dec nine went this way, with no `REMOVED_FLAGS` entry: `web_ui`, `intake`, `nightly_extraction`, `category_suggestions`, `loops`, `voice`, `voice_wave`, `feedback`, `attachments`. Their features are always on; loops still stop with the stop switch, and the mic shows when `OPENAI_API_KEY` is set (`voice_ready` in `/api/settings`). Six remained, and `streaming` (F-009, 20 Dec) makes seven: `google`, `tracing`, `web_search`, `movies`, `local_models`, `open_signup`, `streaming`.
 
 ## Failure cases
 

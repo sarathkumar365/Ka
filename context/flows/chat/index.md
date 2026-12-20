@@ -41,7 +41,7 @@ The request body's other fields and how the page uses them (voice, attachments, 
 ## Why this way
 
 - **Loop unchanged.** The loop's `approve` callback is synchronous, so the web layer blocks a worker thread instead of changing the loop. Cost: one thread per running turn.
-- **Answer arrives whole.** Adapters do not stream tokens. The UI types the answer out; reduced-motion users get it instantly.
+- **Answer streams (flag `streaming`).** The turn runs with `stream=True`, so text leaves the loop as `delta` events ([agent core: streaming](../agent-core/streaming.md)). `work` joins them and sends a `delta` frame at most every 50 ms (`DELTA_EVERY`); any other event first flushes it. Flag off: one `answer` event.
 - **Message saved first, in one transaction.** `Db.start_turn` (`begin immediate`) creates the chat if new, stores the picked model and effort, saves the user message with the browser's `client_id`, links its files and adds a `turns` row; any refusal rolls all of it back. The worker only adds the reply and deletes the row in `finally` (`end_turn`). Before 17 Dec (KA-049) these were separate steps: a refused file left an empty chat, a failure left files with no message, and the busy check lived in server memory, lost on restart. This is the pattern of idempotency keys (Stripe), client message ids (Slack, Matrix) and chat apps that store the message on arrival. A turn queue with workers was rejected: one process is the deployment, and it overlaps streaming (F-007).
 - **No retry on stream errors yet.** `client_id` makes a resend safe (the server refuses a repeat), but no retry UI exists.
 

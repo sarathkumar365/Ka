@@ -31,7 +31,7 @@ def test_stable_features_need_no_flag(make_client, monkeypatch):
     c = make_client()  # the test config sets no flags at all
     s = c.get("/api/settings").json()
     assert set(s["flags"]) == {
-        "google", "tracing", "web_search", "movies", "local_models", "open_signup"
+        "google", "tracing", "web_search", "movies", "local_models", "open_signup", "streaming"
     }  # fmt: skip
     assert s["voice_ready"] is False
     assert c.get("/api/loops").status_code == 200

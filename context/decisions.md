@@ -411,3 +411,10 @@ Calls made in the build (see the plan's ledger rulings): opaque account ids `u_`
 - Feedback: thumbs up or down under Ka's final reply of a turn, with an optional note after a thumbs down (flag `feedback`). Ratings are stored in SQLite and sent to Langfuse as a `user-feedback` score; notes from finance chats stay local. Langfuse is self-hosted on the home server.
 - Evals: the first set (E-001 to E-011b, style cases E-101 to E-108) is written before the fixes and starts in the capability suite; cases move to regression after passing live. The LLM judge counts only after it agrees with at least 9 of 10 of the owner's hand grades, with at least 2 passes and 2 fails among them. Cases also run as Langfuse experiments.
 - Process call for this build: all 16 tasks were reviewed one by one and committed together in `055745b`; tracker issues are `fixed` with that hash and become `verified` after their evals pass live.
+
+## 2026-12-20 Streaming replies (F-009)
+
+- Replies stream from the model to the browser behind flag `streaming`, default off until checked on the iPhone. This is the root fix for the flicker in KA-064: the fake typing (`useTypewriter.ts`) is deleted for everyone, so with the flag off the reply appears at once.
+- Once text is on screen, no retry, fallback or restart may run: it would show the text twice. A call that fails after text went out raises, and the loop saves the shown text with the note `_(The reply stopped before it finished.)_`.
+- Trade-off: streaming shows text before any check can run. No guardrail check exists today (KA-020 only plans one). When one is built, it checks the finished reply and, on a violation, sends a `replace` event with the corrected text, which is what gets saved.
+- Arriving Markdown is drawn in house (blocks rendered once, only the last one re-renders), not with Streamdown, which depends on raw HTML support and Tailwind (`docs/superpowers/specs/2026-12-20-streaming-replies-design.md`).

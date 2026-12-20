@@ -19,6 +19,7 @@ FLAGS: dict[str, FlagInfo] = {
     "movies": FlagInfo("Movies toolkit (TMDB)"),
     "local_models": FlagInfo("Local model mode: try models running on this machine (experiment)"),
     "open_signup": FlagInfo("Anyone can create an account; off: only the first account"),
+    "streaming": FlagInfo("Chat replies stream as the model writes them (F-009)"),
 }
 # Removed flags get a message that says what happened, not "unknown flag".
 REMOVED_FLAGS: dict[str, str] = {
