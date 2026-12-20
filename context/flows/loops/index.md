@@ -51,6 +51,6 @@ All need a session.
 
 A body that raises, a limit hit, the stop switch and bad triggers: see [limits.md](limits.md#failure-cases).
 
-**UI.** `/loops` (`ui/src/features/loops/*`, linked from the drawer and Settings) lists tasks with their trigger, next run, last run, approval counts and a hint when a shadow task has five approvals and no rejections; it creates, pauses, deletes (not built-ins), switches shadow/direct (with a confirm), runs now and shows runs. Settings has the Pause all loops switch. Pending shows `tool_write` and `alert` cards (`ui/src/features/pending/LoopCards.tsx`).
+**UI.** `/loops` (`ui/src/features/loops/*`, linked from the drawer and Settings) lists tasks with their trigger, next run, last run, approval counts and a hint when a shadow task has five approvals and no rejections; it creates, pauses, deletes (not built-ins), switches shadow/direct (with a confirm), runs now and shows runs. Settings has the Pause all loops switch. Pending shows `tool_write` (loop icon) and `alert` (grey alert icon) cards (`ui/src/features/pending/LoopCards.tsx`), built on `PendingCard` and the shared `useDecide` hook; see `flows/pending.md`.
 
 Source: `ui/src/features/loops/*`, `ui/src/features/pending/LoopCards.tsx`, `server/loops/*`, `server/api/loops.py`, `server/toolkits/core/schedule.py`, `server/memory/pending.py`, `server/api/app.py`, `server/cli.py`

@@ -179,29 +179,18 @@ button.secondary { height: 44px; min-width: 88px; padding: 0 20px; border: 1px s
 .pick:disabled { opacity: 1; }
 button.slim { flex: none; min-width: 0; padding: 0 16px; }
 /* pending: one card at a time in a single grid cell (design) */
-.pagehead { display: flex; flex-direction: column; gap: 4px; margin-bottom: 24px; }
-.pagehead h1 { margin: 0; }
-.pagesub { color: var(--t2); min-height: 1.6em; }
 .pstack { display: grid; overflow-x: clip; }
 .pcard { grid-area: 1 / 1; align-self: start; transition: opacity 240ms ease, transform 420ms var(--S), visibility 0s linear 0s; }
 .pcard[data-pos="next"] { opacity: 0; transform: translateY(24px) scale(.96); visibility: hidden; transition-delay: 0s, 0s, 260ms; }
 .pcard[data-pos="yes"] { opacity: 0; transform: translateX(56px) scale(.96); pointer-events: none; }
 .pcard[data-pos="no"] { opacity: 0; transform: translateX(-56px) scale(.96); pointer-events: none; }
-.pcard > .card { margin: 0; padding: 20px; gap: 16px; }
-.pcard button.primary, .pcard button.secondary { min-width: 0; }
-.kind { font-size: 14px; color: var(--t2); }
-.ptext { font-size: 20px; line-height: 1.4; text-wrap: pretty; }
-.src { font-size: 14px; color: var(--t3); }
-.swap { display: flex; flex-wrap: wrap; gap: 8px; }
-.swap > div { flex: 1 1 220px; padding: 12px 14px; border-radius: 8px; background: var(--bg); display: flex; flex-direction: column; gap: 2px; }
-.swap > div > span:first-child, .stats span:first-child { font-size: 14px; color: var(--t2); }
-.swap > div + div { border: 1px solid var(--lapis-wash); }
-.stats { display: flex; flex-wrap: wrap; gap: 8px 32px; padding: 10px 14px; border-radius: 8px; background: var(--bg); }
-.stats > div { display: flex; flex-direction: column; }
-.stats span + span { font-weight: 500; }
-.cleared { grid-area: 1 / 1; align-self: start; padding: 40px 20px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; color: var(--t1);
-  animation: ka-screen-o 300ms ease 120ms both, ka-cleared 460ms var(--S) 120ms both; }
-.cleared .ic { color: var(--sage); }
+.pend { gap: 16px; }
+.pend-title { font-size: 20px; line-height: 1.4; text-wrap: pretty; overflow-wrap: anywhere; }
+.pend-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.pend-detail { display: block; }
+.pend-strong { font-weight: 500; }
+.pend-diff { padding: 10px 14px; border-radius: var(--r-ctl); background: var(--bg); font-size: 14px; color: var(--t2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pempty { grid-area: 1 / 1; align-self: start; animation: ka-screen-o 300ms ease 120ms both, ka-cleared 460ms var(--S) 120ms both; }
 @keyframes ka-cleared { from { transform: translateY(24px) scale(.96); } }
 
 /* onboarding and bundle cards */
@@ -237,8 +226,6 @@ button.next { height: 44px; padding: 0 20px; border: 0; border-radius: 10px; bac
 .lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .lines label { display: flex; gap: 10px; align-items: flex-start; min-height: 32px; }
 .lines input[type="checkbox"] { margin-top: 5px; width: 18px; height: 18px; accent-color: var(--lapis-btn); flex: none; }
-.lines .tags { display: block; margin: 0; font-size: 13px; }
-.strong { font-weight: 500; }
 
 /* Onboarding send stage: the canvas ring (app/KaRing.tsx) is drawn over .ringslot */
 .sendstage { min-height: 60vh; align-items: center; justify-content: center; text-align: center; gap: 18px; display: flex; flex-direction: column; }

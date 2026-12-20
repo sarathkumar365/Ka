@@ -1,64 +1,44 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
-import { api, errorText, keys, type MemoryRow, type PendingRow } from '../../lib/api'
-import { Icon } from '../../core/Icon'
+import { EmptyState, Loading, PageHeader, Stats } from '../../core'
+import { api, keys, type MemoryRow, type PendingRow } from '../../lib/api'
+import { S } from '../../lib/strings'
 import { BundleCard } from './BundleCard'
 import { AlertCard, ToolWriteCard } from './LoopCards'
+import { PendingCard } from './PendingCard'
 import { StatementCard } from './StatementCard'
+import { useDecide } from './useDecide'
 
 export type Decided = (dir: 'yes' | 'no') => void
 
-const KIND: Record<MemoryRow['type'], string> = { fact: 'Memory fact', preference: 'Preference', rule: 'Rule' }
 const EXIT_MS = 460 // longest card transition (transform 420ms) plus a frame
 
-function Card({ item, onDone }: { item: MemoryRow; onDone: Decided }) {
-  const qc = useQueryClient()
-  const [error, setError] = useState<string | null>(null)
-  const done = () => qc.invalidateQueries({ queryKey: keys.pending })
-  const act = useMutation({
-    mutationFn: (approve: boolean) => (approve ? api.approvePending(item.id) : api.rejectPending(item.id)),
-    onSuccess: (_, approve) => {
-      onDone(approve ? 'yes' : 'no')
-      done()
-      qc.invalidateQueries({ queryKey: keys.activity })
-    },
-    onError: (e: Error) => {
-      setError(errorText(e))
-      done()
-    },
-  })
+export function MemoryCard({ item, onDone }: { item: MemoryRow; onDone: Decided }) {
+  const { decide, busy, error } = useDecide(item.id, onDone)
+  const T = S.pending
+  const kind = T.memoryKind[item.type]
   return (
-    <div className="card">
-      <div className="kind">{item.old ? `${KIND[item.type]}, replaces an older one` : KIND[item.type]}</div>
-      <div className="ptext">{item.text}</div>
+    <PendingCard
+      icon="memory"
+      kind={item.old ? `${kind}, ${T.replaces}` : kind}
+      meta={item.source}
+      title={item.text}
+      error={error}
+      yes={{ label: T.approve.label, busyLabel: T.approve.busy }}
+      no={{ label: T.reject.label, busyLabel: T.reject.busy }}
+      busy={busy}
+      onDecide={decide}
+    >
       {item.old && (
-        <div className="swap">
-          <div>
-            <span>Saved now</span>
-            <span style={{ color: 'var(--t2)' }}>{item.old}</span>
-          </div>
-          <div>
-            <span>Would become</span>
-            <span style={{ fontWeight: 500 }}>{item.text}</span>
-          </div>
-        </div>
+        <Stats
+          items={[
+            { label: T.savedNow, value: item.old },
+            { label: T.wouldBecome, value: item.text },
+          ]}
+        />
       )}
-      {item.source && <div className="src">{item.source}</div>}
-      {error && (
-        <div className="notice" role="alert">
-          {error}
-        </div>
-      )}
-      <div className="row" style={{ gap: 8 }}>
-        <button className="primary" disabled={act.isPending} onClick={() => act.mutate(true)}>
-          Approve
-        </button>
-        <button className="secondary" disabled={act.isPending} onClick={() => act.mutate(false)}>
-          Reject
-        </button>
-      </div>
-    </div>
+    </PendingCard>
   )
 }
 
@@ -67,7 +47,7 @@ function Any({ row, onDone }: { row: PendingRow; onDone: Decided }) {
   if (row.kind === 'statement') return <StatementCard card={row} onDone={onDone} />
   if (row.kind === 'tool_write') return <ToolWriteCard card={row} onDone={onDone} />
   if (row.kind === 'alert') return <AlertCard card={row} onDone={onDone} />
-  return <Card item={row} onDone={onDone} />
+  return <MemoryCard item={row} onDone={onDone} />
 }
 
 /**
@@ -76,7 +56,10 @@ function Any({ row, onDone }: { row: PendingRow; onDone: Decided }) {
  * refetch has already dropped it.
  */
 export function PendingPage() {
-  const { data = [], isLoading } = useQuery({ queryKey: keys.pending, queryFn: api.pending })
+  const { data = [], isLoading } = useQuery({
+    queryKey: keys.pending,
+    queryFn: api.pending,
+  })
   const [exits, setExits] = useState<{ row: PendingRow; dir: 'yes' | 'no' }[]>([])
   const [decided, setDecided] = useState(0) // cards decided since this page opened, for "2 of 5"
   // arriving from onboarding, the page fades in behind the ring (see .page.arrive)
@@ -92,7 +75,11 @@ export function PendingPage() {
   const current = queue[0]?.id
   useEffect(() => {
     // after a decision, keyboard focus moves to the next card instead of falling to the page
-    if (decided) stack.current?.querySelector<HTMLElement>('.pcard[data-pos="current"] button, .cleared')?.focus()
+    if (decided) {
+      const pick = (sel: string) => stack.current?.querySelector<HTMLElement>(sel)
+      const cur = '.pcard[data-pos="current"] .c-acts '
+      ;(pick(cur + '.c-btn-primary:not(:disabled)') ?? pick(cur + 'button:not(:disabled)') ?? pick('.c-empty'))?.focus()
+    }
   }, [current, decided])
   const decide = (row: PendingRow) => (dir: 'yes' | 'no') => {
     setDecided((n) => n + 1)
@@ -105,28 +92,21 @@ export function PendingPage() {
     ...exits.map((e) => ({ row: e.row, pos: e.dir as string })),
     ...queue.map((r, i) => ({ row: r, pos: i === 0 ? 'current' : 'next' })),
   ]
-  const sub = isLoading
-    ? ''
-    : queue.length
-      ? `${decided + 1} of ${decided + queue.length}. Ka inferred these and needs a yes or no.`
-      : 'All caught up.'
+  const T = S.pending
+  const sub = isLoading ? '' : queue.length ? T.position(decided + 1, decided + queue.length) : T.caughtUp
   return (
     <div className={`col page${arrive ? ' arrive' : ''}`}>
-      <div className="pagehead">
-        <h1>Pending</h1>
-        <div className="pagesub">{sub}</div>
-      </div>
-      <div className="pstack" ref={stack}>
+      <PageHeader title={T.title} sub={sub} />
+      {isLoading && <Loading label={T.loading} />}
+      <div className="pstack c-bleed" ref={stack}>
         {cards.map(({ row, pos }) => (
           <div key={row.id} className="pcard" data-pos={pos} inert={pos !== 'current'}>
             <Any row={row} onDone={pos === 'current' ? decide(row) : () => {}} />
           </div>
         ))}
         {!isLoading && queue.length === 0 && (
-          <div className="cleared" tabIndex={-1}>
-            <Icon name="check" />
-            <div>Nothing is waiting for you.</div>
-            <div className="hint">Ka will ask here when it learns something new.</div>
+          <div className="pempty">
+            <EmptyState icon="check" title={T.emptyTitle} body={T.emptyBody} />
           </div>
         )}
       </div>

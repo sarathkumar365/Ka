@@ -1,76 +1,43 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { Notice, Stats } from '../../core'
+import type { StatementRow } from '../../lib/api'
+import { S } from '../../lib/strings'
+import { PendingCard } from './PendingCard'
 import type { Decided } from './PendingPage'
-import { api, errorText, keys, type StatementRow } from '../../lib/api'
 import { importBlocker } from './statement'
+import { useDecide } from './useDecide'
 
 export function StatementCard({ card, onDone }: { card: StatementRow; onDone: Decided }) {
-  const qc = useQueryClient()
-  const [error, setError] = useState<string | null>(null)
-  const refresh = () => {
-    qc.invalidateQueries({ queryKey: keys.pending })
-    qc.invalidateQueries({ queryKey: keys.activity })
-  }
-  const act = useMutation({
-    mutationFn: (approve: boolean) => (approve ? api.approvePending(card.id) : api.rejectPending(card.id)),
-    onSuccess: (_, approve) => {
-      onDone(approve ? 'yes' : 'no')
-      refresh()
-    },
-    onError: (e: Error) => {
-      setError(errorText(e))
-      refresh()
-    },
-  })
+  const { decide, busy, error } = useDecide(card.id, onDone)
   const blocker = importBlocker(card)
+  const T = S.pending
   return (
-    <div className="card">
-      <div className="kind">Statement from Drive</div>
-      <div className="ptext">{card.file}</div>
-      <div className="stats">
-        <div>
-          <span>Account</span>
-          <span>{card.account}</span>
-        </div>
-        <div>
-          <span>Rows</span>
-          <span>{card.rows}</span>
-        </div>
-        <div>
-          <span>Money in</span>
-          <span>{card.money_in}</span>
-        </div>
-        <div>
-          <span>Money out</span>
-          <span>{card.money_out}</span>
-        </div>
-        <div>
-          <span>Dates</span>
-          <span>
-            {card.period_start} to {card.period_end}
-          </span>
-        </div>
-      </div>
+    <PendingCard
+      icon="file"
+      tone="sage"
+      kind={T.statementKind}
+      title={card.file}
+      error={error}
+      yes={{ label: T.import.label, busyLabel: T.import.busy, disabled: !!blocker }}
+      no={{ label: T.skip.label, busyLabel: T.skip.busy }}
+      busy={busy}
+      onDecide={decide}
+    >
+      <Stats
+        items={[
+          { label: T.account, value: card.account },
+          { label: T.rows, value: card.rows },
+          { label: T.moneyIn, value: card.money_in },
+          { label: T.moneyOut, value: card.money_out },
+          { label: T.dates, value: `${card.period_start} to ${card.period_end}` },
+        ]}
+      />
       {card.checks.map((c) => (
-        <div key={c} className="src">
+        <div key={c} className="c-meta">
           {c}
         </div>
       ))}
-      {card.unknown_merchants > 0 && <div className="src">{card.unknown_merchants} merchants without a category</div>}
-      {blocker && <div className="notice">{blocker}</div>}
-      {error && (
-        <div className="notice" role="alert">
-          {error}
-        </div>
-      )}
-      <div className="row" style={{ gap: 8 }}>
-        <button className="primary" disabled={!!blocker || act.isPending} onClick={() => act.mutate(true)}>
-          Import
-        </button>
-        <button className="secondary" disabled={act.isPending} onClick={() => act.mutate(false)}>
-          Skip
-        </button>
-      </div>
-    </div>
+      {card.unknown_merchants > 0 && <div className="c-meta">{T.noCategory(card.unknown_merchants)}</div>}
+      {blocker && <Notice>{blocker}</Notice>}
+    </PendingCard>
   )
 }

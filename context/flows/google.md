@@ -45,7 +45,7 @@ All need a session and flag `google`; each acts for the signed-in account only.
 |---|---|
 | Not signed in, token revoked or expired | Settings shows "Not connected"; sync and copy record `Reconnect Google: ...` (any other failure records "Something went wrong. Try again."; Google not configured on the server records "Google isn't set up on this server."; the exception goes to the log, `failure_reason` in `oauth.py`), and Settings then offers Reconnect instead of Disconnect |
 | Non-statement PDF in the folder | Skipped once with its reason in Settings; deleted locally |
-| Same statement uploaded twice | `already_imported` is recomputed each time Pending loads; Import is disabled, and a server refusal closes the duplicate card |
+| Same statement uploaded twice | `already_imported` is recomputed each time Pending loads; Import is disabled, and a server refusal closes the duplicate card (the card is a sage `file` `PendingCard` with a `Stats` strip of account, rows, money in and out, dates; Import shows "Importing" while it runs) |
 | Two syncs at once (job and button) | One lock per account; one card per file; other accounts never wait |
 | No Drive folder or Sheet set for this account | Sync, copy and the statement loop say it is not set up yet; nothing uses another account's |
 | Sheet deleted or tab renamed | Copy fails with a status line and an activity row; the CSV is untouched; the next copy recreates tabs |
