@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { registerDraft, takeDraft } from '../auth/session'
-import { Icon } from '../../core/Icon'
+import { IconButton } from '../../core'
 import type { Dictation } from '../voice/dictation'
 import { MicButton } from '../voice/MicButton'
 import { Wave } from '../voice/Wave'
@@ -88,9 +88,7 @@ export function Composer({
       {strip && (
         <div className="edit-strip">
           <span>{strip.label}</span>
-          <button type="button" aria-label={S.cancelEdit} onClick={strip.onCancel} disabled={disabled}>
-            <Icon name="close" size={16} />
-          </button>
+          <IconButton size="sm" icon="close" label={S.cancelEdit} onClick={strip.onCancel} disabled={disabled} />
         </div>
       )}
       {attach && <PendingChips items={attach.items} onRemove={attach.onRemove} />}
@@ -139,23 +137,19 @@ export function Composer({
               e.target.value = '' // picking the same file again still fires
             }}
           />
-          <button
-            type="button"
+          <IconButton
             className="attach"
-            aria-label={S.attach}
+            icon="paperclip"
+            label={S.attach}
             disabled={disabled || speaking}
             onClick={() => picker.current?.click()}
-          >
-            <Icon name="paperclip" />
-          </button>
+          />
         </>
       )}
       {showMic ? (
         <MicButton state={voice.state} disabled={disabled} onToggle={voice.onToggle} />
       ) : (
-        <button type="button" aria-label={S.send} onClick={submit} disabled={disabled || !canSend}>
-          <Icon name="send" />
-        </button>
+        <IconButton className="send" icon="send" label={S.send} onClick={submit} disabled={disabled || !canSend} />
       )}
     </div>
   )

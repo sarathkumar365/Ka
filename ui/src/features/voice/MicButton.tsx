@@ -1,27 +1,26 @@
-import { Icon } from '../../core/Icon'
+import { IconButton } from '../../core'
+import { S } from '../../lib/strings'
 import type { Dictation } from './dictation'
 
 const LABEL: Record<Dictation['s'], string> = {
-  idle: 'Speak a message',
-  starting: 'Stop and send',
-  recording: 'Stop and send',
-  sending: 'Sending your message',
-  failed: 'Try sending again',
+  idle: S.mic.idle,
+  starting: S.mic.recording,
+  recording: S.mic.recording,
+  sending: S.mic.sending,
+  failed: S.mic.failed,
 }
 
 export function MicButton({ state, disabled, onToggle }: { state: Dictation; disabled: boolean; onToggle: () => void }) {
   const on = state.s === 'starting' || state.s === 'recording'
   return (
-    <button
-      type="button"
+    <IconButton
       className="mic"
       data-state={state.s}
-      aria-label={LABEL[state.s]}
-      aria-pressed={on}
+      icon={on ? 'stop' : 'mic'}
+      label={LABEL[state.s]}
+      pressed={on}
       onClick={onToggle}
       disabled={disabled || state.s === 'sending'}
-    >
-      <Icon name={on ? 'stop' : 'mic'} />
-    </button>
+    />
   )
 }

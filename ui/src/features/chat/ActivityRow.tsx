@@ -1,38 +1,36 @@
 import { useState } from 'react'
-import { Icon } from '../../core/Icon'
-import { Ring } from '../../core/Ring'
+import { Card, Icon, Ring } from '../../core'
 import { S } from '../../lib/strings'
 import type { Step } from './activity'
 import { Markdown } from './Markdown'
 import { ToolLine } from './ToolLine'
 
-/** One row per turn under the person's message: the ring and current step while Ka works, then a
- *  summary that opens to every step. */
+/** One raised pill per turn under the person's message: the Ring and current step while Ka works
+ *  (loading rule L1, the only loading mark in chat), then a summary that opens to every step. */
 export function ActivityRow({ steps, running, status }: { steps: Step[]; running: boolean; status: string }) {
   const [open, setOpen] = useState(false)
   return (
     <div className="activity" role={running ? 'status' : undefined} aria-label={running ? S.replying : undefined}>
       <button
         type="button"
+        className="activity-pill"
         aria-expanded={open}
         aria-label={steps.length ? `${status}. ${S.showSteps}` : status}
         disabled={!steps.length}
         onClick={() => setOpen(!open)}
       >
-        <span className="ringslot">
-          {running ? (
-            <Ring size={32} />
-          ) : (
-            <span className="chev" data-open={open}>
-              <Icon name="chevron" />
-            </span>
-          )}
-        </span>
+        {running ? (
+          <Ring size={28} />
+        ) : (
+          <span className="c-tile c-tile-grey c-tile-sm chev" data-open={open}>
+            <Icon name="chevron" size={16} />
+          </span>
+        )}
         <span>{status}</span>
       </button>
       <div className="detailwrap" data-open={open}>
         <div>
-          <div className="steps">
+          <Card className="activity-steps">
             {steps.map(({ item, index }) =>
               item.kind === 'tool' ? (
                 <ToolLine key={index} name={item.name} args={item.args} result={item.result} />
@@ -40,7 +38,7 @@ export function ActivityRow({ steps, running, status }: { steps: Step[]; running
                 <Markdown key={index} text={item.text} />
               ) : null,
             )}
-          </div>
+          </Card>
         </div>
       </div>
     </div>

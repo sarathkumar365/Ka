@@ -6,7 +6,7 @@ Every screen is built from `ui/src/core/`; a missing piece is added to core, nev
 
 `context/design/components.html` shows every core component in both themes; open it in any browser.
 
-Each core export has a block marked `data-component="Name"`. `ui/src/core/sheet.test.ts` fails when one is missing, or a token line of `core/tokens.css` is missing from the same theme block of the sheet. Any core change updates the sheet in the same commit. The Sidebar and NavItem live in `ui/src/app/Sidebar.tsx` with `app/shell.css`, which the sheet also pastes verbatim (the test checks every rule of base, controls, containers and shell CSS). Chat pieces are drawn as approved and join core later.
+Each core export has a block marked `data-component="Name"`. `ui/src/core/sheet.test.ts` fails when one is missing, or a token line of `core/tokens.css` is missing from the same theme block of the sheet. Any core change updates the sheet in the same commit. The Sidebar and NavItem live in `ui/src/app/Sidebar.tsx` with `app/shell.css`, which the sheet also pastes verbatim (the test checks every rule of base, controls, containers and shell CSS). Chat pieces (Bubble, ActivityRow, ToolLine, ReplyActions, FeedbackNote, CodeBlock, AttachmentChip, ApprovalCard, Composer, ModelChip) are built from core in `ui/src/features/chat`; their look lives in `ui/src/styles.css` and the sheet copies those rules (not test-checked: keep them in step by hand).
 
 ## Rules
 
@@ -44,7 +44,7 @@ Each core export has a block marked `data-component="Name"`. `ui/src/core/sheet.
 | `IconButton` | Icon-only, `aria-label`; `pressed` toggles; `badge` adds a CountBadge. |
 | `CountBadge` | Small count; always rendered, scales in above 0. |
 | `Icon` | One icon by name (`ICON_NAMES`, `IconName`). |
-| `Ring` | The loading mark; 16 default, 32 in chat; still under reduced motion. |
+| `Ring` | The loading mark; 16 default, 28 in chat; still under reduced motion. |
 | `Field` | Label, control, then hint or error; the control gets `aria-invalid` and `aria-describedby`. |
 | `Input`, `Textarea`, `Select` | Native controls, field look; native props and ref pass through. |
 | `Checkbox` | Native checkbox, drawn box. |

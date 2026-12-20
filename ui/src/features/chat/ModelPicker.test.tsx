@@ -75,7 +75,7 @@ test('the sheet offers Off only for a model that can turn thinking off', () => {
   expect(screen.getByRole('button', { name: 'Off' })).toBeTruthy()
   fireEvent.click(screen.getByRole('button', { name: 'Off' }))
   expect(onChange).toHaveBeenLastCalledWith({ model: terra.id, effort: 'none' })
-  fireEvent.click(screen.getByRole('button', { name: /Claude Opus 5/ }))
+  fireEvent.click(screen.getByRole('menuitemradio', { name: /Claude Opus 5/ }))
   expect(onChange).toHaveBeenLastCalledWith({ model: opus.id, effort: 'high' })
 })
 
@@ -90,10 +90,10 @@ test('a turn starting closes the sheet; it stays closed after the turn', () => {
   const props = { list, choice: NO_CHOICE, onChange: () => {} }
   const { rerender } = render(<ModelPicker {...props} disabled={false} />)
   fireEvent.click(screen.getByRole('button', { name: /GPT-6.1 Terra/ }))
-  expect(screen.queryByRole('dialog')).not.toBeNull()
+  expect(screen.queryByRole('menu')).not.toBeNull()
   rerender(<ModelPicker {...props} disabled={true} />)
   rerender(<ModelPicker {...props} disabled={false} />)
-  expect(screen.queryByRole('dialog')).toBeNull()
+  expect(screen.queryByRole('menu')).toBeNull()
 })
 
 test('hidden when the picker is off; the chip is disabled while a turn runs', () => {

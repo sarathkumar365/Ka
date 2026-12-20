@@ -1,6 +1,7 @@
-import { Icon } from '../../core/Icon'
+import { Button, Card, CardActions, CardHead, Icon } from '../../core'
 import { S } from '../../lib/strings'
 
+/** A write the model wants to make: a plain Card marked by its lapis Tile, never a border (design). */
 export function ApprovalCard({
   summary,
   diff,
@@ -14,31 +15,26 @@ export function ApprovalCard({
 }) {
   // Once decided, the question folds away and one line with an icon says what happened (design).
   // It says Approved, not Saved: the write can still fail, and that failure arrives as a notice.
+  if (decision)
+    return (
+      <div className="decision" data-decision={decision}>
+        <Icon name={decision === 'yes' ? 'check' : 'dash'} size={16} />
+        <span>{decision === 'yes' ? S.approved(summary) : S.leftAsIs}</span>
+      </div>
+    )
   return (
-    <div className="card approval" data-decided={decision ?? undefined}>
-      {decision ? (
-        <div className={`decided ${decision}`}>
-          <Icon name={decision === 'yes' ? 'check' : 'dash'} />
-          <span>{decision === 'yes' ? S.approved(summary) : S.leftAsIs}</span>
-        </div>
-      ) : (
-        <>
-          <div className="eyebrow">Needs your approval</div>
-          <div className="ask">
-            <div style={{ fontWeight: 500 }}>{summary}</div>
-            {diff && <div className="diff">{diff}</div>}
-            <div className="hint">Nothing is added to your records until you say yes.</div>
-          </div>
-          <div className="row" style={{ gap: 8, paddingBottom: 2 }}>
-            <button className="primary" onClick={() => onDecide(true)}>
-              Yes
-            </button>
-            <button className="secondary" onClick={() => onDecide(false)}>
-              No
-            </button>
-          </div>
-        </>
-      )}
-    </div>
+    <Card className="approval">
+      <CardHead icon="alert" tone="lapis" title={S.approval.title} meta={S.approval.meta} />
+      <div className="approval-ask">{summary}</div>
+      {diff && <div className="diff">{diff}</div>}
+      <CardActions>
+        <Button kind="secondary" onClick={() => onDecide(false)}>
+          {S.approval.no}
+        </Button>
+        <Button kind="primary" onClick={() => onDecide(true)}>
+          {S.approval.yes}
+        </Button>
+      </CardActions>
+    </Card>
   )
 }

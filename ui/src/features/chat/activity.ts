@@ -6,7 +6,8 @@ export type Step = { item: ChatItem; index: number }
 /** What the transcript draws: an item in place, or one activity row holding a turn's steps. */
 export type Row =
   | { kind: 'item'; item: ChatItem; index: number }
-  | { kind: 'activity'; steps: Step[]; running: boolean; status: string }
+  /** `turn`: index of the turn's user item, stable for the whole turn (the row's React key) */
+  | { kind: 'activity'; turn: number; steps: Step[]; running: boolean; status: string }
 
 /**
  * Folds each turn's tool steps, and the text the model wrote between them, into one row right
@@ -32,7 +33,7 @@ export function layout(items: ChatItem[], phase: Phase): Row[] {
       const current = steps.findLast((s) => s.item.kind === 'tool')?.item
       const status =
         phase === 'searching' && current?.kind === 'tool' ? toolRunning(current.name) : S.thinking
-      rows.push({ kind: 'activity', steps, running, status: running ? status : summary(steps.map((s) => s.item)) })
+      rows.push({ kind: 'activity', turn: head.index, steps, running, status: running ? status : summary(steps.map((s) => s.item)) })
     }
     turn.forEach((s, k) => {
       if (k > 0 && !isStep(s, k)) rows.push({ kind: 'item', item: s.item, index: s.index })

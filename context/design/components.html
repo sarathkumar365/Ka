@@ -295,16 +295,44 @@ svg.ic { flex: none; }
 .c-in.is-focus { border-color: var(--lapis); box-shadow: 0 0 0 3px var(--lapis-wash); }
 .icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
 .icons > span { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--t2); }
-.bubble { align-self: flex-end; max-width: 80%; padding: 10px 14px; border-radius: var(--r-card); border-bottom-right-radius: 6px; background: var(--surf2); }
-.actrow { display: flex; align-items: center; gap: 10px; padding: 8px 12px 8px 8px; border-radius: var(--r-ctl); background: var(--surf); box-shadow: var(--sh-row); font-size: 14.5px; color: var(--t2); width: fit-content; }
-.tool { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; color: var(--t2); }
-.code { border-radius: var(--r-ctl); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
-.code .bar { display: flex; justify-content: space-between; align-items: center; padding: 6px 8px 6px 14px; font-size: 12.5px; color: var(--t3); border-bottom: 1px solid var(--line); }
-.code pre { margin: 0; padding: 12px 14px; font: 13.5px/1.6 ui-monospace, Menlo, monospace; color: var(--t1); overflow-x: auto; }
-.composer { display: flex; align-items: flex-end; gap: 8px; padding: 8px 8px 8px 16px; border-radius: var(--r-card); background: var(--raise); box-shadow: var(--sh-card); }
-.composer .ph { flex: 1; padding: 8px 0; color: var(--t3); }
-.att { display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 10px 0 6px; border-radius: 10px; background: var(--surf2); font-size: 13.5px; }
-.att .thumb { width: 24px; height: 24px; border-radius: 6px; background: linear-gradient(135deg, #6c7a9a, #3c4660); }
+/* ===== chat pieces: these rules are copied from ui/src/styles.css (the shipped look); keep them in step ===== */
+.c-bubble { max-width: 85%; padding: 10px 14px; border-radius: var(--r-card); border-bottom-right-radius: 6px; background: var(--surf2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.chev .ic { transition: transform 300ms var(--S); }
+.chev[data-open="true"] .ic { transform: rotate(90deg); }
+.activity-pill { display: flex; align-items: center; gap: 10px; max-width: 100%; min-height: 44px; padding: 8px 14px 8px 8px; border: 0; border-radius: var(--r-ctl);
+  background: var(--surf); box-shadow: var(--sh-row); color: var(--t2); font-size: 14.5px; text-align: left; }
+.activity-pill:not(:disabled):hover { color: var(--t1); }
+.activity-steps { margin-top: 8px; padding: 10px 14px; gap: 2px; }
+.activity-steps .md { color: var(--t2); font-size: 14px; padding-bottom: 6px; }
+.toolline-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0; border: 0; background: transparent; color: var(--t2); font-size: 14px; text-align: left; }
+.toolline-btn:hover { color: var(--t1); }
+.reply-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin: -4px 0 20px -4px; }
+.reply-acts [role="alert"] { color: var(--t3); font-size: 13px; }
+.feedback-note { flex-basis: 100%; margin: 6px 0 0 4px; gap: 10px; }
+.approval-ask { font-size: 17px; line-height: 1.45; font-weight: 500; overflow-wrap: anywhere; }
+.diff { padding: 10px 14px; border-radius: var(--r-ctl); background: var(--bg); font-size: 14px; color: var(--t2); white-space: pre-wrap; overflow-wrap: anywhere; }
+.decision { display: flex; align-items: center; gap: 8px; margin-bottom: 20px; color: var(--t3); }
+.decision span { color: var(--t1); }
+.decision[data-decision="yes"] { color: var(--sage); }
+.c-code { margin: 0 0 12px; border-radius: var(--r-ctl); background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.c-code pre { margin: 0; padding: 12px 14px; font: 13.5px/1.6 ui-monospace, Menlo, monospace; overflow-x: auto; }
+.c-code [role="alert"] { display: block; padding: 0 14px 8px; color: var(--t3); font-size: 13px; }
+.c-code-bar { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 4px 14px; font-size: 12.5px; color: var(--t3); border-bottom: 1px solid var(--line); }
+.c-attchip { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 36px; max-width: 220px; padding: 0 2px 0 6px; border-radius: var(--r-tile); background: var(--surf2); font-size: 13.5px; }
+.c-attchip img, .c-attchip-file { width: 24px; height: 24px; flex: none; border-radius: 6px; object-fit: cover; }
+.c-attchip-file { display: grid; place-items: center; background: var(--surf); color: var(--t2); }
+.c-attchip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.model-chip { max-width: 100%; height: 30px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--t2); font-size: 13px; white-space: nowrap; transition: background-color 150ms ease, opacity 200ms ease; }
+.model-chip:hover, .model-chip[aria-expanded="true"] { background: color-mix(in srgb, var(--t1) 6%, transparent); color: var(--t1); }
+.model-chip-name { overflow: hidden; text-overflow: ellipsis; }
+.model-chip-effort { color: var(--t3); text-transform: capitalize; }
+/* sheet-only stand-ins for layout the app does with absolute positioning */
+.chatcol { display: flex; flex-direction: column; gap: 12px; }
+.chatcol .user { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+.composer-demo { display: flex; align-items: center; gap: 4px; padding: 10px 10px 10px 16px; border-radius: var(--r-card); background: var(--raise); box-shadow: var(--sh-card); }
+.composer-demo .ph { flex: 1; color: var(--t3); }
+.composer-demo .send { background: var(--lapis-btn); color: #fff; }
+.att .thumb, .c-attchip .thumb { width: 24px; height: 24px; border-radius: 6px; background: linear-gradient(135deg, #6c7a9a, #3c4660); }
 .swatch { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--t3); }
 .swatch i { width: 64px; height: 44px; border-radius: var(--r-tile); box-shadow: inset 0 0 0 1px var(--line); }
 .rsample { width: 64px; height: 44px; background: var(--surf2); }
@@ -355,14 +383,14 @@ svg.ic { flex: none; }
 </svg>
 
 <main>
-<p class="secnote" style="margin-top:20px">The living sheet for <code>ui/src/core/</code>. Every core export has a block marked <code>data-component</code>; <code>ui/src/core/sheet.test.ts</code> fails when one is missing or a token here differs from <code>core/tokens.css</code>. Rules: <code>context/design/index.md</code>. Pieces without a <code>data-component</code> mark (cards, rows, menus, chat) are drawn as approved and join core in later steps.</p>
+<p class="secnote" style="margin-top:20px">The living sheet for <code>ui/src/core/</code>. Every core export has a block marked <code>data-component</code>; <code>ui/src/core/sheet.test.ts</code> fails when one is missing or a token here differs from <code>core/tokens.css</code>. Rules: <code>context/design/index.md</code>. Chat pieces have no <code>data-component</code> mark: they are built from core in <code>features/chat</code>, and their rules here are copied from <code>ui/src/styles.css</code>.</p>
 
 <!-- ============ 1 LOADING ============ -->
 <h1 class="sec" id="loading">1 · Loading rules</h1>
 <p class="secnote">One rule per situation. The Ring is the only loading mark.</p>
 <div class="grid">
   <div class="stack"><div class="tag">L1 · Ka is working: Ring in the ActivityRow</div>
-    <div class="actrow"><svg class="c-ring" width="28" height="28" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg>Searching the web</div>
+    <div><button class="activity-pill" disabled><svg class="c-ring" width="28" height="28" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span>Searching the web</span></button></div>
   </div>
   <div class="stack"><div class="tag">L2 · Button is busy: 16px Ring and the verb, same width</div>
     <div class="row wrap"><button class="c-btn c-btn-primary" disabled aria-busy="true"><svg class="c-ring" width="16" height="16" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span class="c-btn-label"><span class="c-btn-idle" data-off aria-hidden="true">Run now</span><span class="c-btn-busy">Running</span></span></button><button class="c-btn c-btn-secondary" disabled aria-busy="true"><svg class="c-ring" width="16" height="16" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span class="c-btn-label"><span class="c-btn-idle" data-off aria-hidden="true">Save task</span><span class="c-btn-busy">Saving</span></span></button></div>
@@ -419,8 +447,8 @@ svg.ic { flex: none; }
   <div class="stack" data-component="CountBadge"><div class="tag">CountBadge · on an IconButton (3, then 0: hidden)</div>
     <div class="row wrap"><button class="c-iconbtn" aria-label="Pending, 3 waiting"><svg class="ic" width="16" height="16"><use href="#i-inbox"/></svg><span class="c-badge" data-on="true">3</span></button><button class="c-iconbtn" aria-label="Pending, 0 waiting"><svg class="ic" width="16" height="16"><use href="#i-inbox"/></svg><span class="c-badge" data-on="false"></span></button></div>
   </div>
-  <div class="stack" data-component="Ring"><div class="tag">Ring · 16 (buttons) and 32 (chat)</div>
-    <div class="row wrap" style="gap:20px"><svg class="c-ring" width="16" height="16" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><svg class="c-ring" width="32" height="32" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg></div>
+  <div class="stack" data-component="Ring"><div class="tag">Ring · 16 (buttons) and 28 (chat)</div>
+    <div class="row wrap" style="gap:20px"><svg class="c-ring" width="16" height="16" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><svg class="c-ring" width="28" height="28" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg></div>
   </div>
   <div class="stack" data-component="Icon"><div class="tag">Icon · Lucide line icons, stroke 1.5, 16 in buttons and tiles, 20 default</div>
     <div class="row wrap" style="gap:16px"><svg class="ic" width="16" height="16"><use href="#i-memory"/></svg><svg class="ic" width="20" height="20"><use href="#i-memory"/></svg></div>
@@ -451,8 +479,8 @@ svg.ic { flex: none; }
   </div>
   <div class="stack" data-component="Chip"><div class="tag">Chip · grey, lapis, sage, err · dot</div>
     <div class="row wrap"><span class="c-chip c-chip-sage"><span class="c-chip-dot"></span>Active</span><span class="c-chip c-chip-grey"><span class="c-chip-dot"></span>Paused</span><span class="c-chip c-chip-err"><span class="c-chip-dot"></span>Failed</span><span class="c-chip c-chip-lapis">Shadow mode</span><span class="c-chip c-chip-grey">Built in</span></div>
-    <div class="tag">AttachmentChip (chat)</div>
-    <div class="row wrap"><span class="att"><span class="thumb"></span>receipt.jpg</span><span class="att"><span class="c-tile c-tile-grey c-tile-sm" style="width:24px;height:24px;border-radius:6px"><svg class="ic" width="13" height="13"><use href="#i-file"/></svg></span>statement.pdf</span></div>
+    <div class="tag">AttachmentChip (chat, styles.css)</div>
+    <div class="row wrap"><span class="c-attchip"><span class="thumb"></span><span class="c-attchip-name">receipt.jpg</span><button class="c-iconbtn c-iconbtn-sm" aria-label="Remove receipt.jpg"><svg class="ic" width="16" height="16"><use href="#i-close"/></svg></button></span><span class="c-attchip"><span class="c-attchip-file"><svg class="ic" width="14" height="14"><use href="#i-file"/></svg></span><span class="c-attchip-name">statement.pdf</span><button class="c-iconbtn c-iconbtn-sm" aria-label="Remove statement.pdf"><svg class="ic" width="16" height="16"><use href="#i-close"/></svg></button></span></div>
   </div>
 </div>
 
@@ -533,21 +561,30 @@ svg.ic { flex: none; }
 
 <!-- ============ 6 CHAT ============ -->
 <h1 class="sec" id="chat">6 · Chat pieces</h1>
+<p class="secnote">Built from core in <code>ui/src/features/chat</code>; their look is in <code>ui/src/styles.css</code>, copied into this sheet's style. L1: the Ring inside the ActivityRow is the only loading mark in chat; the Composer shows no status and the docked entity dims to 40% and holds still. The message list scrolls from anywhere in the chat pane; the text column stays 720px.</p>
 <div class="grid">
-  <div class="stack"><div class="tag">Bubble · ActivityRow (running, then done) · ToolLine · ReplyActions</div>
-    <div class="bubble">is there snow this weekend?</div>
-    <div class="actrow"><svg class="c-ring" width="28" height="28" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg>Searching the web</div>
-    <div class="actrow"><span class="c-tile c-tile-grey c-tile-sm" style="width:28px;height:28px"><svg class="ic" width="16" height="16"><use href="#i-chevronDown"/></svg></span>Searched the web, read 2 pages · 4 steps</div>
-    <div class="c-card" style="padding:12px 14px;gap:4px"><div class="tool"><svg class="ic" width="16" height="16"><use href="#i-search"/></svg>Searched the web<span class="meta" style="margin-left:auto">snow weekend</span></div><div class="tool"><svg class="ic" width="16" height="16"><use href="#i-doc"/></svg>Read a page<span class="meta ell" style="margin-left:auto;max-width:50%">weather.example</span></div></div>
+  <div class="stack chatcol"><div class="tag">Bubble · ActivityRow (running, then done, open) · ToolLine · ReplyActions</div>
+    <div class="user"><div class="c-bubble">is there snow this weekend?</div><button class="c-iconbtn c-iconbtn-sm" aria-label="Edit message"><svg class="ic" width="16" height="16"><use href="#i-edit"/></svg></button></div>
+    <div><button class="activity-pill" disabled><svg class="c-ring" width="28" height="28" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span>Searching the web</span></button></div>
+    <div><button class="activity-pill" aria-expanded="true"><span class="c-tile c-tile-grey c-tile-sm chev" data-open="true"><svg class="ic" width="16" height="16"><use href="#i-chevron"/></svg></span><span>Searched the web, read a page · 2 steps</span></button>
+      <div class="c-card activity-steps"><button class="toolline-btn"><span class="chev"><svg class="ic" width="16" height="16"><use href="#i-chevron"/></svg></span><span>Searched the web</span></button><button class="toolline-btn"><span class="chev"><svg class="ic" width="16" height="16"><use href="#i-chevron"/></svg></span><span>Read a page</span></button></div></div>
     <div class="body" style="color:var(--t1)">Light snow Saturday night, 2–4 cm. Sunday clears.</div>
-    <div class="row" style="gap:2px"><button class="c-iconbtn" aria-label="Copy reply"><svg class="ic" width="16" height="16"><use href="#i-copy"/></svg></button><button class="c-iconbtn" aria-label="Good reply"><svg class="ic" width="16" height="16"><use href="#i-thumbsUp"/></svg></button><button class="c-iconbtn" aria-label="Bad reply"><svg class="ic" width="16" height="16"><use href="#i-thumbsDown"/></svg></button></div>
+    <div class="reply-acts" style="margin-bottom:0"><button class="c-iconbtn c-iconbtn-sm" aria-label="Copy reply"><svg class="ic" width="16" height="16"><use href="#i-copy"/></svg></button><button class="c-iconbtn c-iconbtn-sm" aria-label="Good reply"><svg class="ic" width="16" height="16"><use href="#i-thumbsUp"/></svg></button><button class="c-iconbtn c-iconbtn-sm" aria-label="Bad reply" aria-pressed="true"><svg class="ic" width="16" height="16"><use href="#i-thumbsDown"/></svg></button><button class="c-iconbtn c-iconbtn-sm" aria-label="Add a note"><svg class="ic" width="16" height="16"><use href="#i-note"/></svg></button></div>
   </div>
-  <div class="stack"><div class="tag">CodeBlock</div>
-    <div class="code"><div class="bar">python<button class="c-iconbtn c-iconbtn-sm" aria-label="Copy code"><svg class="ic" width="14" height="14"><use href="#i-copy"/></svg></button></div><pre>total = sum(r.amount for r in rows)
+  <div class="stack"><div class="tag">ApprovalCard · open (no border), then decided</div>
+    <div class="c-card"><div class="c-cardhead"><span class="c-tile c-tile-lapis"><svg class="ic" width="16" height="16"><use href="#i-alert"/></svg></span><div class="c-grow"><div class="c-cardhead-title">Needs your approval</div><div class="c-meta">Nothing is added to your records until you say yes.</div></div></div><div class="approval-ask">Relabel account A-01 as Everyday</div><div class="diff">label: Main → Everyday</div><div class="c-acts"><button class="c-btn c-btn-secondary"><span class="c-btn-label"><span class="c-btn-idle">No</span></span></button><button class="c-btn c-btn-primary"><span class="c-btn-label"><span class="c-btn-idle">Yes</span></span></button></div></div>
+    <div class="decision" data-decision="yes"><svg class="ic" width="16" height="16"><use href="#i-check"/></svg><span>Approved. Relabel account A-01 as Everyday</span></div>
+    <div class="decision" data-decision="no"><svg class="ic" width="16" height="16"><use href="#i-dash"/></svg><span>Left as it was.</span></div>
+  </div>
+  <div class="stack"><div class="tag">CodeBlock · language from the fence, else "code"</div>
+    <div class="c-code"><div class="c-code-bar"><span>python</span><button class="c-iconbtn c-iconbtn-sm" aria-label="Copy code"><svg class="ic" width="16" height="16"><use href="#i-copy"/></svg></button></div><pre>total = sum(r.amount for r in rows)
 print(total)</pre></div>
-    <div class="tag">Composer · ModelChip (no ring here while Ka works)</div>
-    <div class="composer"><button class="c-iconbtn" aria-label="Attach files"><svg class="ic" width="16" height="16"><use href="#i-paperclip"/></svg></button><div class="ph">Message Ka</div><button class="c-iconbtn" aria-label="Dictate"><svg class="ic" width="16" height="16"><use href="#i-mic"/></svg></button><button class="c-iconbtn" style="background:var(--lapis-btn);color:#fff" aria-label="Send"><svg class="ic" width="16" height="16"><use href="#i-send"/></svg></button></div>
-    <div class="row"><span class="c-btn c-btn-quiet c-btn-sm" style="padding:0 8px">Model A · Medium <svg class="ic" width="12" height="12"><use href="#i-chevronDown"/></svg></span></div>
+    <div class="tag">Composer · ModelChip (no ring and no status here while Ka works)</div>
+    <div><button class="model-chip"><span class="model-chip-name">Model A</span><span class="model-chip-effort">Medium</span><svg class="ic" width="14" height="14"><use href="#i-chevronDown"/></svg></button></div>
+    <div class="composer-demo"><div class="ph">Reply or ask something else</div><button class="c-iconbtn" aria-label="Attach files"><svg class="ic" width="16" height="16"><use href="#i-paperclip"/></svg></button><button class="c-iconbtn send" aria-label="Send"><svg class="ic" width="16" height="16"><use href="#i-send"/></svg></button></div>
+  </div>
+  <div class="stack"><div class="tag">FeedbackNote · Card + Field, Send note busy (L2)</div>
+    <div class="c-card" style="gap:10px"><label class="c-field"><span class="c-field-label">What went wrong?</span><textarea class="c-in is-focus" rows="3">It used miles.</textarea></label><div class="c-acts"><button class="c-btn c-btn-quiet"><span class="c-btn-label"><span class="c-btn-idle">Cancel</span></span></button><button class="c-btn c-btn-primary" disabled aria-busy="true"><svg class="c-ring" width="16" height="16" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span class="c-btn-label"><span class="c-btn-idle" data-off>Send note</span><span class="c-btn-busy">Sending</span></span></button></div></div>
   </div>
 </div>
 
@@ -558,9 +595,6 @@ print(total)</pre></div>
     <div class="c-notice c-notice-info" role="status"><svg class="ic" width="16" height="16"><use href="#i-info"/></svg><div>Nothing is sent yet. The same fact from two assistants is kept once.</div></div>
     <div class="c-notice c-notice-error" role="alert"><svg class="ic" width="16" height="16"><use href="#i-alert"/></svg><div>Something went wrong. Try again.</div></div>
     <div class="c-notice c-notice-ok" role="status"><svg class="ic" width="16" height="16"><use href="#i-check"/></svg><div>Saved. Ka runs it next Monday.</div></div>
-  </div>
-  <div class="stack"><div class="tag">Card + Field · FeedbackNote</div>
-    <div class="c-card" style="gap:10px"><label class="c-field"><span class="c-field-label">What went wrong?</span><textarea class="c-in is-focus" rows="3">It used miles.</textarea></label><div class="c-acts"><button class="c-btn c-btn-quiet">Cancel</button><button class="c-btn c-btn-primary">Send note</button></div></div>
   </div>
 </div>
 

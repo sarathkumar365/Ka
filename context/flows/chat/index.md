@@ -23,7 +23,7 @@ The person types "relabel account A-01". The model calls `profile_propose_change
 
 ## The Ka entity and the composer
 
-One element, the Ka entity, changes shape per phase: a blob on the empty home, the composer's border while typing, a resting ring in the box (still while Ka works), a halo while waiting for a yes. The composer is not a status line: while Ka works it says "Reply or ask something else", disabled. Everything is measured from one bottom value so it lines up on iPhones, and the thread follows new text only while the reader is at the end. Details: [entity.md](entity.md).
+One element, the Ka entity, changes shape per phase: a blob on the empty home, the composer's border while typing, a resting ring in the box (dimmed and still while Ka works), a halo while waiting for a yes. The composer is not a status line: while Ka works it says "Reply or ask something else", disabled. Everything is measured from one bottom value so it lines up on iPhones; the whole pane scrolls the thread, which follows new text only while the reader is at the end. Details: [entity.md](entity.md).
 
 An empty chat shows one line, `HEADLINE` in `emptyState.ts` ("Hello world", 17 Dec), or the Set up card while onboarding is needed.
 

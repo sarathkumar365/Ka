@@ -1,11 +1,11 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { sendFeedback } from '../../lib/api'
-import { Icon } from '../../core/Icon'
+import { Button, Card, CardActions, Field, IconButton, Textarea } from '../../core'
 import { S } from '../../lib/strings'
 
 type Rating = 'up' | 'down'
-// renders inside ReplyActions' .feedback row
+// renders inside ReplyActions' row
 type Props = { messageId: number; initial: { rating?: Rating; note?: string | null } }
 
 export function Feedback({ messageId, initial }: Props) {
@@ -47,34 +47,44 @@ export function Feedback({ messageId, initial }: Props) {
 
   return (
     <>
-      <button type="button" aria-label={S.feedback.good} aria-pressed={rating === 'up'} onClick={() => rate('up')}>
-        <Icon name="thumbsUp" size={16} />
-      </button>
-      <button type="button" aria-label={S.feedback.bad} aria-pressed={rating === 'down'} onClick={() => rate('down')}>
-        <Icon name="thumbsDown" size={16} />
-      </button>
+      <IconButton size="sm" icon="thumbsUp" label={S.feedback.good} pressed={rating === 'up'} onClick={() => rate('up')} />
+      <IconButton size="sm" icon="thumbsDown" label={S.feedback.bad} pressed={rating === 'down'} onClick={() => rate('down')} />
       {rating === 'down' && !noting && (
-        <button type="button" aria-label={noteSent ? S.feedback.editNote : S.feedback.addNote} onClick={() => setNoting(true)}>
-          <Icon name="note" size={16} />
-        </button>
+        <IconButton
+          size="sm"
+          icon="note"
+          label={noteSent ? S.feedback.editNote : S.feedback.addNote}
+          onClick={() => setNoting(true)}
+        />
       )}
       {rating === 'down' && noting && (
-        <form
+        // FeedbackNote: the note box opens under the row as its own card
+        <Card
+          as="form"
+          className="feedback-note"
           onSubmit={(e) => {
             e.preventDefault()
             submitNote()
           }}
         >
-          <textarea
-            aria-label={S.feedback.note}
-            value={note}
-            maxLength={500}
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <button type="submit" disabled={send.isPending || !note.trim()}>
-            {S.feedback.sendNote}
-          </button>
-        </form>
+          <Field label={S.feedback.note}>
+            <Textarea rows={3} value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} />
+          </Field>
+          <CardActions>
+            <Button kind="quiet" onClick={() => setNoting(false)}>
+              {S.feedback.cancel}
+            </Button>
+            <Button
+              kind="primary"
+              type="submit"
+              disabled={!note.trim()}
+              busy={send.isPending}
+              busyLabel={S.feedback.sending}
+            >
+              {S.feedback.sendNote}
+            </Button>
+          </CardActions>
+        </Card>
       )}
       {send.isError && <span role="alert">{S.feedback.saveFailed}</span>}
     </>

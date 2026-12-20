@@ -5,7 +5,7 @@ import { ringPath } from './ringPath'
  * Ka's one loading mark, from the design's "Ka entity" board: a small ring that breathes (radius 9
  * ±1.5 px) and wobbles (three sine lobes drifting at different speeds), with a bright arc, 28% of
  * the outline, drifting round it at 0.45 turns a second. Held still under reduced motion.
- * Used for L1 (chat ActivityRow, 32px), L2 (busy Button, 16px) and L3/L4 (page and job loading).
+ * Used for L1 (chat ActivityRow, 28px), L2 (busy Button, 16px) and L3/L4 (page and job loading).
  */
 export function Ring({ size = 16 }: { size?: number }) {
   const ring = useRef<SVGPathElement>(null)

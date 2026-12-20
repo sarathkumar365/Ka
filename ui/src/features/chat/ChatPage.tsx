@@ -2,8 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { api, errorText, keys } from '../../lib/api'
-import { Icon } from '../../core/Icon'
-import { Ring } from '../../core/Ring'
+import { Button, IconButton, Loading, Notice } from '../../core'
 import { S } from '../../lib/strings'
 import { newClientId } from '../../lib/ids'
 import { streamChat } from '../../lib/stream'
@@ -30,13 +29,22 @@ import { useDictation } from '../voice/useDictation'
 
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
+/** What dictation says, if anything: the clock while listening, then transcribing or the failure. */
+function voiceText(voice: Dictation | undefined, seconds: number): string | null {
+  if (voice?.s === 'starting' || voice?.s === 'recording') return S.composer.listening(clock(seconds))
+  if (voice?.s === 'sending') return S.composer.transcribing
+  if (voice?.s === 'failed') return voice.message
+  return null
+}
+
 /** The box is not a status line: Ka's work shows in the activity row; only dictation and a
- *  pending approval change what the box says. */
+ *  pending approval change what the box says. While listening it is blank: the wave is drawn
+ *  there, and the hidden status line reads the clock instead (owner, 19 Dec). */
 function placeholderFor(phase: Phase, hasItems: boolean, voice?: Dictation, seconds = 0): string {
   if (phase === 'idle' && voice) {
-    if (voice.s === 'starting' || voice.s === 'recording') return S.composer.listening(clock(seconds))
-    if (voice.s === 'sending') return S.composer.transcribing
-    if (voice.s === 'failed') return voice.message
+    if (voice.s === 'starting' || voice.s === 'recording') return ''
+    const said = voiceText(voice, seconds)
+    if (said) return said
   }
   if (phase === 'waiting') return S.composer.waiting
   return hasItems ? S.composer.reply : S.composer.empty
@@ -142,7 +150,7 @@ export function ChatPage() {
   }, [])
 
   const tooMany = useCallback(
-    () => dispatch({ type: 'error', message: `Up to ${MAX_ATTACHMENTS} files per message.` }),
+    () => dispatch({ type: 'error', message: S.tooManyFiles(MAX_ATTACHMENTS) }),
     [],
   )
   const files = useAttachments(tooMany)
@@ -234,7 +242,7 @@ export function ChatPage() {
     useCallback((text: string) => sendLive.current(text), []),
     useCallback((text: string) => {
       setFill({ text, key: Date.now() })
-      dispatch({ type: 'error', message: "A file didn't upload. Your words are in the box." })
+      dispatch({ type: 'error', message: S.heldUploadFailed })
     }, []),
   )
   useEffect(() => {
@@ -272,14 +280,12 @@ export function ChatPage() {
       case 'user':
         return (
           <div className="user">
-            <div>
+            <div className="c-bubble">
               {it.attachments?.length ? <SentAttachments items={it.attachments} /> : null}
               {it.text}
             </div>
             {editable(it) && !busy && (
-              <button type="button" className="edit-msg" aria-label={S.editMessage} onClick={() => startEdit(i, it)}>
-                <Icon name="edit" size={16} />
-              </button>
+              <IconButton size="sm" icon="edit" label={S.editMessage} onClick={() => startEdit(i, it)} />
             )}
           </div>
         )
@@ -296,9 +302,7 @@ export function ChatPage() {
         )
       case 'notice':
         return (
-          <div className="notice" role="alert">
-            {it.text}
-          </div>
+          <Notice role="alert">{it.text}</Notice>
         )
       case 'assistant':
         return (
@@ -315,9 +319,19 @@ export function ChatPage() {
         )
     }
   }
+  const rows = layout(state.items, state.phase)
+  // while Ka works the hidden status line reads the activity row's step; else the approval ask or dictation's words
+  const working = rows.findLast((r) => r.kind === 'activity' && r.running)
+  const status =
+    working?.kind === 'activity'
+      ? working.status
+      : state.phase === 'waiting'
+        ? S.composer.waiting
+        : (voiceText(dictation.state, dictation.seconds) ?? '')
   return (
     <div
-      className="chat col"
+      className="chat"
+      data-busy={state.phase === 'thinking' || state.phase === 'searching'}
       data-typing={typing}
       data-dropping={dropping}
       data-picker={models?.enabled === true}
@@ -357,26 +371,23 @@ export function ChatPage() {
           if ((e.target as HTMLElement).classList.contains('reveal')) toEnd()
         }}
       >
-        <div ref={thread}>
-          {layout(state.items, state.phase).map((r) =>
+        <div className="thread" ref={thread}>
+          {rows.map((r) =>
             r.kind === 'item' ? (
               // new rows open from 0fr to 1fr and fade in (design: 380ms var(--E), opacity 220ms)
               <div key={r.index} className={r.index >= base ? 'reveal' : undefined}>
                 <div>{row(r.item, r.index)}</div>
               </div>
             ) : (
-              <div key={`act-${r.steps[0]?.index ?? 'new'}`} className="reveal">
+              // keyed on the turn: the first step arriving must not remount the row and blink its Ring
+              <div key={`act-${r.turn}`} className="reveal">
                 <div>
                   <ActivityRow steps={r.steps} running={r.running} status={r.status} />
                 </div>
               </div>
             ),
           )}
-          {loading && state.items.length === 0 && (
-            <div className="activity" role="status" aria-label={S.replying}>
-              <Ring size={32} />
-            </div>
-          )}
+          {loading && state.items.length === 0 && <Loading />}
         </div>
       </div>
       {empty && !busy && !dictating && (
@@ -384,24 +395,23 @@ export function ChatPage() {
           {emptyState(onboarding) === 'setup' ? (
             <>
               <div className="lead" style={{ color: 'var(--t1)' }}>
-                Ka doesn't know you yet.
+                {S.setup.title}
               </div>
               <div className="sub" style={{ maxWidth: 420 }}>
-                Add your basics, a resume and what other assistants know about you. Ka reads it once and you
-                approve what it keeps.
+                {S.setup.body}
               </div>
-              <button className="primary" onClick={() => nav('/onboarding')}>
-                Set up Ka
-              </button>
+              <Button kind="primary" onClick={() => nav('/onboarding')}>
+                {S.setup.action}
+              </Button>
             </>
           ) : (
             <div style={{ color: 'var(--t2)' }}>{HEADLINE}</div>
           )}
         </div>
       )}
-      {/* the placeholder is the visible status; this line reads it out to screen readers */}
+      {/* screen readers hear Ka's current step (the activity row's status) or dictation's words */}
       <div className="vh" role="status">
-        {busy || dictating ? placeholderFor(state.phase, !empty, dictation.state, dictation.seconds) : ''}
+        {status}
       </div>
       <ModelPicker list={models} choice={choice} onChange={setChoice} disabled={busy} />
       <Composer
