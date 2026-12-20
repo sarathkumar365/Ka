@@ -1,4 +1,5 @@
 import type { HistoryItem } from '../../lib/api'
+import { GENERIC } from '../../lib/api'
 import { S } from '../../lib/strings'
 
 export type ChatEvent =
@@ -26,6 +27,8 @@ export type ChatItem =
       status: ReplyStatus
       /** lead-in text before tool calls: drawn in the turn's activity row */
       step?: true
+      /** a reply that arrived on this screen: its row key, so an edit's new reply never reuses an old row */
+      rid?: number
       messageId?: number
       feedback?: { rating: 'up' | 'down'; note?: string | null } | null
     }
@@ -35,8 +38,9 @@ export type ChatItem =
 
 export type ReplyStatus = 'arriving' | 'done' | 'stopped'
 export type Phase = 'idle' | 'thinking' | 'searching' | 'answering' | 'waiting'
-/** epoch: bumped on every load, so row keys of the next chat never reuse the last chat's rows */
-type ChatState = { items: ChatItem[]; phase: Phase; conversationId: string | null; epoch: number }
+/** epoch: bumped on every load, so row keys of the next chat never reuse the last chat's rows.
+ *  seq: the last `rid` given to a reply that arrived here; never reset. */
+type ChatState = { items: ChatItem[]; phase: Phase; conversationId: string | null; epoch: number; seq: number }
 export type ChatAction =
   | ChatEvent
   | { type: 'send'; text: string; attachments?: AttachmentRef[] }
@@ -64,7 +68,13 @@ export function fromHistory(items: HistoryItem[]): ChatItem[] {
   })
 }
 
-export const initialState: ChatState = { items: [], phase: 'idle', conversationId: null, epoch: 0 }
+export const initialState: ChatState = { items: [], phase: 'idle', conversationId: null, epoch: 0, seq: 0 }
+
+/** A row's React key. A reply that arrived here keys by its own id: rows are otherwise keyed by
+ *  place, and an edit puts its new reply where the old one was, which would reuse that row's state. */
+export function rowKey(state: ChatState, item: ChatItem, index: number): string {
+  return item.kind === 'assistant' && item.rid !== undefined ? `r${item.rid}` : `${state.epoch}:${index}`
+}
 
 export function reduce(state: ChatState, a: ChatAction): ChatState {
   const add = (item: ChatItem, phase: Phase = state.phase): ChatState => ({
@@ -85,6 +95,7 @@ export function reduce(state: ChatState, a: ChatAction): ChatState {
         phase: 'idle',
         conversationId: a.conversationId,
         epoch: state.epoch + 1,
+        seq: state.seq,
       }
     case 'send':
       return add(userItem(a.text, a.attachments), 'thinking')
@@ -119,22 +130,24 @@ export function reduce(state: ChatState, a: ChatAction): ChatState {
     case 'delta':
       return arriving
         ? settle({ ...arriving, text: arriving.text + a.text }, 'answering')
-        : add({ kind: 'assistant', text: a.text, status: 'arriving' }, 'answering')
+        : { ...add({ kind: 'assistant', text: a.text, status: 'arriving', rid: state.seq + 1 }, 'answering'), seq: state.seq + 1 }
     case 'draft_end':
       return arriving ? settle({ ...arriving, status: 'done', step: true }, 'thinking') : { ...state, phase: 'thinking' }
     case 'answer': {
       // the answer's text is the truth: it replaces whatever the deltas built
-      const done: ChatItem = { kind: 'assistant', text: a.text, messageId: a.messageId, status: 'done' }
-      return arriving ? settle(done, 'answering') : add(done, 'answering')
+      if (arriving) return settle({ kind: 'assistant', text: a.text, messageId: a.messageId, status: 'done', rid: arriving.rid }, 'answering')
+      const rid = state.seq + 1
+      return { ...add({ kind: 'assistant', text: a.text, messageId: a.messageId, status: 'done', rid }, 'answering'), seq: rid }
     }
-    // a turn that ends with a reply still arriving keeps its text, marked stopped, as the server saved it
+    // a turn that ends with a reply still arriving keeps its text, marked stopped, as the server
+    // saved it; a stream that just ends (the server went away) says so too
     case 'stopped':
-    case 'error': {
+    case 'error':
+    case 'done': {
+      if (a.type === 'done' && !arriving) return { ...state, phase: 'idle' }
       const kept = arriving ? settle({ ...arriving, text: `${arriving.text}\n\n${S.replyStopped}`, status: 'stopped' }, 'idle') : state
-      const notice = a.type === 'stopped' ? a.text : a.message
+      const notice = a.type === 'stopped' ? a.text : a.type === 'error' ? a.message : GENERIC
       return { ...kept, items: [...kept.items, { kind: 'notice', text: notice }], phase: 'idle' }
     }
-    case 'done':
-      return arriving ? settle({ ...arriving, status: 'stopped' }, 'idle') : { ...state, phase: 'idle' }
   }
 }

@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterable, Mapping
 from decimal import Decimal
 from types import SimpleNamespace
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import openai
 
@@ -283,6 +284,15 @@ def _read_stream(stream: Iterable, emit: Callable[[str], None]):
     """Join a streamed reply into the shape of a whole one, so the code after the call reads both
     the same way. Text pieces go to `emit` as they arrive. Tool calls arrive in pieces keyed by
     `index`: id and name once, arguments in parts."""
+    try:
+        return _join_stream(stream, emit)
+    finally:  # a stream left open holds its connection until garbage collection
+        close = getattr(stream, "close", None)
+        if close:
+            close()
+
+
+def _join_stream(stream: Iterable, emit: Callable[[str], None]):
     text: list[str] = []
     calls: dict[int, dict] = {}
     details: list[dict] = []
@@ -313,11 +323,13 @@ def _read_stream(stream: Iterable, emit: Callable[[str], None]):
             details.extend(got or [])
     if finish == "error":  # OpenRouter's mid-stream error, if the SDK did not raise on it
         raise AdapterError("model stream reported an error")
+    # some servers stream tool calls without an id; the result message needs one to point at
     tool_calls = [
         SimpleNamespace(
-            id=c["id"], function=SimpleNamespace(name=c["name"], arguments=c["arguments"])
+            id=c["id"] or f"call_{i}_{uuid4().hex[:8]}",
+            function=SimpleNamespace(name=c["name"], arguments=c["arguments"]),
         )
-        for _, c in sorted(calls.items())
+        for i, c in sorted(calls.items())
     ]
     message = SimpleNamespace(
         content="".join(text) if text else None, tool_calls=tool_calls or None,

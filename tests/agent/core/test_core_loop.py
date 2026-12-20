@@ -326,3 +326,11 @@ def test_stream_final_call_that_shows_text_then_asks_for_tools_keeps_the_text():
     run_loop(session, adapter, approve=lambda p: True, on_event=events.append, stream=True)
     assert session.saved[-1]["content"] == f"Here is what I\n\n{REPLY_STOPPED}"  # matches the screen
     assert events[-1].kind == "stopped"
+
+
+def test_stream_any_failure_after_text_saves_the_partial():
+    session = MemorySession(tools={})
+    adapter = StreamingAdapter([("Half a reply", RuntimeError("odd chunk"))])
+    with pytest.raises(RuntimeError):
+        run_loop(session, adapter, approve=lambda p: True, on_event=lambda e: None, stream=True)
+    assert session.saved[-1]["content"] == "Half a reply\n\n" + REPLY_STOPPED

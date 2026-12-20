@@ -382,6 +382,10 @@ class FakeStream:
 
     def __init__(self, chunks, fail_after=None):
         self.chunks, self.fail_after = chunks, fail_after
+        self.closed = False
+
+    def close(self):
+        self.closed = True
 
     def __iter__(self):
         for i, c in enumerate(self.chunks):
@@ -448,3 +452,14 @@ def test_stream_cut_off_at_limit_still_raises():
     stream = FakeStream([chunk(content="Half"), chunk(finish="length")])
     with pytest.raises(AdapterError, match="cut off"):
         adapter([stream], []).complete([], [], on_text=lambda t: None)
+
+
+def test_stream_that_fails_is_closed_and_tool_calls_without_ids_get_one():
+    stream = FakeStream([chunk(content="Half")], fail_after=1)
+    with pytest.raises(AdapterError):
+        adapter([stream], []).complete([], [], on_text=lambda t: None)
+    assert stream.closed  # its connection goes back to the pool
+    ok = FakeStream([chunk(tool_calls=[tc(0, None, "a", "{}"), tc(1, None, "b", "{}")])])
+    reply = adapter([ok], []).complete([], [{"type": "function"}], on_text=lambda t: None)
+    ids = [c.id for c in reply.tool_calls]
+    assert all(ids) and len(set(ids)) == 2 and ok.closed

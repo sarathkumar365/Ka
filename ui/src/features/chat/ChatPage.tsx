@@ -16,14 +16,13 @@ import { Feedback } from './Feedback'
 import { ReplyActions } from './ReplyActions'
 import { Entity } from './Entity'
 import { entityMode } from './entityStyle'
-import { Markdown } from './Markdown'
 import { afterSend, changes, NO_CHOICE, type Choice } from './modelChoice'
 import { ModelPicker } from './ModelPicker'
-import { editable, fromHistory, initialState, reduce, type AttachmentRef, type ChatItem, type Phase } from './state'
+import { editable, fromHistory, initialState, reduce, rowKey, type AttachmentRef, type ChatItem, type Phase } from './state'
 import { ToolLine } from './ToolLine'
 import { layout } from './activity'
 import { ActivityRow } from './ActivityRow'
-import { usePacedText } from './usePacedText'
+import { Answer } from './Answer'
 import type { Dictation } from '../voice/dictation'
 import { useDictation } from '../voice/useDictation'
 
@@ -52,18 +51,6 @@ function placeholderFor(phase: Phase, hasItems: boolean, voice?: Dictation, seco
 
 /** a user row being edited: sending replaces it and everything after it (design: edit keeps attachments) */
 type Editing = { index: number; messageId: number; attachments?: AttachmentRef[]; chat: string | null }
-
-/** A reply: paced word by word while it streams; `aria-busy` until the last word is shown (no live
- *  region on growing text: the status line says once that Ka replied). Pacing runs behind the model,
- *  so the reply counts as arriving until it catches up, not only until the answer event. */
-function Answer({ text, arriving }: { text: string; arriving: boolean }) {
-  const paced = usePacedText(text, arriving)
-  return (
-    <div aria-busy={paced.busy}>
-      <Markdown text={paced.text} arriving={paced.busy} />
-    </div>
-  )
-}
 
 export function ChatPage() {
   const { id } = useParams()
@@ -304,16 +291,20 @@ export function ChatPage() {
         )
       case 'assistant':
         return (
-          <>
-            <Answer text={it.text} arriving={it.status === 'arriving'} />
-            {isAnswer(i) && it.status === 'done' && (
-              <ReplyActions text={it.text}>
-                {it.messageId !== undefined && (
-                  <Feedback key={it.messageId} messageId={it.messageId} initial={it.feedback ?? {}} />
-                )}
-              </ReplyActions>
-            )}
-          </>
+          <Answer
+            text={it.text}
+            arriving={it.status === 'arriving'}
+            actions={
+              isAnswer(i) &&
+              it.status === 'done' && (
+                <ReplyActions text={it.text}>
+                  {it.messageId !== undefined && (
+                    <Feedback key={it.messageId} messageId={it.messageId} initial={it.feedback ?? {}} />
+                  )}
+                </ReplyActions>
+              )
+            }
+          />
         )
     }
   }
@@ -364,7 +355,7 @@ export function ChatPage() {
             r.kind === 'item' ? (
               // new rows open from 0fr to 1fr and fade in (design: 380ms var(--E), opacity 220ms)
               // a reply only fades: a height animation while its text grows makes it jump (KA-064)
-              <div key={`${state.epoch}:${r.index}`} className={r.index < base ? undefined : r.item.kind === 'assistant' ? 'fade' : 'reveal'}>
+              <div key={rowKey(state, r.item, r.index)} className={r.index < base ? undefined : r.item.kind === 'assistant' ? 'fade' : 'reveal'}>
                 <div>{row(r.item, r.index)}</div>
               </div>
             ) : (

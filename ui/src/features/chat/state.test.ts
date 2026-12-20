@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { editable, initialState, reduce, type ChatAction, type ChatItem } from './state'
+import { editable, initialState, reduce, rowKey, type ChatAction, type ChatItem } from './state'
+import { GENERIC } from '../../lib/api'
 import { S } from '../../lib/strings'
 
 const run = (actions: ChatAction[]) => actions.reduce(reduce, initialState)
@@ -67,10 +68,10 @@ test('deltas build one arriving reply that answer completes', () => {
   let s = reduce(initialState, { type: 'send', text: 'hi' })
   s = reduce(s, { type: 'delta', text: 'Hel' })
   s = reduce(s, { type: 'delta', text: 'lo' })
-  expect(s.items.at(-1)).toEqual({ kind: 'assistant', text: 'Hello', status: 'arriving' })
+  expect(s.items.at(-1)).toEqual({ kind: 'assistant', text: 'Hello', status: 'arriving', rid: 1 })
   expect(s.phase).toBe('answering')
   s = reduce(s, { type: 'answer', text: 'Hello.', messageId: 9 })
-  expect(s.items.at(-1)).toEqual({ kind: 'assistant', text: 'Hello.', messageId: 9, status: 'done' })
+  expect(s.items.at(-1)).toEqual({ kind: 'assistant', text: 'Hello.', messageId: 9, status: 'done', rid: 1 })
   expect(s.items).toHaveLength(2)
 })
 
@@ -84,7 +85,7 @@ test('draft_end turns arriving text into a step', () => {
 test('an error mid-reply keeps the text, marked stopped', () => {
   let s = reduce(reduce(initialState, { type: 'send', text: 'hi' }), { type: 'delta', text: 'Half' })
   s = reduce(s, { type: 'error', message: 'Something went wrong. Try again.' })
-  expect(s.items.at(-2)).toEqual({ kind: 'assistant', text: 'Half\n\n' + S.replyStopped, status: 'stopped' })
+  expect(s.items.at(-2)).toEqual({ kind: 'assistant', text: 'Half\n\n' + S.replyStopped, status: 'stopped', rid: 1 })
   expect(s.items.at(-1)).toEqual({ kind: 'notice', text: 'Something went wrong. Try again.' })
 })
 
@@ -102,4 +103,25 @@ test('a stop while a reply arrives keeps its text, marked stopped, beside the no
   expect(s.items.at(-2)).toMatchObject({ kind: 'assistant', status: 'stopped', text: `Here is what I\n\n${S.replyStopped}` })
   expect(s.items.at(-1)).toMatchObject({ kind: 'notice' })
   expect(s.phase).toBe('idle')
+})
+
+test('a reply after an edit gets a row key of its own, not the old answer\'s', () => {
+  let s = reduce(initialState, { type: 'load', conversationId: 'A', items: [
+    { kind: 'user', text: 'q', messageId: 1 }, { kind: 'assistant', text: 'old', status: 'done', messageId: 2 },
+  ] })
+  const old = rowKey(s, s.items[1], 1)
+  s = reduce(s, { type: 'edit', index: 0, text: 'q2' })
+  s = reduce(s, { type: 'delta', text: 'new' })
+  expect(rowKey(s, s.items[1], 1)).not.toBe(old)
+  const arriving = rowKey(s, s.items[1], 1)
+  s = reduce(s, { type: 'answer', text: 'new reply', messageId: 3 })
+  expect(rowKey(s, s.items[1], 1)).toBe(arriving) // the arriving row is not remounted by its answer
+})
+
+test('a stream that ends with no answer keeps the text, marked stopped, with a notice', () => {
+  let s = reduce(initialState, { type: 'send', text: 'hi' })
+  s = reduce(s, { type: 'delta', text: 'Half' })
+  s = reduce(s, { type: 'done' })
+  expect(s.items.at(-2)).toMatchObject({ status: 'stopped', text: `Half\n\n${S.replyStopped}` })
+  expect(s.items.at(-1)).toMatchObject({ kind: 'notice', text: GENERIC })
 })

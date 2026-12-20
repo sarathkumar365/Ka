@@ -195,7 +195,7 @@ def _call(
 
     try:
         reply = adapter.complete(messages, specs, tool_choice, on_text=on_text)
-    except AdapterError:
+    except Exception:  # any failure: what the reader saw stays saved, then the error goes up
         if shown:
             model = getattr(adapter, "model", "")
             text = "".join(shown) + "\n\n" + REPLY_STOPPED

@@ -32,6 +32,47 @@ GENERIC_ERROR = SOMETHING_WENT_WRONG
 DELTA_EVERY = 0.05  # seconds: streamed text leaves at most about 20 times a second
 MAX_TEXT = 8000
 TOO_LONG = "That message is too long (8,000 characters at most). Attach it as a file instead."
+IDLE = object()  # DeltaJoiner.next: nothing yet; the caller checks the client is still there
+
+
+class DeltaJoiner:
+    """Reads the turn's event queue for the browser. Streamed text is joined, one frame per
+    DELTA_EVERY at most (one per piece would flood a phone), and held text goes out when that
+    time is up even if nothing follows it. Any other event sends the held text first."""
+
+    def __init__(self, out: queue.Queue) -> None:
+        self.out = out
+        self.held: list[str] = []
+        self.since = 0.0
+        self.next_item = None
+
+    def _take(self):
+        frame = ("delta", {"text": "".join(self.held)})
+        self.held.clear()
+        return frame
+
+    def next(self, poll: float = 1.0):
+        """The next frame, None at the end, or IDLE after `poll` seconds with nothing to send."""
+        if self.next_item is not None:
+            item, self.next_item = self.next_item, None
+            return item
+        while True:
+            wait = max(0.0, DELTA_EVERY - (monotonic() - self.since)) if self.held else poll
+            try:
+                item = self.out.get(timeout=wait)
+            except queue.Empty:
+                return self._take() if self.held else IDLE
+            if item is not None and item[0] == "delta":
+                if not self.held:
+                    self.since = monotonic()
+                self.held.append(item[1]["text"])
+                if monotonic() - self.since >= DELTA_EVERY:  # a steady stream still goes out
+                    return self._take()
+                continue
+            if self.held:  # the text before this event goes first
+                self.next_item = item
+                return self._take()
+            return item
 
 
 class ChatBody(BaseModel):
@@ -160,26 +201,13 @@ def chat(body: ChatBody, request: Request):
     def work() -> None:
         db: Db | None = None
         last_args: dict = {}
-        held: list[str] = []  # streamed text not sent yet
-        last_sent = 0.0
         out.put(("conversation", {"id": conv_id, "message_id": message_id}))
-
-        def flush() -> None:
-            nonlocal last_sent
-            if held:
-                out.put(("delta", {"text": "".join(held)}))
-                held.clear()
-                last_sent = monotonic()
 
         def on_event(e: Event) -> None:
             nonlocal last_args
-            if e.kind == "delta":  # joined: one frame per piece would flood a phone
-                held.append(e.data["text"])
-                if monotonic() - last_sent >= DELTA_EVERY:
-                    flush()
-                return
-            flush()  # every other event follows the text before it
-            if e.kind == "draft_end":
+            if e.kind == "delta":  # joined by DeltaJoiner on the way out
+                out.put(("delta", {"text": e.data["text"]}))
+            elif e.kind == "draft_end":
                 out.put(("draft_end", {}))
             elif e.kind == "tool_call":
                 last_args = e.data["args"]
@@ -219,7 +247,6 @@ def chat(body: ChatBody, request: Request):
                 stream=is_on(cfg, "streaming"),
             )
         except AdapterError as e:
-            flush()  # the text shown before the failure, then the error
             log.warning("chat turn failed: %s", e)  # the detail stays here, never in the browser
             if db:
                 db.add_activity(
@@ -227,7 +254,6 @@ def chat(body: ChatBody, request: Request):
                 )
             out.put(("error", {"message": e.user_text}))
         except Exception:  # never leak internals to the browser
-            flush()
             log.exception("chat turn failed")
             out.put(("error", {"message": GENERIC_ERROR}))
         finally:
@@ -242,11 +268,12 @@ def chat(body: ChatBody, request: Request):
     threading.Thread(target=work, daemon=True).start()
 
     async def stream():
+        joiner = DeltaJoiner(out)
         try:
             while True:
-                try:  # short polls so a closed connection cancels us within a second
-                    item = await anyio.to_thread.run_sync(lambda: out.get(timeout=1))
-                except queue.Empty:
+                # short polls so a closed connection cancels us within a second
+                item = await anyio.to_thread.run_sync(joiner.next)
+                if item is IDLE:
                     continue
                 if item is None:
                     break

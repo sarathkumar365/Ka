@@ -295,3 +295,19 @@ def test_streaming_flag_sends_joined_deltas_before_answer(make_client, cfg, monk
     cfg.flags["streaming"] = False
     ev = frames(make_client(factory=lambda: FakeAdapter([Reply(text=text)], chunk=2)), {"text": "hi"})
     assert "delta" not in [e for e, _ in ev]
+
+
+def test_held_delta_goes_out_when_nothing_follows():
+    import queue
+
+    from server.api.chat import IDLE, DeltaJoiner
+
+    out: queue.Queue = queue.Queue()
+    out.put(("delta", {"text": "Let me "}))
+    out.put(("delta", {"text": "check"}))
+    j = DeltaJoiner(out)
+    assert j.next() == ("delta", {"text": "Let me check"})  # no later event needed
+    assert j.next(poll=0.01) is IDLE
+    out.put(("answer", {"text": "x"}))
+    out.put(None)
+    assert j.next() == ("answer", {"text": "x"}) and j.next() is None
