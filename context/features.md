@@ -17,6 +17,7 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 | F-006 | Spoken replies (text to speech) | todo | 4 |
 | F-007 | Reasoning with tools, kept across the tool loop | done | 1 |
 | F-008 | The thinking shown live while the model works | parked | 3 |
+| F-009 | Streaming replies: text appears as the model writes it (fixes KA-064 at the root) | todo | 1 |
 
 ---
 
@@ -118,3 +119,119 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 - **Notes:** OpenRouter returns summaries as `reasoning.summary` blocks inside `reasoning_details`
   for some models; check current docs when building. Needs a flag, default off.
 - **Related:** F-007.
+
+### F-009 Streaming replies: text appears as the model writes it
+
+- **Status:** todo (owner chose streaming on 2026-12-20). Behind flag `streaming`, default off,
+  until checked on the iPhone; with the flag off the current path stays.
+- **Why:** today no reply streams. The adapter waits for the whole reply, the loop sends one
+  `answer` event, and the UI fakes typing it 2 characters every 24 ms (`useTypewriter.ts`),
+  re-parsing all Markdown each tick. That fake animation is the root of the flicker in KA-064.
+  Streaming removes the fake and shows the first words in about a second.
+
+#### Flow today (read before changing it)
+
+1. `server/agent/core/loop.py` `run_loop`: `adapter.complete()` returns a whole `Reply`; no tool
+   calls means one `Event("answer", {text, message_id})`. `_final` (8-step budget) does the same.
+2. Adapter wrappers, outermost first: `limited` (`server/usage.py` `DailyLimitAdapter`),
+   `TracedAdapter` (`server/tracing.py`), `FallbackAdapter` (`adapters/fallback.py`), then
+   `OpenAICompatAdapter` (`adapters/openai_compat.py`), which retries, strips refused
+   `reasoning_details`, and refuses a reply cut off at the output limit. Loops also wrap with
+   `BudgetAdapter` (`server/loops/runner.py`).
+3. `server/api/chat.py` `work()`: the turn runs in a thread; `on_event` puts events on a queue that
+   leaves as server-sent events (`conversation`, `tool_call`, `tool_result`, `approval`, `answer`,
+   `stopped`, `error`, `done`).
+4. `ui/src/lib/stream.ts` `toEvent` maps them; `ui/src/features/chat/state.ts` `reduce` adds a
+   finished assistant item on `answer` (phase `answering`), and `done` sets `idle`.
+5. `ChatPage.tsx`: the `live` ref plus `useTypewriter` animate the last reply; `.reveal` animates
+   the row height at the same time; three scroll writers (the smooth `toEnd` effect,
+   `onAnimationEnd`, and `followGrowth` in `follow.ts`) fight.
+
+#### Server
+
+1. **Adapter protocol** (`core/types.py`): `complete(messages, tools, tool_choice=None,
+   on_text=None)`. With `on_text` set, the adapter streams and calls it with each new piece of
+   answer text; it still returns the same whole `Reply`. Without it, nothing changes (loops,
+   extraction, summaries and evals keep the whole-reply path).
+2. **`OpenAICompatAdapter`**: with `on_text`, call with `stream=True` and
+   `stream_options={"include_usage": True}`. Assemble the `Reply` from the chunks: content deltas,
+   tool-call deltas joined by `index` (id, name, arguments arrive in pieces), `reasoning_details`
+   deltas (OpenRouter streams them; keep them whole and unchanged for the send-back, F-007),
+   `finish_reason`, usage from the last chunk, and the answering model. Check each of these
+   against the current OpenAI and OpenRouter streaming docs before writing; do not guess field
+   names.
+   - Retries and the `reasoning_effort` / `reasoning_details` re-tries stay as they are, but only
+     while no text has been passed to `on_text`. Once text is out, a failure raises
+     `AdapterError` (no silent restart that would show the text twice).
+   - `finish_reason == "length"` still raises; the UI must drop the partial text (below).
+3. **Wrappers pass `on_text` through.** `DailyLimitAdapter`, `TracedAdapter` (span still records
+   the whole reply at the end), `BudgetAdapter`, `FallbackAdapter`. Fallback switches to the
+   backup only if the primary sent no text yet; after that it raises.
+   `FakeAdapter` gains a streaming mode that sends its text in small pieces, for tests.
+4. **Loop** (`run_loop` and `_final`): pass an `on_text` that emits `Event("delta", {"text"})`.
+   When the step ends:
+   - no tool calls: emit `answer` as today. Its full text is the truth and replaces what the
+     deltas built up.
+   - tool calls: emit `Event("draft_end")`; the text streamed in that step was a lead-in
+     ("Let me check..."), not the answer (it is already saved with the tool calls).
+5. **Chat API** (`server/api/chat.py`): forward `delta` and `draft_end` like other events. Join
+   deltas in the queue so the browser gets at most about 20 a second.
+6. **Stop and errors:** if the stream is cancelled or fails after text went out, save the partial
+   text as the assistant message with a "stopped" note, so a reopened chat matches what was seen.
+7. **Guardrails:** no guardrail check runs in code today (KA-020 only plans one). With streaming,
+   a check can only run after the text is shown. When it is built, it checks the finished reply
+   and, on a violation, sends a `replace` event with the corrected text, which is what gets saved.
+   Record this trade-off in `context/decisions.md`.
+
+#### Browser
+
+1. **`stream.ts`**: map `delta`, `draft_end` and later `replace`.
+2. **`state.ts`**: the assistant item gets `status: 'arriving' | 'done' | 'stopped'`, the one
+   source of truth for whether Ka is still writing. `delta` appends to the arriving item (making
+   it if none); `answer` sets the final text, `messageId` and `done`; `draft_end` moves the
+   arriving text into the turn's activity row as a step note; `error` or a stop marks it
+   `stopped` and keeps the text; a reply cut off at the limit drops the partial text. The busy
+   state, the ring and the status line read this status, not a timer. Remove the `live` ref and
+   the `animate` prop.
+3. **Delete `useTypewriter.ts`.** Pace by words instead: a small hook shows the received text one
+   word at a time on `requestAnimationFrame`, speeding up when far behind so it never lags the
+   model by more than about a second. No pacing with reduced motion.
+4. **Markdown while arriving** (`Markdown.tsx`): split the text into blocks; finished blocks render
+   once (memoised by their text), only the last open block re-renders. Hold back a code block or
+   table until it closes (show it as plain text until then) and close unfinished `**`, `*`, `` ` ``
+   and links before rendering. Two ways, decide by checking first:
+   - **Streamdown** (Vercel, open source): check its npm weekly downloads, licence, last release
+     and open security issues. If used, keep Ka's rules: no raw HTML, no images (an image URL can
+     send data out), links open in a new tab with `noopener`, and copy buttons off until `done`.
+   - **In house**: split blocks with the remark parser already installed and render each block
+     with the existing `react-markdown` setup. No new dependency.
+5. **Layout**: no height animation (`.reveal`) on an assistant row; it fades in once (opacity
+   only). `text-wrap: pretty` applies only when the reply is `done`. Copy, feedback and edit show
+   only when `done`.
+6. **One scroll owner** (`follow.ts`): one controller makes every scroll write, at most once per
+   frame, with no smooth scrolling while following; it follows only while the reader is at the
+   bottom and stops the moment they scroll up. Remove the `toEnd` effect and the
+   `onAnimationEnd` scroll. A newly opened chat starts at its end through the same controller.
+7. **Screen readers**: `aria-busy` on the reply while it arrives; the existing status line says once
+   that Ka replied. No `aria-live` on the growing text.
+
+#### Tests (few, per AGENTS.md)
+
+- Adapter: a reply whose tool-call arguments and text arrive across many chunks assembles into
+  the same `Reply` as the non-streamed call; usage is read from the last chunk.
+- Fallback: no switch to the backup after text went out.
+- Loop: the deltas joined equal the `answer` text; a step with tool calls ends with `draft_end`.
+- Reducer: `delta`, `answer`, `draft_end`, stop.
+- Scroll controller: follows at the bottom, stops when scrolled up.
+
+#### Done when
+
+- KA-064 checked on a screen recording on the iPhone and the desktop, before and after: no
+  sideways or vertical jumps while a reply arrives, including a reply with a list, a table and a
+  code block.
+- `context/flows/chat/index.md` ("Answer arrives whole") and the agent-core flow docs describe the
+  new flow; KA-064 is set to fixed with the commit.
+
+#### Later, not in this feature
+
+- F-008 (thinking shown live) can reuse the same stream for reasoning summaries.
