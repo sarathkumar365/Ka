@@ -281,6 +281,13 @@ code { font: 13px ui-monospace, Menlo, monospace; color: var(--t1); }
 h1.sec { margin: 48px 0 4px; font-size: 22px; font-weight: 500; }
 p.secnote { margin: 0 0 20px; color: var(--t2); font-size: 14px; }
 h3.grp { margin: 28px 0 12px; font-size: 13px; font-weight: 500; color: var(--t3); text-transform: uppercase; letter-spacing: .06em; }
+.secrow { display: grid; grid-template-columns: minmax(0, 1fr) clamp(260px, 32%, 420px); gap: 24px; align-items: start; }
+.secbody { min-width: 0; }
+.shots { display: flex; flex-direction: column; gap: 20px; }
+.shot { margin: 0; }
+.shot img { display: block; width: 100%; height: auto; border-radius: var(--r-card); box-shadow: var(--sh-card); }
+.shot figcaption { margin-top: 8px; font-size: 12px; color: var(--t3); }
+@media (max-width: 900px) { .secrow { grid-template-columns: minmax(0, 1fr); } .shot img { max-width: 420px; } }
 .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; }
 .tag { font-size: 12px; color: var(--t3); text-transform: uppercase; letter-spacing: .06em; margin-top: 4px; }
 svg.ic { flex: none; }
@@ -349,7 +356,7 @@ svg.ic { flex: none; }
 <header class="top">
   <b>Ka components · option D</b>
   <nav class="jump"><a href="#loading">1 Loading</a><a href="#tokens">2 Tokens</a><a href="#controls">3 Controls</a><a href="#containers">4 Cards &amp; rows</a><a href="#nav">5 Menus &amp; nav</a><a href="#chat">6 Chat</a><a href="#feedback">7 Notices</a></nav>
-  <button class="toggle" type="button" onclick="document.documentElement.dataset.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'">Light / dark</button>
+  <button class="toggle" type="button" onclick="toggleTheme()">Light / dark</button>
 </header>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -395,6 +402,7 @@ svg.ic { flex: none; }
 <!-- ============ 1 LOADING ============ -->
 <h1 class="sec" id="loading">1 · Loading rules</h1>
 <p class="secnote">One rule per situation. The Ring is the only loading mark.</p>
+<div class="secrow"><div class="secbody">
 <div class="grid">
   <div class="stack"><div class="tag">L1 · Ka is working: Ring in the ActivityRow</div>
     <div><button class="activity-pill" disabled><svg class="c-ring" width="28" height="28" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span>Searching the web</span></button></div>
@@ -409,6 +417,7 @@ svg.ic { flex: none; }
     <div class="c-card" style="align-items:center;text-align:center"><svg class="c-ring" width="40" height="40" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><div class="body">Reading your resume</div><div class="meta">Step 2 of 4</div></div>
   </div>
 </div>
+</div><div class="shots"><figure class="shot" data-shot="loading"><img src="shots/loading-dark.png" alt="Loops: the Run button busy (L2)"><figcaption>Loops: the Run button busy (L2)</figcaption></figure></div></div>
 
 <!-- ============ 2 TOKENS ============ -->
 <h1 class="sec" id="tokens">2 · Tokens</h1>
@@ -439,6 +448,7 @@ svg.ic { flex: none; }
 
 <!-- ============ 3 CONTROLS ============ -->
 <h1 class="sec" id="controls">3 · Controls</h1>
+<div class="secrow"><div class="secbody">
 <div class="grid">
   <div class="stack" data-component="Button"><div class="tag">Button · primary, secondary, outline, quiet, danger · sm · icon · disabled · busy</div>
     <div class="row wrap"><button class="c-btn c-btn-primary">Primary</button><button class="c-btn c-btn-secondary">Secondary</button><button class="c-btn c-btn-outline">Outline</button><button class="c-btn c-btn-quiet">Quiet</button><button class="c-btn c-btn-danger">Delete</button></div>
@@ -490,9 +500,11 @@ svg.ic { flex: none; }
     <div class="row wrap"><span class="attchip"><span class="thumb"></span><span class="attchip-name">receipt.jpg</span><button class="c-iconbtn c-iconbtn-sm" aria-label="Remove receipt.jpg"><svg class="ic" width="16" height="16"><use href="#i-close"/></svg></button></span><span class="attchip"><span class="attchip-file"><svg class="ic" width="14" height="14"><use href="#i-file"/></svg></span><span class="attchip-name">statement.pdf</span><button class="c-iconbtn c-iconbtn-sm" aria-label="Remove statement.pdf"><svg class="ic" width="16" height="16"><use href="#i-close"/></svg></button></span></div>
   </div>
 </div>
+</div><div class="shots"><figure class="shot" data-shot="controls"><img src="shots/controls-dark.png" alt="Settings: switches, rows and text in a Card"><figcaption>Settings: switches, rows and text in a Card</figcaption></figure></div></div>
 
 <!-- ============ 4 CARDS & ROWS ============ -->
 <h1 class="sec" id="containers">4 · Cards and rows</h1>
+<div class="secrow"><div class="secbody">
 <div class="grid">
   <div class="stack" data-component="Card"><div class="tag">Card · Pending memory (head, body, actions)</div>
     <div class="c-card"><div class="c-cardhead"><span class="c-tile c-tile-lapis"><svg class="ic" width="16" height="16"><use href="#i-memory"/></svg></span><div class="c-grow"><div class="c-cardhead-title">Memory</div><div class="c-meta">from chat · 17 Dec</div></div><div class="c-meta">1 of 16</div></div><div class="title">Prefers metric units and dates as 19 Dec.</div><div class="body">“use km please”</div><div class="c-acts"><button class="c-btn c-btn-quiet"><span class="c-btn-label"><span class="c-btn-idle">Not now</span></span></button><button class="c-btn c-btn-primary"><span class="c-btn-label"><span class="c-btn-idle">Remember</span></span></button></div></div>
@@ -527,9 +539,11 @@ svg.ic { flex: none; }
     <div class="c-card c-empty" tabindex="-1"><span class="c-tile c-tile-sage"><svg class="ic" width="16" height="16"><use href="#i-check"/></svg></span><div class="c-empty-title">All caught up</div><div class="c-empty-body">Nothing waits for you.</div></div>
   </div>
 </div>
+</div><div class="shots"><figure class="shot" data-shot="cards"><img src="shots/cards-dark.png" alt="Pending: a memory Card with its actions"><figcaption>Pending: a memory Card with its actions</figcaption></figure><figure class="shot" data-shot="rows"><img src="shots/rows-dark.png" alt="Loops: Rows with Chips, Buttons and a Tile"><figcaption>Loops: Rows with Chips, Buttons and a Tile</figcaption></figure></div></div>
 
 <!-- ============ 5 MENUS & NAV ============ -->
 <h1 class="sec" id="nav">5 · Menus and navigation</h1>
+<div class="secrow"><div class="secbody">
 <div class="grid">
   <div class="stack"><div class="tag">Sidebar + NavItem (desktop fixed, phone drawer)</div>
     <aside class="c-sidebar side-demo" data-mode="fixed" data-open="true"><nav aria-label="Ka">
@@ -565,10 +579,12 @@ svg.ic { flex: none; }
     <section class="c-section"><h2 class="c-section-title">Appearance</h2><div class="c-card c-card-list"><div class="c-setrow"><div class="c-grow"><div class="c-setrow-title">Light mode</div></div><button class="c-switch" type="button" role="switch" aria-checked="false" aria-label="Light mode"><span></span></button></div></div></section>
   </div>
 </div>
+</div><div class="shots"><figure class="shot" data-shot="menus"><img src="shots/menus-dark.png" alt="Loops: a Row menu open"><figcaption>Loops: a Row menu open</figcaption></figure><figure class="shot" data-shot="nav"><img src="shots/nav-dark.png" alt="Sidebar on desktop" style="max-width:272px"><figcaption>Sidebar on desktop</figcaption></figure><figure class="shot" data-shot="nav-phone"><img src="shots/nav-phone-dark.png" alt="Phone: top bar with the drawer open" style="max-width:390px"><figcaption>Phone: top bar with the drawer open</figcaption></figure></div></div>
 
 <!-- ============ 6 CHAT ============ -->
 <h1 class="sec" id="chat">6 · Chat pieces</h1>
 <p class="secnote">Built from core in <code>ui/src/features/chat</code>; their look is in <code>ui/src/styles.css</code>, copied into this sheet's style. L1: the Ring inside the ActivityRow is the only loading mark in chat; the Composer shows no status and the docked entity dims to 40% and holds still. The message list scrolls from anywhere in the chat pane; the text column stays 720px.</p>
+<div class="secrow"><div class="secbody">
 <div class="grid">
   <div class="stack chatcol"><div class="tag">Bubble · ActivityRow (running, then done, open) · ToolLine · ReplyActions</div>
     <div class="user"><div class="c-bubble">is there snow this weekend?</div><button class="c-iconbtn c-iconbtn-sm" aria-label="Edit message"><svg class="ic" width="16" height="16"><use href="#i-edit"/></svg></button></div>
@@ -594,9 +610,11 @@ print(total)</pre></div>
     <div class="c-card" style="gap:10px"><label class="c-field"><span class="c-field-label">What went wrong?</span><textarea class="c-in is-focus" rows="3">It used miles.</textarea></label><div class="c-acts"><button class="c-btn c-btn-quiet"><span class="c-btn-label"><span class="c-btn-idle">Cancel</span></span></button><button class="c-btn c-btn-primary" disabled aria-busy="true"><svg class="c-ring" width="16" height="16" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span class="c-btn-label"><span class="c-btn-idle" data-off>Send note</span><span class="c-btn-busy">Sending</span></span></button></div></div>
   </div>
 </div>
+</div><div class="shots"><figure class="shot" data-shot="chat"><img src="shots/chat-dark.png" alt="Chat: a finished turn with its ActivityRow open"><figcaption>Chat: a finished turn with its ActivityRow open</figcaption></figure></div></div>
 
 <!-- ============ 7 NOTICES ============ -->
 <h1 class="sec" id="feedback">7 · Notices and errors</h1>
+<div class="secrow"><div class="secbody">
 <div class="grid">
   <div class="stack" data-component="Notice"><div class="tag">Notice · info, error, ok</div>
     <div class="c-notice c-notice-info" role="status"><svg class="ic" width="16" height="16"><use href="#i-info"/></svg><div>Nothing is sent yet. The same fact from two assistants is kept once.</div></div>
@@ -604,6 +622,7 @@ print(total)</pre></div>
     <div class="c-notice c-notice-ok" role="status"><svg class="ic" width="16" height="16"><use href="#i-check"/></svg><div>Saved. Ka runs it next Monday.</div></div>
   </div>
 </div>
+</div><div class="shots"><figure class="shot" data-shot="notices"><img src="shots/notices-dark.png" alt="Onboarding: an error Notice after a failed send"><figcaption>Onboarding: an error Notice after a failed send</figcaption></figure></div></div>
 
 </main>
 
@@ -624,6 +643,17 @@ print(total)</pre></div>
   const rings = [...document.querySelectorAll('svg.c-ring')]
   const t0 = performance.now()
   ;(function frame(now) { const p = ringPath((now - t0) / 1000); rings.forEach((s) => { s.querySelector('.c-ring-edge').setAttribute('d', p.ring); s.querySelector('.c-ring-arc').setAttribute('d', p.arc) }); if (!still) requestAnimationFrame(frame) })(t0)
+</script>
+<script>
+// The theme switch also swaps each screenshot between its -dark and -light file.
+function toggleTheme() {
+  const root = document.documentElement
+  const theme = root.dataset.theme === 'dark' ? 'light' : 'dark'
+  root.dataset.theme = theme
+  document.querySelectorAll('.shot img').forEach((img) => {
+    img.src = img.getAttribute('src').replace(/-(dark|light)\.png$/, `-${theme}.png`)
+  })
+}
 </script>
 </body>
 </html>

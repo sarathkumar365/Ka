@@ -53,6 +53,7 @@ line-length = 100
 dev = [
     "httpx>=0.28.1",
     "langfuse>=4.59,<6",
+    "playwright>=1.66.1",
     "pytest>=9.2.0",
     "reportlab>=5.1.0",
     "ruff>=0.17.5",

@@ -8,6 +8,14 @@ Every screen is built from `ui/src/core/`; a missing piece is added to core, nev
 
 Each core export has a block marked `data-component="Name"`. `ui/src/core/sheet.test.ts` fails when one is missing, or a token line of `core/tokens.css` is missing from the same theme block of the sheet. Any core change updates the sheet in the same commit. The Sidebar and NavItem live in `ui/src/app/Sidebar.tsx` with `app/shell.css`, which the sheet also pastes verbatim (the test checks every rule of base, controls, containers and shell CSS). It also fails when a class rule in `styles.css` or core CSS has no component that uses it (classes set only at runtime are listed in its `ALLOWED_DYNAMIC`). Chat pieces (Bubble, ActivityRow, ToolLine, ReplyActions, FeedbackNote, CodeBlock, AttachmentChip, ApprovalCard, Composer, ModelChip) are built from core in `ui/src/features/chat`; their look lives in `ui/src/styles.css` and the sheet copies those rules (not test-checked: keep them in step by hand).
 
+## Screenshots
+
+Each sheet section row (not Tokens) ends, at its right, with a screenshot of the real app showing its components: `context/design/shots/<section>-<dark|light>.png`. The Light / dark switch swaps them; below 900px a figure drops under its components.
+
+Retake with `uv run python scripts/ui_shots.py` (installed Google Chrome; `playwright` is a dev dependency and downloads no browser). It builds the UI, seeds a fresh temp folder with made-up content (`scripts/ui_demo_data.py`: one demo account, generated password), starts `ka serve` on a free port, signs in through the API, shoots at 1280x800 (390x844 for `nav-phone`) in both themes, then stops the server and deletes the folder, also after a failure. Live data and :8000 are never touched; exit code 1 if a section fails. Two shots are staged: `loading` answers the Run request itself so no run ends, and `notices` refuses the onboarding send.
+
+Look at every PNG after a retake and redo any that is cut off, blank or on the wrong screen. `sheet.test.ts` fails when a section's dark or light file is missing. Demo text stays generic: no real data, ever.
+
 ## Rules
 
 **Tokens** (`core/tokens.css`, the only copy). Ka's colours (`--err` for errors). Corners: `--r-card` 16 (Card, Composer), `--r-row` 14 (Row, Menu, Notice), `--r-ctl` 12 (Button, Field, Stats cell), `--r-tile` 10 (Tile, IconButton, Menu item), `--r-sm` 8 (small Tile). `--raise` gradient; shadows `--sh-card`, `--sh-row`, `--sh-pop`; motion `--S`, `--E`.

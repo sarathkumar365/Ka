@@ -1,6 +1,6 @@
 /// <reference types="node" />
-import { readFileSync, readdirSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 import * as core from './index'
@@ -8,6 +8,7 @@ import * as core from './index'
 // The living component sheet (context/design/components.html) must keep up with core.
 const HERE = dirname(fileURLToPath(import.meta.url))
 const SHEET = resolve(HERE, '../../../context/design/components.html')
+const SHOTS = resolve(HERE, '../../../context/design/shots')
 const TOKENS = resolve(HERE, 'tokens.css')
 
 /** Every line of a CSS file that declares a custom property, trimmed. */
@@ -127,4 +128,14 @@ test('every class rule in styles.css and core CSS is used by some component', ()
   )
   const dead = defined.filter((c) => !used.has(c) && !ALLOWED_DYNAMIC.has(c) && !stems.some((s) => c.startsWith(s)))
   expect(dead).toEqual([])
+})
+
+test('every section shot named in the sheet exists for both themes', () => {
+  const sheet = readFileSync(SHEET, 'utf8')
+  const shots = [...sheet.matchAll(/data-shot="([a-z-]+)"/g)].map((m) => m[1])
+  expect(shots.length).toBeGreaterThanOrEqual(8)
+  const missing = shots
+    .flatMap((n) => ['dark', 'light'].map((t) => `${n}-${t}.png`))
+    .filter((f) => !existsSync(join(SHOTS, f)))
+  expect(missing).toEqual([])
 })
