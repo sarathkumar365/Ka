@@ -124,12 +124,6 @@ def run_loop(
             text = reply.text or "(no answer)"
             on_event(Event("answer", {"text": text, "message_id": message_id}))
             return text
-        # A skipped call never ran: its tool message keeps the history valid, but no tool_result
-        # event goes out, so nothing reports it as done.
-        if steps >= MAX_STEPS:
-            for c in reply.tool_calls:
-                session.save({"role": "tool", "tool_call_id": c.id, "content": BUDGET_SKIPPED})
-            return _final(session, adapter, on_event, last)
         steps += 1
         run = reply.tool_calls[:MAX_CALLS_PER_STEP]
         # A risky call is blocked once outside text was read this turn, or when another call in
@@ -160,10 +154,14 @@ def run_loop(
                 session.tool_done(c.name)
             on_event(Event("tool_result", {"name": c.name, "result": result}))
             session.save({"role": "tool", "tool_call_id": c.id, "content": result})
-        # on the last step, "ask again" would only meet the budget
+        # A skipped call never ran: its tool message keeps the history valid, but no tool_result
+        # event goes out, so nothing reports it as done. On the last step, "ask again" would only
+        # meet the budget.
         skip = BUDGET_SKIPPED if steps == MAX_STEPS else STEP_SKIPPED
         for c in reply.tool_calls[MAX_CALLS_PER_STEP:]:
             session.save({"role": "tool", "tool_call_id": c.id, "content": skip})
+        if steps == MAX_STEPS:  # straight to the no-tools call: another tool round would be wasted
+            return _final(session, adapter, on_event, last)
 
 
 def _assistant(reply: Reply) -> dict:

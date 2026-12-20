@@ -76,7 +76,7 @@ def test_unknown_tool_bad_json_and_invalid_args_are_fed_back(ctx):
 
 def test_spent_tool_budget_ends_with_the_models_answer(ctx):
     pair = lambda i: [call("profile_get", id=f"a{i}"), call("profile_get", id=f"b{i}")]
-    greedy = [Reply(tool_calls=pair(i)) for i in range(MAX_STEPS + 1)]
+    greedy = [Reply(tool_calls=pair(i)) for i in range(MAX_STEPS)]
     answer, msgs, adapter = ask(ctx, [*greedy, Reply(text="From your profile: Avery Quinn.")])
     texts = tool_texts(msgs)
     assert answer == "From your profile: Avery Quinn."

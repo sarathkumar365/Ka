@@ -17,7 +17,7 @@ flowchart TD
     X -->|PendingWrite| AP[approve? apply : declined]
     U & Q & B & MB & X & AP --> T[session.save tool message]
     T -->|steps left| S
-    T -->|budget used, model asks again| F[skip those calls, one call with tool_choice none + FINAL_NOTE]
+    T -->|8th step done| F[one call with tool_choice none + FINAL_NOTE]
     F --> A
 ```
 
@@ -32,7 +32,7 @@ flowchart TD
 ## Why this way
 
 - **A protocol, not callables or a separate package.** Passing Db and tracing as loose callables left nothing stopping the next change from importing `Db` again; a separate package with its own `pyproject` costs packaging before anyone else uses it. A `Session` plus `tests/agent/core/test_boundary.py`, which fails on any non-stdlib import and on any Ka tool name in core source, makes the line real at low cost.
-- **Budget steps, then answer.** A cap on single calls let one wide parallel reply spend the whole budget, and the turn ended with a canned stop while the results sat unread (KA-066). Counting model replies keeps parallel searches cheap; the final call with `tool_choice="none"` and a user-role note that is sent but never saved is the usual "final answer step". The specs still go out because Anthropic refuses tool blocks in the history without tools defined; the note is a user message because a trailing system message gets a cache breakpoint and some providers hoist it. Only an empty final reply, one that still asks for tools, or an `AdapterError` gets the canned `stopped` text. Skipped calls get a tool message (the history stays valid) but no `tool_result` event, so chat never logs a call that did not run.
+- **Budget steps, then answer.** A cap on single calls let one wide parallel reply spend the whole budget, and the turn ended with a canned stop while the results sat unread (KA-066). Counting model replies keeps parallel searches cheap; the final call with `tool_choice="none"` and a user-role note that is sent but never saved is the usual "final answer step". It follows the 8th step's results directly: asking once more with tools on would only spend a model call on calls that get skipped. The specs still go out because Anthropic refuses tool blocks in the history without tools defined; the note is a user message because a trailing system message gets a cache breakpoint and some providers hoist it. Only an empty final reply, one that still asks for tools, or an `AdapterError` gets the canned `stopped` text. Skipped calls get a tool message (the history stays valid) but no `tool_result` event, so chat never logs a call that did not run.
 - **The memory rule is a label.** The old guard checked `c.name == "remember"`. Now any tool with `memory=True` is refused while outside text from earlier turns is still in view (`step.earlier_untrusted`), because a planted line in an old statement could still steer it. The refusal text is an argument, since the way out (Ka: `propose_memory`, which queues a card) belongs to the system around the loop.
 
 Interview questions: [interview/agent-core.interview.md](../interview/agent-core.interview.md).

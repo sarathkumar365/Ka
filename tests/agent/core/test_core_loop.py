@@ -224,7 +224,8 @@ def test_spent_budget_ends_with_a_final_answer_from_the_results():
     final_messages, final_tools, choice = adapter.calls[-1]
     assert final_tools == [{"name": "lookup"}] and choice == "none"  # tool blocks need tools defined
     assert final_messages[-1] == {"role": "user", "content": FINAL_NOTE}
-    assert session.saved[-2]["content"] == "skipped: tool budget for this question is used"
+    assert len(adapter.calls) == MAX_STEPS + 1  # no tool-call round past the budget
+    assert session.saved[-2] == {"role": "tool", "tool_call_id": f"c{MAX_STEPS}", "content": "ok"}
     assert session.saved[-1]["content"] == answer
     assert FINAL_NOTE not in [m["content"] for m in session.saved]
     assert events[-1].kind == "answer"
@@ -252,7 +253,7 @@ def test_extra_calls_on_the_last_step_are_told_the_budget_is_used():
 
 def test_final_call_that_fails_ends_with_the_stopped_text():
     session = MemorySession(tools={"lookup": FakeTool("lookup")})
-    greedy = [_calls(("lookup", "{}"))] * (MAX_STEPS + 1)
+    greedy = [_calls(("lookup", "{}"))] * MAX_STEPS
     events: list = []
     adapter = FakeAdapter([*greedy, AdapterError("model call failed")])
     answer = run_loop(session, adapter, approve=lambda p: True, on_event=events.append)
