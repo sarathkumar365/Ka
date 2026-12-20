@@ -96,7 +96,7 @@ Finance sheet layout (in the .dev account's Ka folder):
 - System prompt: role (Ka, my personal assistant), my profile and guardrails loaded every call, rules (use only stored facts, cite their IDs, ask before risky writes), and tool hints.
 - Loop: build the messages, call the model, run the tools it asks for, feed errors back as results, repeat until it answers. Every step is logged.
 - Approval: for a risky write the agent shows the diff in chat and waits for yes or no.
-- Step limit: 10 tool calls per question, then it stops and says where it got stuck.
+- Step budget: 8 tool steps per question (parallel calls in one reply are one step, at most 8 calls each), then one last call with no tools so the agent answers from what it found and says what is still unknown (was 10 single calls and a canned stop until KA-066).
 - Sessions start fresh. Conversations are saved and searchable through search\_conversations.
 - Inner loop only for now; no outer loop until the agent needs to run on its own.
 
@@ -217,7 +217,7 @@ Build plan, in order. Each step works on its own before the next starts.
 3. Parser: Scotiabank PDF to rows, the three reconciliation checks, tagging, writing to the sheet through the Sheets MCP server. Tests use synthetic PDFs that copy the real layout; the real statement never enters the code repo.
 4. Tools: the read and write functions, each with a quick test.
 5. Adapter: the model interface, then OpenRouter and Ollama behind it.
-6. Agent loop: system prompt, tool calls, approval in chat, the 10-step limit, saved conversations in SQLite.
+6. Agent loop: system prompt, tool calls, approval in chat, the step budget, saved conversations in SQLite.
 7. Memory (memory file, remember tool, nightly extraction, pending queue), then evals: about 20 test questions, checked after each change.
 
 Last step: UI. First design it with Claude Design, then build it. React, TypeScript and Vite with a FastAPI backend; replies stream over SSE. Screens: chat (approvals as cards with yes and no buttons), pending (memory and rule suggestions to approve), activity (log of every tool call and change), onboarding and settings (see UI routes). Light and dark mode from the system setting, a ready component library (for example shadcn/ui), monospace for amounts and diffs.

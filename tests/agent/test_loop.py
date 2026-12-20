@@ -5,7 +5,7 @@ from datetime import datetime
 import pytest
 
 from server.agent.adapters import FakeAdapter
-from server.agent.core import MAX_TOOL_CALLS, AdapterError, PendingWrite, Reply, ToolCall
+from server.agent.core import FINAL_NOTE, MAX_STEPS, AdapterError, PendingWrite, Reply, ToolCall
 from server.agent.tools import REGISTRY
 from server.agent.turn import run_turn
 from server.store.db import Db
@@ -74,14 +74,15 @@ def test_unknown_tool_bad_json_and_invalid_args_are_fed_back(ctx):
     assert texts[2].startswith("error: invalid arguments")
 
 
-def test_stops_at_ten_tool_calls_and_says_where(ctx):
-    replies = [Reply(tool_calls=[call("profile_get", id=f"c{i}")]) for i in range(15)]
-    answer, msgs, _ = ask(ctx, replies)
+def test_spent_tool_budget_ends_with_the_models_answer(ctx):
+    pair = lambda i: [call("profile_get", id=f"a{i}"), call("profile_get", id=f"b{i}")]
+    greedy = [Reply(tool_calls=pair(i)) for i in range(MAX_STEPS + 1)]
+    answer, msgs, adapter = ask(ctx, [*greedy, Reply(text="From your profile: Avery Quinn.")])
     texts = tool_texts(msgs)
-    assert answer.startswith(f"Stopped after {MAX_TOOL_CALLS} tool calls")
-    assert "profile_get" in answer
-    assert len([t for t in texts if "step limit" not in t]) == MAX_TOOL_CALLS
-    assert msgs[-1]["content"] == answer
+    assert answer == "From your profile: Avery Quinn."
+    assert msgs[-1] == {**msgs[-1], "role": "assistant", "content": answer}
+    assert len([t for t in texts if "Avery Quinn" in t]) == 2 * MAX_STEPS
+    assert adapter.tools[-1] == [] and adapter.calls[-1][-1]["content"] == FINAL_NOTE
 
 
 def test_declined_write_changes_nothing_and_model_is_told(ctx):

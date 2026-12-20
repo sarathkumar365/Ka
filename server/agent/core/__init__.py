@@ -1,6 +1,8 @@
 from .loop import (
     BLOCKED,
-    MAX_TOOL_CALLS,
+    FINAL_NOTE,
+    MAX_CALLS_PER_STEP,
+    MAX_STEPS,
     MEMORY_BLOCKED,
     Event,
     Session,
@@ -21,7 +23,9 @@ from .types import (
 
 __all__ = [
     "BLOCKED",
-    "MAX_TOOL_CALLS",
+    "FINAL_NOTE",
+    "MAX_CALLS_PER_STEP",
+    "MAX_STEPS",
     "MEMORY_BLOCKED",
     "SOMETHING_WENT_WRONG",
     "Adapter",

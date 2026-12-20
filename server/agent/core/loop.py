@@ -7,9 +7,16 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
-from .types import Adapter, PendingWrite, ToolCall, ToolInfo
+from .types import Adapter, PendingWrite, Reply, ToolCall, ToolInfo
 
-MAX_TOOL_CALLS = 10
+MAX_STEPS = 8  # model replies that ask for tools, per question; parallel calls are one step
+MAX_CALLS_PER_STEP = 8  # calls run from one reply
+FINAL_NOTE = (
+    "The tool budget for this question is used. "
+    "Answer now from the tool results above, and say plainly what is still unknown."
+)
+STEP_SKIPPED = f"skipped: at most {MAX_CALLS_PER_STEP} tool calls per step; ask again for the rest"
+BUDGET_SKIPPED = "skipped: tool budget for this question is used"
 BLOCKED = "blocked: untrusted content was read this turn; ask the owner to confirm in a new message"
 MEMORY_BLOCKED = (  # the caller names its own way out (Ka: a tool that queues a card)
     "blocked: outside text from earlier in this conversation is still in view; "
@@ -106,39 +113,31 @@ def run_loop(
     card for the owner instead of running, memory tools included, and nothing is blocked.
     tainted: outside text came in with this turn (an attached file), so it starts tainted.
     memory_blocked: what a memory tool gets back while earlier outside text is in view."""
-    used = 0
+    steps = 0
     last = ""
     while True:
         step = session.step()
         reply = adapter.complete(step.messages, step.specs)
         tools = {t.name: t for t in step.tools}
-        text = reply.text if reply.tool_calls else (reply.text or "(no answer)")
-        message: dict = {"role": "assistant", "content": text, "model": reply.model}
-        if reply.reasoning_details:  # opaque blocks, stored as returned; never shown or traced
-            message["reasoning_details"] = reply.reasoning_details
-        if reply.tool_calls:
-            message["tool_calls"] = [
-                {
-                    "id": c.id,
-                    "type": "function",
-                    "function": {"name": c.name, "arguments": c.arguments},
-                }
-                for c in reply.tool_calls
-            ]
-        message_id = session.save(message)
+        message_id = session.save(_assistant(reply))
         if not reply.tool_calls:
+            text = reply.text or "(no answer)"
             on_event(Event("answer", {"text": text, "message_id": message_id}))
             return text
-        refused = False
+        if steps >= MAX_STEPS:  # every call still gets a tool message, so the history stays valid
+            for c in reply.tool_calls:
+                on_event(Event("tool_result", {"name": c.name, "result": BUDGET_SKIPPED}))
+                session.save({"role": "tool", "tool_call_id": c.id, "content": BUDGET_SKIPPED})
+            return _final(session, adapter, on_event, last)
+        steps += 1
         # A risky call is blocked once outside text was read this turn, or when another call in
         # the same reply reads some (the model may have planned both before seeing it). A call
         # never taints itself, so an untrusted risky tool like a statement import still runs.
         readers = {c.id for c in reply.tool_calls if c.name in tools and tools[c.name].untrusted}
-        for c in reply.tool_calls:
-            if used >= MAX_TOOL_CALLS:
-                refused, result = True, "step limit reached; no more tool calls this question"
+        for i, c in enumerate(reply.tool_calls):
+            if i >= MAX_CALLS_PER_STEP:
+                result = STEP_SKIPPED
             else:
-                used += 1
                 last = f"{c.name} {c.arguments}"
                 tool = tools.get(c.name)
                 if tool is None:  # not loaded, flagged off or made up: the model must not reach it
@@ -159,12 +158,35 @@ def run_loop(
                         result = _execute(session, c, approve, on_event)
                         tainted = tainted or tool.untrusted
                     session.tool_done(c.name)
-                on_event(Event("tool_result", {"name": c.name, "result": result}))
+            on_event(Event("tool_result", {"name": c.name, "result": result}))
             session.save({"role": "tool", "tool_call_id": c.id, "content": result})
-        if refused:
-            answer = (
-                f"Stopped after {MAX_TOOL_CALLS} tool calls without an answer. Last step: {last}"
-            )
-            message_id = session.save({"role": "assistant", "content": answer})
-            on_event(Event("stopped", {"text": answer, "message_id": message_id}))
-            return answer
+
+
+def _assistant(reply: Reply) -> dict:
+    """The stored assistant message, in OpenAI's `tool_calls` shape."""
+    text = reply.text if reply.tool_calls else (reply.text or "(no answer)")
+    message: dict = {"role": "assistant", "content": text, "model": reply.model}
+    if reply.reasoning_details:  # opaque blocks, stored as returned; never shown or traced
+        message["reasoning_details"] = reply.reasoning_details
+    if reply.tool_calls:
+        message["tool_calls"] = [
+            {"id": c.id, "type": "function", "function": {"name": c.name, "arguments": c.arguments}}
+            for c in reply.tool_calls
+        ]
+    return message
+
+
+def _final(session: Session, adapter: Adapter, on_event, last: str) -> str:
+    """The budget is spent: one last call with no tools, so the model answers from what it has.
+    The note is sent, not saved. Only an empty reply, or one that still asks for tools, stops."""
+    step = session.step()
+    note = {"role": "system", "content": FINAL_NOTE}
+    reply = adapter.complete(step.messages + [note], [])
+    if reply.text and reply.text.strip() and not reply.tool_calls:
+        message_id = session.save(_assistant(reply))
+        on_event(Event("answer", {"text": reply.text, "message_id": message_id}))
+        return reply.text
+    answer = f"Stopped after {MAX_STEPS} tool steps without an answer. Last step: {last}"
+    message_id = session.save({"role": "assistant", "content": answer})
+    on_event(Event("stopped", {"text": answer, "message_id": message_id}))
+    return answer

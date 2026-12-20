@@ -3,8 +3,16 @@
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
-from server.agent.core import PendingWrite, Reply, Step, ToolCall, run_loop
-from server.agent.core.loop import BLOCKED, MEMORY_BLOCKED
+from server.agent.core import (
+    MAX_CALLS_PER_STEP,
+    MAX_STEPS,
+    PendingWrite,
+    Reply,
+    Step,
+    ToolCall,
+    run_loop,
+)
+from server.agent.core.loop import BLOCKED, FINAL_NOTE, MEMORY_BLOCKED
 
 
 class FakeAdapter:
@@ -12,9 +20,24 @@ class FakeAdapter:
 
     def __init__(self, replies: list[Reply]) -> None:
         self.replies = list(replies)
+        self.calls: list[tuple[list[dict], list[dict]]] = []
 
     def complete(self, messages: list[dict], tools: list[dict]) -> Reply:
+        self.calls.append((list(messages), tools))
         return self.replies.pop(0)
+
+
+class GreedyAdapter(FakeAdapter):
+    """Asks for one more tool whenever it may; answers only when it gets no tools."""
+
+    def __init__(self) -> None:
+        super().__init__([])
+
+    def complete(self, messages: list[dict], tools: list[dict]) -> Reply:
+        self.calls.append((list(messages), tools))
+        if not tools:
+            return Reply(text="from what I found: x")
+        return Reply(tool_calls=[ToolCall(f"c{len(self.calls)}", "lookup", "{}")])
 
 
 @dataclass
@@ -185,3 +208,29 @@ def test_malformed_queued_call_returns_error_and_queues_nothing():
     run_loop(session, adapter, approve=lambda p: True, queue_risky=lambda *a: queued.append(a) or "queued")
     assert session.saved[1]["content"] == "invalid JSON arguments: expected an object"
     assert queued == []
+
+
+def test_spent_budget_ends_with_a_final_answer_from_the_results():
+    session = MemorySession(tools={"lookup": FakeTool("lookup")})
+    adapter = GreedyAdapter()
+    events: list = []
+    answer = run_loop(session, adapter, approve=lambda p: True, on_event=events.append)
+    assert answer == "from what I found: x"
+    assert session.traced_names == ["lookup"] * MAX_STEPS
+    final_messages, final_tools = adapter.calls[-1]
+    assert final_tools == []
+    assert final_messages[-1] == {"role": "system", "content": FINAL_NOTE}
+    assert session.saved[-2]["content"] == "skipped: tool budget for this question is used"
+    assert session.saved[-1]["content"] == answer
+    assert FINAL_NOTE not in [m["content"] for m in session.saved]
+    assert events[-1].kind == "answer"
+
+
+def test_calls_past_the_per_step_cap_are_skipped_and_the_turn_goes_on():
+    session = MemorySession(tools={"lookup": FakeTool("lookup")})
+    wide = _calls(*[("lookup", "{}")] * 10)
+    adapter = FakeAdapter([wide, Reply(text="ok")])
+    assert run_loop(session, adapter, approve=lambda p: True) == "ok"
+    contents = [m["content"] for m in session.saved if m["role"] == "tool"]
+    skipped = "skipped: at most 8 tool calls per step; ask again for the rest"
+    assert contents == ["ok"] * MAX_CALLS_PER_STEP + [skipped] * 2
