@@ -18,7 +18,7 @@
 | movies | `flows/movies.md` | `server/toolkits/movies/*`, `server/integrations/tmdb.py` |
 | toolkits | `flows/toolkits.md` | `server/toolkits/*` (core, profile, jobs, loops, finance, movies), `server/agent/tools/registry.py`, `server/agent/turn.py`, `server/agent/core/*`, `server/api/describe.py` |
 | tools | `flows/tools.md` | `server/toolkits/*/*.py`, `server/agent/tools/registry.py`, `server/finance/{queries,statements}.py`, `server/integrations/data_repo/writer.py` |
-| agent core | `flows/agent-core/index.md` (worked example: `worked-example.md`; Ka harness: `harness.md`; failures: `failures.md`) | `server/agent/core/{loop,types}.py`, `server/agent/turn.py`, `tests/agent/core/*` |
+| agent core | `flows/agent-core/index.md` (worked example: `worked-example.md`; Ka harness: `harness.md`; streaming: `streaming.md`; failures: `failures.md`) | `server/agent/core/{loop,types}.py`, `server/agent/turn.py`, `tests/agent/core/*` |
 | ask-question | `flows/ask-question.md` | `server/agent/{turn,prompt}.py`, `server/agent/core/*`, `server/usage.py`, `server/agent/prompt.md`, `server/agent/adapters/*.py`, `server/store/db.py`, `server/chat.py` |
 | nightly-extraction | `flows/nightly-extraction/index.md` (worked example: `worked-example.md`; failures: `failures.md`) | `server/memory/extract.py`, `server/scheduler.py`, `server/cli.py`, `server/jobs.py`, `server/api/app.py` |
 | review-pending | `flows/review-pending.md` | `server/memory/pending.py`, `server/toolkits/core/memory.py`, `server/cli.py` |

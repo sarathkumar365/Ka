@@ -3,6 +3,8 @@
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 
+import pytest
+
 from server.agent.core import (
     MAX_CALLS_PER_STEP,
     MAX_STEPS,
@@ -13,7 +15,7 @@ from server.agent.core import (
     ToolCall,
     run_loop,
 )
-from server.agent.core.loop import BLOCKED, FINAL_NOTE, MEMORY_BLOCKED
+from server.agent.core.loop import BLOCKED, FINAL_NOTE, MEMORY_BLOCKED, REPLY_STOPPED
 
 
 class FakeAdapter:
@@ -268,3 +270,48 @@ def test_a_skipped_untrusted_read_does_not_block_a_risky_call():
     wide = _calls(("write", "{}"), *[("write", "{}")] * 7, ("fetch", "{}"))  # fetch is call 9
     run_loop(session, FakeAdapter([wide, Reply(text="ok")]), approve=lambda p: True)
     assert session.blocked_names == []
+
+
+class StreamingAdapter(FakeAdapter):
+    """Streams each scripted reply's text in 4-character pieces. A (text, error) pair streams
+    the text, then raises the error."""
+
+    def complete(self, messages, tools, tool_choice=None, on_text=None) -> Reply:
+        self.calls.append((list(messages), tools, tool_choice))
+        item = self.replies.pop(0)
+        text, error = item if isinstance(item, tuple) else (item.text, None)
+        for i in range(0, len(text or ""), 4):
+            on_text(text[i : i + 4])
+        if error:
+            raise error
+        return item
+
+
+def test_stream_deltas_join_to_answer():
+    events = []
+    session = MemorySession(tools={})
+    adapter = StreamingAdapter([Reply(text="Hello there, friend.")])
+    run_loop(session, adapter, approve=lambda p: True, on_event=events.append, stream=True)
+    deltas = "".join(e.data["text"] for e in events if e.kind == "delta")
+    answer = next(e for e in events if e.kind == "answer")
+    assert deltas == answer.data["text"] == "Hello there, friend."
+
+
+def test_stream_tool_step_ends_with_draft_end():
+    events = []
+    session = MemorySession(tools={"lookup": FakeTool("lookup")})
+    first = Reply(text="Let me check.", tool_calls=[ToolCall("c1", "lookup", "{}")])
+    adapter = StreamingAdapter([first, Reply(text="Done.")])
+    run_loop(session, adapter, approve=lambda p: True, on_event=events.append, stream=True)
+    kinds = [e.kind for e in events]
+    assert kinds.index("delta") < kinds.index("draft_end") < kinds.index("tool_call")
+
+
+def test_stream_failure_saves_partial_with_note_and_raises():
+    session = MemorySession(tools={})
+    adapter = StreamingAdapter([("Half a", AdapterError("dropped"))])
+    with pytest.raises(AdapterError):
+        run_loop(session, adapter, approve=lambda p: True, stream=True)
+    assert session.saved[-1] == {
+        "role": "assistant", "content": "Half a\n\n" + REPLY_STOPPED, "model": ""
+    }  # fmt: skip

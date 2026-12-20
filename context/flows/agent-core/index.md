@@ -23,8 +23,9 @@ flowchart TD
 
 ## The pieces
 
-- **`core/types.py`**: what the loop speaks in. `Adapter` (one method, `complete(messages, specs, tool_choice=None) -> Reply`; `"none"` sends the specs but forbids calls), `Reply`, `ToolCall`, `Usage`, `AdapterError`, `PendingWrite`, and `ToolInfo`, the five labels the guard reads off a tool (`name`, `risk`, `untrusted`, `approval`, `memory`).
-- **`core/loop.py`**: `run_loop(session, adapter, *, approve, on_event, queue_risky, tainted, memory_blocked)`, `Session`, `Step`, `Event`, `MAX_STEPS`, `MAX_CALLS_PER_STEP`, `FINAL_NOTE`, `BLOCKED`, `MEMORY_BLOCKED` (the generic refusal; Ka passes its own).
+- **`core/types.py`**: what the loop speaks in. `Adapter` (one method, `complete(messages, specs, tool_choice=None, on_text=None) -> Reply`; `"none"` sends the specs but forbids calls; `on_text` streams), `Reply`, `ToolCall`, `Usage`, `AdapterError`, `PendingWrite`, and `ToolInfo`, the five labels the guard reads off a tool (`name`, `risk`, `untrusted`, `approval`, `memory`).
+- **`core/loop.py`**: `run_loop(session, adapter, *, approve, on_event, queue_risky, tainted, memory_blocked, stream)`, `Session`, `Step`, `Event`, `MAX_STEPS`, `MAX_CALLS_PER_STEP`, `FINAL_NOTE`, `BLOCKED`, `MEMORY_BLOCKED` (the generic refusal; Ka passes its own), `REPLY_STOPPED`.
+- **[Streaming](streaming.md)**: `stream` sends answer text as `delta` events; tool steps end with `draft_end`; a half reply is saved with a note.
 - **[Worked example](worked-example.md)**: one turn through `MemorySession`, the in-memory session the core tests use, from the first `step()` to the `answer` event.
 - **[Ka harness](harness.md)**: `server/agent/turn.py`, where `run_turn` and `KaSession` plug Ka's database, prompt, toolkits, attachments and tracing in.
 - **[Failure cases](failures.md)**: what the model gets back for bad JSON, unknown tools, blocked calls, the step budget, and calls that raise.
