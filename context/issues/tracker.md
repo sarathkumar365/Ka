@@ -1190,6 +1190,9 @@ desktop, and by the review after it.
   - **Reduced motion:** with `prefers-reduced-motion: reduce`, no word fades or row animations.
   - **Not found:** how ChatGPT and Claude do it inside their own apps is not documented; the
     "one line at a time" behaviour seen in the Claude app is observation only.
+- **Root cause found 2026-12-20:** Ka does not stream. The server sends the whole reply in one
+  `answer` event and the UI fakes typing it (`useTypewriter.ts`), re-rendering all Markdown each
+  tick. The owner chose real streaming as the fix: plan in `context/features.md` F-009.
 - **Direction for the fix (to design later, not done):** reveal by whole words or lines from a
   buffer; render finished blocks once and only the last block per step; hold incomplete Markdown;
   apply `text-wrap: pretty` only after the reply is complete; one scroll mechanism that pins the end
