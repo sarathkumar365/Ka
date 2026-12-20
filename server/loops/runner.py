@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 
+from server.agent.core import call_inner
 from server.config import Price
 from server.store.db import Db
 
@@ -75,9 +76,15 @@ class BudgetAdapter:
     def model(self) -> str:  # the inner adapter's, read live: a fallback inside changes it
         return getattr(self.inner, "model", "unknown")
 
-    def complete(self, messages: list[dict], tools: list[dict], tool_choice: str | None = None):
+    def complete(
+        self,
+        messages: list[dict],
+        tools: list[dict],
+        tool_choice: str | None = None,
+        on_text: Callable[[str], None] | None = None,
+    ):
         self.budget.check()
-        reply = self.inner.complete(messages, tools, tool_choice)
+        reply = call_inner(self.inner, messages, tools, tool_choice, on_text)
         self.budget.charge_model(reply.usage, reply.model or self.model)
         return reply
 

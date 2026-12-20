@@ -1,6 +1,7 @@
 import openai
+import pytest
 
-from server.agent.adapters.fake import FakeAdapter
+from server.agent.adapters.fake import FakeAdapter, Partial
 from server.agent.adapters.fallback import FallbackAdapter
 from server.agent.adapters.openai_compat import OpenAICompatAdapter, build_adapter
 from server.agent.core import AdapterError, Reply
@@ -84,3 +85,12 @@ def test_loopback_model_ignores_proxy_variables():
     assert not trusts_env("http://localhost:11434/v1")
     assert not trusts_env("http://127.0.0.1:1234/v1")
     assert trusts_env("http://gpu-box.example:11434/v1")  # another machine may need the proxy
+
+
+def test_no_switch_to_backup_after_text_went_out():
+    primary = FakeAdapter([Partial("Hal", AdapterError("dropped"))])
+    backup = FakeAdapter([Reply(text="backup")])
+    reasons, shown = [], []
+    with pytest.raises(AdapterError):
+        FallbackAdapter(primary, backup, reasons.append).complete([], [], on_text=shown.append)
+    assert shown == ["Hal"] and backup.calls == [] and reasons == []

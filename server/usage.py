@@ -5,10 +5,11 @@ goes through DailyLimitAdapter. The count lives in SQLite, so it holds across th
 restarts; the day is the server's local day.
 """
 
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
-from server.agent.core import AdapterError
+from server.agent.core import AdapterError, call_inner
 from server.config import Config
 from server.store.db import Db
 
@@ -42,14 +43,20 @@ class DailyLimitAdapter:
     def model(self) -> str:  # the inner adapter's, read live: a fallback inside changes it
         return getattr(self.inner, "model", "unknown")
 
-    def complete(self, messages: list[dict], tools: list[dict], tool_choice: str | None = None):
+    def complete(
+        self,
+        messages: list[dict],
+        tools: list[dict],
+        tool_choice: str | None = None,
+        on_text: Callable[[str], None] | None = None,
+    ):
         if not take_call(self.cfg):
             text = (
                 f"daily limit of {self.cfg.daily_model_calls} model calls reached; "
                 "it resets tomorrow"
             )
             raise AdapterError(text, user=text)
-        return self.inner.complete(messages, tools, tool_choice)
+        return call_inner(self.inner, messages, tools, tool_choice, on_text)
 
 
 def limited(cfg: Config, adapter):

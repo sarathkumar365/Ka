@@ -59,6 +59,20 @@ class Adapter(Protocol):
     ) -> Reply: ...
 
 
+def call_inner(
+    inner: Adapter,
+    messages: list[dict],
+    tools: list[dict],
+    tool_choice: str | None = None,
+    on_text: Callable[[str], None] | None = None,
+) -> Reply:
+    """How a wrapper calls the adapter it wraps: on_text only when set, so an inner adapter
+    written before streaming (a test double, an eval stub) keeps working."""
+    if on_text is None:
+        return inner.complete(messages, tools, tool_choice)
+    return inner.complete(messages, tools, tool_choice, on_text=on_text)
+
+
 @dataclass
 class PendingWrite:
     summary: str

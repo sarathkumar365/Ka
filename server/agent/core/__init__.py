@@ -21,6 +21,7 @@ from .types import (
     ToolCall,
     ToolInfo,
     Usage,
+    call_inner,
 )
 
 __all__ = [
@@ -43,5 +44,6 @@ __all__ = [
     "ToolCall",
     "ToolInfo",
     "Usage",
+    "call_inner",
     "run_loop",
 ]
