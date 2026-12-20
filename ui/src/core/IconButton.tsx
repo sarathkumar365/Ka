@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react'
+import type { ComponentProps } from 'react'
 import { Icon, type IconName } from './Icon'
 
 /** The small count on Pending. Always rendered so it can scale in and out. */
@@ -20,7 +20,7 @@ export function IconButton({
   type = 'button',
   className,
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
+}: ComponentProps<'button'> & { // includes ref (a Menu trigger needs it)
   icon: IconName
   label: string
   pressed?: boolean
