@@ -1175,6 +1175,21 @@ desktop, and by the review after it.
     instead of re-rendering (Chrome's guidance for streamed LLM responses).
   - Keep containers from pushing content around while they grow (Smashing Magazine, "Designing
     Stable Interfaces For Streaming Content").
+- **More from the 2026-12-20 research, by case:**
+  - **A ready-made renderer:** Vercel's open-source Streamdown (React) completes unclosed bold,
+    italic, links and code fences while streaming and memoises finished blocks, so unchanged blocks
+    skip re-rendering. Compare it with fixing `Markdown.tsx` in place before choosing.
+  - **Code blocks and tables:** hold a code block or table until it closes, or show it as a plain
+    "streaming" block until then; keep copy buttons off until the reply ends (Streamdown
+    `isAnimating`).
+  - **Scrolling:** follow the end only while the reader is at the bottom; stop following the moment
+    they scroll up, and never snap them back down (Smashing Magazine).
+  - **Screen readers:** no `aria-live` on the growing reply, which makes readers stutter through
+    every change; announce the finished reply once in the single live region, and mark the reply
+    `aria-busy` while it streams (Smashing Magazine Nov 2026, MUI X Chat).
+  - **Reduced motion:** with `prefers-reduced-motion: reduce`, no word fades or row animations.
+  - **Not found:** how ChatGPT and Claude do it inside their own apps is not documented; the
+    "one line at a time" behaviour seen in the Claude app is observation only.
 - **Direction for the fix (to design later, not done):** reveal by whole words or lines from a
   buffer; render finished blocks once and only the last block per step; hold incomplete Markdown;
   apply `text-wrap: pretty` only after the reply is complete; one scroll mechanism that pins the end
@@ -1185,7 +1200,10 @@ desktop, and by the review after it.
   https://shopify.engineering/sidekicks-improved-streaming ;
   https://smashingmagazine.com/2026/05/designing-stable-interfaces-streaming-content/ ;
   https://ai-sdk.dev/docs/reference/ai-sdk-core/smooth-stream.md ;
-  https://www.librechat.ai/docs/features/smooth_streaming
+  https://www.librechat.ai/docs/features/smooth_streaming ;
+  https://vercel.com/changelog/introducing-streamdown ;
+  https://smashingmagazine.com/2026/11/making-immersive-llm-chat-experiences-more-accessible/ ;
+  https://mui.com/x/react-chat/accessibility/
 
 ### KA-066 A long search turn hits the 10-call limit and ends with no answer (priority)
 
