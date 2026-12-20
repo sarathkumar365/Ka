@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
+import { Link, NavLink, useParams } from 'react-router-dom'
 import { api, keys, type ConversationRow } from '../lib/api'
 import { Button } from '../core/Button'
 import { CountBadge } from '../core/IconButton'
 import { Icon, type IconName } from '../core/Icon'
 import { S } from '../lib/strings'
+import { useNewChat } from './newChat'
 
 const WEEK = 7 * 24 * 3600 * 1000
 
@@ -58,7 +59,7 @@ export function Sidebar({
   pending: number
   username: string | null
 }) {
-  const nav = useNavigate()
+  const newChat = useNewChat()
   const { id } = useParams()
   const { data = [] } = useQuery({ queryKey: keys.conversations, queryFn: api.conversations })
   const shown = mode === 'fixed' || open
@@ -76,7 +77,7 @@ export function Sidebar({
               {S.ka}
             </Link>
           </div>
-          <Button icon="plus" className="c-side-new" onClick={() => nav('/chat')}>
+          <Button icon="plus" className="c-side-new" onClick={newChat}>
             {S.nav.newChat}
           </Button>
           <div className="c-side-gap" />

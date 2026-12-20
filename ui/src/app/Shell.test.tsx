@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { RouterProvider, createMemoryRouter } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
 import { routes } from './routes'
@@ -29,6 +29,7 @@ function renderSignedIn(path: string, { wide }: { wide: boolean }) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
+  return router
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -55,4 +56,11 @@ test('Escape closes the drawer and focus returns to the menu button', async () =
   fireEvent.keyDown(document, { key: 'Escape' })
   await waitFor(() => expect(document.querySelector('.c-sidebar')?.getAttribute('data-open')).toBe('false'))
   expect(document.activeElement).toBe(menu)
+})
+
+test('on a phone the top bar has New chat, which opens a fresh chat', async () => {
+  const router = renderSignedIn('/chat/c1', { wide: false })
+  const topbar = (await screen.findByRole('button', { name: 'Open menu' })).closest('header')!
+  fireEvent.click(within(topbar).getByRole('button', { name: 'New chat' }))
+  await waitFor(() => expect(router.state.location.pathname).toBe('/chat'))
 })

@@ -8,6 +8,7 @@ import { CountBadge, IconButton } from '../core/IconButton'
 import { Loading } from '../core/Loading'
 import { S } from '../lib/strings'
 import { Sidebar } from './Sidebar'
+import { useNewChat } from './newChat'
 import { useWide } from './useWide'
 import { KaRingLayer } from '../features/onboarding/KaRing'
 
@@ -56,11 +57,12 @@ function SignedIn({ username }: { username: string | null }) {
     setPrevWide(wide)
     setOpen(false)
   }
-  const topbar = useRef<HTMLElement>(null)
+  const menuButton = useRef<HTMLButtonElement>(null)
+  const newChat = useNewChat()
   const wasOpen = useRef(false)
   useEffect(() => {
     // closing the drawer gives focus back to the menu button
-    if (wasOpen.current && !open && !wide) topbar.current?.querySelector('button')?.focus()
+    if (wasOpen.current && !open && !wide) menuButton.current?.focus()
     wasOpen.current = open
   }, [open, wide])
   useEffect(() => {
@@ -75,23 +77,26 @@ function SignedIn({ username }: { username: string | null }) {
         <Sidebar mode={wide ? 'fixed' : 'drawer'} open={open} onClose={() => setOpen(false)} pending={count} username={username} />
         <div className="c-pane" inert={!wide && open}>
           {!wide && (
-            <header className="c-topbar" ref={topbar}>
+            <header className="c-topbar">
               <div className="c-topbar-side">
-                <IconButton icon="menu" label={S.nav.openMenu} onClick={() => setOpen(true)} />
+                <IconButton ref={menuButton} icon="menu" label={S.nav.openMenu} onClick={() => setOpen(true)} />
                 <Link to="/chat" className="c-wordmark">
                   {S.ka}
                 </Link>
               </div>
-              <NavLink
-                to="/pending"
-                className="c-iconbtn"
-                data-pending-bell
-                aria-label={S.nav.pendingWaiting(count)}
-                onClick={backToChat('/pending')}
-              >
-                <Icon name="inbox" size={16} />
-                <CountBadge count={count} />
-              </NavLink>
+              <div className="c-topbar-side">
+                <IconButton icon="plus" label={S.nav.newChat} onClick={newChat} />
+                <NavLink
+                  to="/pending"
+                  className="c-iconbtn"
+                  data-pending-bell
+                  aria-label={S.nav.pendingWaiting(count)}
+                  onClick={backToChat('/pending')}
+                >
+                  <Icon name="inbox" size={16} />
+                  <CountBadge count={count} />
+                </NavLink>
+              </div>
             </header>
           )}
           <main className="screen">

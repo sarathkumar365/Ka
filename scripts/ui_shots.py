@@ -124,6 +124,7 @@ class Shooter:
 
     def nav_phone(self) -> None:
         self.go(f"/chat/{self.chats[0]}")
+        self.save("nav-phone-bar", "header.c-topbar")  # the open drawer covers New chat
         self.page.get_by_role("button", name="Open menu").click()
         self.page.wait_for_timeout(500)
         self.save("nav-phone", "body")
