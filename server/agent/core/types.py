@@ -47,9 +47,15 @@ class Reply:
 
 
 class Adapter(Protocol):
-    # tool_choice "none": the specs are sent but the model may not call them
+    # tool_choice "none": the specs are sent but the model may not call them.
+    # on_text set: the reply streams, each piece of answer text goes to it as it arrives, and the
+    # whole Reply is still returned.
     def complete(
-        self, messages: list[dict], tools: list[dict], tool_choice: str | None = None
+        self,
+        messages: list[dict],
+        tools: list[dict],
+        tool_choice: str | None = None,
+        on_text: Callable[[str], None] | None = None,
     ) -> Reply: ...
 
 

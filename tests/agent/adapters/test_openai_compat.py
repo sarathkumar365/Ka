@@ -367,3 +367,84 @@ def test_reply_model_is_the_requested_id_when_provider_names_a_dated_slug(caplog
     assert [r.getMessage() for r in caplog.records].count(
         "model answered under a name not in the request: elsewhere/x-9"
     ) == 1
+
+
+# --- streaming (F-009) ---
+
+
+def chunk(content=None, tool_calls=None, finish=None, usage=None, model="m", details=None):
+    delta = NS(content=content, tool_calls=tool_calls, reasoning_details=details)
+    return NS(choices=[NS(delta=delta, finish_reason=finish)], usage=usage, model=model)
+
+
+class FakeStream:
+    """Iterates scripted chunks; raises a provider error after `fail_after` of them."""
+
+    def __init__(self, chunks, fail_after=None):
+        self.chunks, self.fail_after = chunks, fail_after
+
+    def __iter__(self):
+        for i, c in enumerate(self.chunks):
+            if self.fail_after is not None and i == self.fail_after:
+                break
+            yield c
+        if self.fail_after is not None:
+            raise openai.APIError("upstream", request=REQ, body=None)
+
+
+def tc(i, id=None, name=None, args=None):
+    return NS(index=i, id=id, function=NS(name=name, arguments=args))
+
+
+def test_stream_assembles_same_reply_as_whole_call():
+    pieces = []
+    stream = FakeStream([
+        chunk(content="Let me "), chunk(content="check."),
+        chunk(tool_calls=[tc(0, "c1", "search", '{"q":'), tc(1, "c2", "read", "")]),
+        chunk(tool_calls=[tc(1, args='{"url":"u"}'), tc(0, args='"x"}')]),
+        chunk(finish="tool_calls"),
+        chunk(usage=NS(prompt_tokens=7, completion_tokens=5)),
+    ])  # fmt: skip
+    a = adapter([stream], [])
+    reply = a.complete([], [{"type": "function"}], on_text=pieces.append)
+    assert pieces == ["Let me ", "check."]
+    assert reply.text == "Let me check."
+    assert [(c.id, c.name, c.arguments) for c in reply.tool_calls] == [
+        ("c1", "search", '{"q":"x"}'), ("c2", "read", '{"url":"u"}')]  # fmt: skip
+    assert reply.usage.prompt_tokens == 7 and reply.usage.completion_tokens == 5
+    assert a.client.last["stream"] is True
+    assert a.client.last["stream_options"] == {"include_usage": True}
+
+
+def test_stream_joins_reasoning_pieces_by_index():
+    def d(**kw):
+        return {"type": "reasoning.text", "index": 0, **kw}
+
+    stream = FakeStream([
+        chunk(details=[d(text="Think", signature=None)]),
+        chunk(details=[d(text="ing", signature="sig")]),
+        chunk(content="ok", finish="stop"),
+    ])  # fmt: skip
+    reply = adapter([stream], []).complete([], [], on_text=lambda t: None)
+    assert reply.reasoning_details == [
+        {"type": "reasoning.text", "index": 0, "text": "Thinking", "signature": "sig"}
+    ]
+
+
+def test_stream_error_after_text_raises_without_retry():
+    stream = FakeStream([chunk(content="Half")], fail_after=1)
+    a = adapter([stream, good()], [])
+    with pytest.raises(AdapterError):
+        a.complete([], [], on_text=lambda t: None)
+    assert a.client.calls == 1
+
+
+def test_stream_retries_rate_limit_before_any_text():
+    a = adapter([rate_limit(), FakeStream([chunk(content="hi", finish="stop")])], [])
+    assert a.complete([], [], on_text=lambda t: None).text == "hi"
+
+
+def test_stream_cut_off_at_limit_still_raises():
+    stream = FakeStream([chunk(content="Half"), chunk(finish="length")])
+    with pytest.raises(AdapterError, match="cut off"):
+        adapter([stream], []).complete([], [], on_text=lambda t: None)
