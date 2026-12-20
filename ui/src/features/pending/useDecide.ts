@@ -7,7 +7,11 @@ import type { Decided } from './PendingPage'
  * The one approve/reject call every pending card makes. `busy` names the pressed side so its
  * button shows the verb; the list always refetches, the activity feed only after a decision.
  */
-export function useDecide(id: number, onDone: Decided, selected?: string[]) {
+export function useDecide(
+  id: number,
+  onDone: Decided,
+  selected?: string[],
+): { decide: (approve: boolean) => void; busy: 'yes' | 'no' | null; error: string | null } {
   const qc = useQueryClient()
   const [error, setError] = useState<string | null>(null)
   const act = useMutation({
@@ -23,10 +27,6 @@ export function useDecide(id: number, onDone: Decided, selected?: string[]) {
       qc.invalidateQueries({ queryKey: keys.pending })
     },
   })
-  const busy = act.isPending ? (act.variables ? 'yes' : 'no') : null
-  return { decide: act.mutate, busy, error } as {
-    decide: (approve: boolean) => void
-    busy: 'yes' | 'no' | null
-    error: string | null
-  }
+  const busy: 'yes' | 'no' | null = act.isPending ? (act.variables ? 'yes' : 'no') : null
+  return { decide: act.mutate, busy, error }
 }

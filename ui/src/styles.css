@@ -179,11 +179,17 @@ button.secondary { height: 44px; min-width: 88px; padding: 0 20px; border: 1px s
 .pick:disabled { opacity: 1; }
 button.slim { flex: none; min-width: 0; padding: 0 16px; }
 /* pending: one card at a time in a single grid cell (design) */
+.pagehead { display: flex; flex-direction: column; gap: 4px; margin-bottom: 24px; }
+.pagehead h1 { margin: 0; }
+.pagesub { color: var(--t2); min-height: 1.6em; }
 .pstack { display: grid; overflow-x: clip; }
 .pcard { grid-area: 1 / 1; align-self: start; transition: opacity 240ms ease, transform 420ms var(--S), visibility 0s linear 0s; }
 .pcard[data-pos="next"] { opacity: 0; transform: translateY(24px) scale(.96); visibility: hidden; transition-delay: 0s, 0s, 260ms; }
 .pcard[data-pos="yes"] { opacity: 0; transform: translateX(56px) scale(.96); pointer-events: none; }
 .pcard[data-pos="no"] { opacity: 0; transform: translateX(-56px) scale(.96); pointer-events: none; }
+.kind { font-size: 14px; color: var(--t2); }
+.ptext { font-size: 20px; line-height: 1.4; text-wrap: pretty; }
+.src { font-size: 14px; color: var(--t3); }
 .pend { gap: 16px; }
 .pend-title { font-size: 20px; line-height: 1.4; text-wrap: pretty; overflow-wrap: anywhere; }
 .pend-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
