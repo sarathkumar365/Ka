@@ -85,8 +85,25 @@ def test_a_finished_run_prunes_log_rows_older_than_the_window():
     old, kept = DAY - timedelta(days=LOG_DAYS + 1), DAY - timedelta(days=LOG_DAYS)
     for day in (old, kept):
         db.add_extraction_log(day, NOW, ExtractionLogRow("c", NOW.isoformat(), "ok", "", "[]", 0, 0, 0, 0))
+    for day in (old, kept):
+        db.set_state(f"extraction_done:{day}", "[]")
+        db.set_state(f"extraction_unreadable:{day}", "{}")
     extract_memories(DAY, db, load_data(FIXTURE), FakeAdapter([]), NOW)  # no chats that day
     assert db.extraction_log(old) == [] and len(db.extraction_log(kept)) == 1
+    # the per-day state goes with the log, so app_state does not grow by a row a day forever
+    assert db.get_state(f"extraction_done:{old}") is None and db.get_state(f"extraction_unreadable:{old}") is None
+    assert db.get_state(f"extraction_done:{kept}") == "[]"
+
+
+def test_a_back_dated_run_keeps_its_own_log():
+    """`ka extract --date` for a day past the window must not delete the rows it just wrote."""
+    db = Db(":memory:", "avery")
+    day = DAY - timedelta(days=LOG_DAYS + 5)
+    asked = datetime.combine(day, NOW.time(), tzinfo=UTC)
+    cid = db.new_conversation(asked)
+    db.add_message(cid, {"role": "user", "content": "I like tea"}, asked)
+    extract_memories(day, db, load_data(FIXTURE), FakeAdapter([Reply(text="[]")]), NOW)
+    assert len(db.extraction_log(day)) == 1
 
 
 def test_empty_array_is_recorded_as_no_facts():

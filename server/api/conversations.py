@@ -3,6 +3,7 @@ from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from server.agent.core import BUDGET_SKIPPED, STEP_SKIPPED
 from server.store.db import Db
 
 from .deps import get_db
@@ -62,7 +63,7 @@ def to_items(
                 )
             for c in m.get("tool_calls") or []:
                 result = results.get(c["id"])
-                if result is not None and result.startswith("skipped:"):
+                if result in (STEP_SKIPPED, BUDGET_SKIPPED):
                     continue  # never ran, never shown live; the model still sees it in the history
                 fn = c["function"]
                 try:

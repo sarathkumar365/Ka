@@ -8,7 +8,7 @@
 | Any failure in a scheduled run (key missing, provider down, data repo unreadable) | activity line `extraction failed: ...` (only the adapter's user copy, else "Something went wrong. Try again."; the exception goes to the log), day not recorded, retried next run |
 | Private conversation | extracted by `models.extraction` like any chat, traced without content; an item containing a digit is dropped, because approved memories reach every system prompt |
 | Server off for weeks | only the last 7 days are extracted |
-| Log growth | every run, finished or not, drops `extraction_log` rows of days more than 30 days (`LOG_DAYS`) before the run (`Db.prune_extraction_log`); the log is for checking recent runs |
+| Log growth | every run, finished or not, drops `extraction_log` rows, and the `extraction_done:` and `extraction_unreadable:` state of days more than 30 days (`LOG_DAYS`) before the older of today and the day run (`Db.prune_extraction_log`), so a back-dated `ka extract --date` keeps the rows it just wrote and app_state does not grow a row a day forever |
 | `ka extract --log --local` | prints the log; `--log` reads the database only, so no `models.local` is needed |
 
 Back to [nightly extraction](index.md).

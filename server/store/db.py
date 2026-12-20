@@ -570,12 +570,18 @@ class Db:
             )  # fmt: skip
 
     def prune_extraction_log(self, before: date) -> None:
-        """Drop the rows of days extracted before `before`; the log is for checking recent runs."""
+        """Drop the rows of days extracted before `before`, with those days' retry state (which
+        chats are done, unreadable tries); the log is for checking recent runs."""
         with self.conn:
             self.conn.execute(
                 "delete from extraction_log where user_id=? and day<?",
                 (self.user_id, before.isoformat()),
             )
+            for prefix in ("extraction_done:", "extraction_unreadable:"):
+                self.conn.execute(
+                    "delete from app_state where user_id=? and key like ? and key<?",
+                    (self.user_id, prefix + "%", prefix + before.isoformat()),
+                )
 
     def extraction_log(self, day: date) -> list[ExtractionLogRow]:
         rows = self.conn.execute(

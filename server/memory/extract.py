@@ -181,7 +181,8 @@ def extract_memories(
         result.dropped += row.dropped
         done.add(cid)
         db.set_state(done_key, json.dumps(sorted(done)))
-    db.prune_extraction_log(now.date() - timedelta(days=LOG_DAYS))
+    # a back-dated run (`ka extract --date`) keeps its own day: the window ends at the older date
+    db.prune_extraction_log(min(now.date(), day) - timedelta(days=LOG_DAYS))
     if failed or unreadable:
         # Items already queued stay (the queue dedupes a retry); the day must be tried again.
         problems = [f"the model was unavailable for {failed} chat(s)"] if failed else []
