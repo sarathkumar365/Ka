@@ -34,6 +34,7 @@
   color: var(--t2); font-size: 15px; text-decoration: none;
 }
 .c-nav:hover { color: var(--t1); }
+.c-nav:focus-visible { outline-offset: -2px; }
 .c-nav[aria-current="page"] { background: var(--surf2); color: var(--t1); }
 .c-nav .ic { flex: none; }
 .c-nav .c-badge { position: static; margin-left: auto; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; }

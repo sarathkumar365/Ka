@@ -260,6 +260,7 @@ select.c-in { padding-right: 40px; }
   color: var(--t2); font-size: 15px; text-decoration: none;
 }
 .c-nav:hover { color: var(--t1); }
+.c-nav:focus-visible { outline-offset: -2px; }
 .c-nav[aria-current="page"] { background: var(--surf2); color: var(--t1); }
 .c-nav .ic { flex: none; }
 .c-nav .c-badge { position: static; margin-left: auto; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; }
@@ -310,6 +311,8 @@ svg.ic { flex: none; }
 .activity-pill { display: flex; align-items: center; gap: 10px; max-width: 100%; min-height: 44px; padding: 8px 14px 8px 8px; border: 0; border-radius: var(--r-ctl);
   background: var(--surf); box-shadow: var(--sh-row); color: var(--t2); font-size: 14.5px; text-align: left; }
 .activity-pill:not(:disabled):hover { color: var(--t1); }
+.activity-pill > .c-ring { margin: 0 3.5px; } /* the 21px Ring holds the done tile's 28px slot */
+.activity-pill:focus-visible { outline-offset: -2px; } /* inside the pill: the reveal wrapper clips anything above it */
 .activity-steps { margin-top: 8px; padding: 10px 14px; gap: 2px; }
 .activity-steps .md { color: var(--t2); font-size: 14px; padding-bottom: 6px; }
 .toolline-btn { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0; border: 0; background: transparent; color: var(--t2); font-size: 14px; text-align: left; }
@@ -326,12 +329,13 @@ svg.ic { flex: none; }
 .codeblock pre { margin: 0; padding: 12px 14px; font: 13.5px/1.6 ui-monospace, Menlo, monospace; overflow-x: auto; }
 .codeblock [role="alert"] { display: block; padding: 0 14px 8px; color: var(--t3); font-size: 13px; }
 .codeblock-bar { display: flex; justify-content: space-between; align-items: center; padding: 4px 6px 4px 14px; font-size: 12.5px; color: var(--t3); border-bottom: 1px solid var(--line); }
-.attchip { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 36px; max-width: 220px; padding: 0 2px 0 6px; border-radius: var(--r-tile); background: var(--surf2); font-size: 13.5px; }
+.attchip { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; max-width: 220px; padding: 0 0 0 6px; border-radius: var(--r-tile); background: var(--surf2); font-size: 13.5px; }
 .attchip img, .attchip-file { width: 24px; height: 24px; flex: none; border-radius: 6px; object-fit: cover; }
 .attchip-file { display: grid; place-items: center; background: var(--surf); color: var(--t2); }
 .attchip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attchip-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.attchip-error { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--err); }
+.attchip[data-state="error"] { max-width: min(300px, calc(100vw - 48px)); padding-block: 4px; }
+.attchip-error { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 12px; color: var(--err); } /* two lines: the title tooltip never shows on touch */
 .model-chip { max-width: 100%; height: 30px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--t2); font-size: 13px; white-space: nowrap; transition: background-color 150ms ease, opacity 200ms ease; }
 .model-chip:hover, .model-chip[aria-expanded="true"] { background: color-mix(in srgb, var(--t1) 6%, transparent); color: var(--t1); }
 .model-chip-name { overflow: hidden; text-overflow: ellipsis; }
@@ -405,16 +409,16 @@ svg.ic { flex: none; }
 <div class="secrow"><div class="secbody">
 <div class="grid">
   <div class="stack"><div class="tag">L1 · Ka is working: Ring in the ActivityRow</div>
-    <div><button class="activity-pill" disabled><svg class="c-ring" width="28" height="28" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span>Searching the web</span></button></div>
+    <div><button class="activity-pill" disabled><svg class="c-ring" width="21" height="21" viewBox="-15 -15 30 30"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span>Searching the web</span></button></div>
   </div>
   <div class="stack"><div class="tag">L2 · Button is busy: 16px Ring and the verb, same width</div>
-    <div class="row wrap"><button class="c-btn c-btn-primary" disabled aria-busy="true"><svg class="c-ring" width="16" height="16" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span class="c-btn-label"><span class="c-btn-idle" data-off aria-hidden="true">Run now</span><span class="c-btn-busy">Running</span></span></button><button class="c-btn c-btn-secondary" disabled aria-busy="true"><svg class="c-ring" width="16" height="16" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span class="c-btn-label"><span class="c-btn-idle" data-off aria-hidden="true">Save task</span><span class="c-btn-busy">Saving</span></span></button></div>
+    <div class="row wrap"><button class="c-btn c-btn-primary" disabled aria-busy="true"><svg class="c-ring" width="16" height="16" viewBox="-15 -15 30 30"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span class="c-btn-label"><span class="c-btn-idle" data-off aria-hidden="true">Run now</span><span class="c-btn-busy">Running</span></span></button><button class="c-btn c-btn-secondary" disabled aria-busy="true"><svg class="c-ring" width="16" height="16" viewBox="-15 -15 30 30"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span class="c-btn-label"><span class="c-btn-idle" data-off aria-hidden="true">Save task</span><span class="c-btn-busy">Saving</span></span></button></div>
   </div>
   <div class="stack" data-component="Loading"><div class="tag">L3 · Loading · page or list is loading: centred Ring after 300 ms</div>
-    <div class="c-card"><div class="c-loading" role="status" aria-label="Loading"><svg class="c-ring" width="36" height="36" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg></div></div>
+    <div class="c-card"><div class="c-loading" role="status" aria-label="Loading"><svg class="c-ring" width="36" height="36" viewBox="-15 -15 30 30"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg></div></div>
   </div>
   <div class="stack"><div class="tag">L4 · Long job with steps: Ring and the current step</div>
-    <div class="c-card" style="align-items:center;text-align:center"><svg class="c-ring" width="40" height="40" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><div class="body">Reading your resume</div><div class="meta">Step 2 of 4</div></div>
+    <div class="c-card" style="align-items:center;text-align:center"><svg class="c-ring" width="30" height="30" viewBox="-15 -15 30 30"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><div class="body">Reading your resume</div><div class="meta">Step 2 of 4</div></div>
   </div>
 </div>
 </div><div class="shots"><figure class="shot" data-shot="loading"><img src="shots/loading-dark.png" alt="Loops: the Run button busy (L2)"><figcaption>Loops: the Run button busy (L2)</figcaption></figure></div></div>
@@ -453,7 +457,7 @@ svg.ic { flex: none; }
   <div class="stack" data-component="Button"><div class="tag">Button · primary, secondary, outline, quiet, danger · sm · icon · disabled · busy</div>
     <div class="row wrap"><button class="c-btn c-btn-primary">Primary</button><button class="c-btn c-btn-secondary">Secondary</button><button class="c-btn c-btn-outline">Outline</button><button class="c-btn c-btn-quiet">Quiet</button><button class="c-btn c-btn-danger">Delete</button></div>
     <div class="row wrap"><button class="c-btn c-btn-primary c-btn-sm"><svg class="ic" width="16" height="16"><use href="#i-play"/></svg><span class="c-btn-label"><span class="c-btn-idle">Run</span></span></button><button class="c-btn c-btn-secondary c-btn-sm"><svg class="ic" width="16" height="16"><use href="#i-plus"/></svg><span class="c-btn-label"><span class="c-btn-idle">New task</span></span></button><button class="c-btn c-btn-primary" disabled>Disabled</button></div>
-    <div class="row wrap"><button class="c-btn c-btn-primary c-btn-sm" disabled aria-busy="true"><svg class="c-ring" width="16" height="16" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span class="c-btn-label"><span class="c-btn-idle" data-off aria-hidden="true">Run</span><span class="c-btn-busy">Running</span></span></button></div>
+    <div class="row wrap"><button class="c-btn c-btn-primary c-btn-sm" disabled aria-busy="true"><svg class="c-ring" width="16" height="16" viewBox="-15 -15 30 30"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span class="c-btn-label"><span class="c-btn-idle" data-off aria-hidden="true">Run</span><span class="c-btn-busy">Running</span></span></button></div>
   </div>
   <div class="stack" data-component="ButtonLink"><div class="tag">ButtonLink · a link that looks like a Button</div>
     <div class="row wrap"><a class="c-btn c-btn-primary" href="#controls"><span class="c-btn-label">Set up Ka</span></a><a class="c-btn c-btn-secondary" href="#controls"><span class="c-btn-label">Sign in</span></a></div>
@@ -464,8 +468,8 @@ svg.ic { flex: none; }
   <div class="stack" data-component="CountBadge"><div class="tag">CountBadge · on an IconButton (3, then 0: hidden)</div>
     <div class="row wrap"><button class="c-iconbtn" aria-label="Pending, 3 waiting"><svg class="ic" width="16" height="16"><use href="#i-inbox"/></svg><span class="c-badge" data-on="true">3</span></button><button class="c-iconbtn" aria-label="Pending, 0 waiting"><svg class="ic" width="16" height="16"><use href="#i-inbox"/></svg><span class="c-badge" data-on="false"></span></button></div>
   </div>
-  <div class="stack" data-component="Ring"><div class="tag">Ring · 16 (buttons) and 28 (chat)</div>
-    <div class="row wrap" style="gap:20px"><svg class="c-ring" width="16" height="16" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><svg class="c-ring" width="28" height="28" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg></div>
+  <div class="stack" data-component="Ring"><div class="tag">Ring · 16 (buttons), 21 in a 28px slot (chat), 36 (Loading); the ring fills its box at every size</div>
+    <div class="row wrap" style="gap:20px"><svg class="c-ring" width="16" height="16" viewBox="-15 -15 30 30"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><svg class="c-ring" width="21" height="21" viewBox="-15 -15 30 30"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg></div>
   </div>
   <div class="stack" data-component="Icon"><div class="tag">Icon · Lucide line icons, stroke 1.5, 16 in buttons and tiles, 20 default</div>
     <div class="row wrap" style="gap:16px"><svg class="ic" width="16" height="16"><use href="#i-memory"/></svg><svg class="ic" width="20" height="20"><use href="#i-memory"/></svg></div>
@@ -497,7 +501,7 @@ svg.ic { flex: none; }
   <div class="stack" data-component="Chip"><div class="tag">Chip · grey, lapis, sage, err · dot</div>
     <div class="row wrap"><span class="c-chip c-chip-sage"><span class="c-chip-dot"></span>Active</span><span class="c-chip c-chip-grey"><span class="c-chip-dot"></span>Paused</span><span class="c-chip c-chip-err"><span class="c-chip-dot"></span>Failed</span><span class="c-chip c-chip-lapis">Shadow mode</span><span class="c-chip c-chip-grey">Built in</span></div>
     <div class="tag">AttachmentChip (chat, styles.css)</div>
-    <div class="row wrap"><span class="attchip"><span class="thumb"></span><span class="attchip-name">receipt.jpg</span><button class="c-iconbtn c-iconbtn-sm" aria-label="Remove receipt.jpg"><svg class="ic" width="16" height="16"><use href="#i-close"/></svg></button></span><span class="attchip"><span class="attchip-file"><svg class="ic" width="14" height="14"><use href="#i-file"/></svg></span><span class="attchip-name">statement.pdf</span><button class="c-iconbtn c-iconbtn-sm" aria-label="Remove statement.pdf"><svg class="ic" width="16" height="16"><use href="#i-close"/></svg></button></span></div>
+    <div class="row wrap"><span class="attchip"><span class="thumb"></span><span class="attchip-name">receipt.jpg</span><button class="c-iconbtn" aria-label="Remove receipt.jpg"><svg class="ic" width="16" height="16"><use href="#i-close"/></svg></button></span><span class="attchip"><span class="attchip-file"><svg class="ic" width="14" height="14"><use href="#i-file"/></svg></span><span class="attchip-name">statement.pdf</span><button class="c-iconbtn" aria-label="Remove statement.pdf"><svg class="ic" width="16" height="16"><use href="#i-close"/></svg></button></span><span class="attchip" data-state="error"><span class="attchip-file"><svg class="ic" width="14" height="14"><use href="#i-file"/></svg></span><span class="attchip-text"><span class="attchip-name">scan.heic</span><span class="attchip-error">That file type can't be read. Try a JPG, PNG or PDF.</span></span><button class="c-iconbtn" aria-label="Remove scan.heic"><svg class="ic" width="16" height="16"><use href="#i-close"/></svg></button></span></div>
   </div>
 </div>
 </div><div class="shots"><figure class="shot" data-shot="controls"><img src="shots/controls-dark.png" alt="Settings: switches, rows and text in a Card"><figcaption>Settings: switches, rows and text in a Card</figcaption></figure></div></div>
@@ -588,7 +592,7 @@ svg.ic { flex: none; }
 <div class="grid">
   <div class="stack chatcol"><div class="tag">Bubble · ActivityRow (running, then done, open) · ToolLine · ReplyActions</div>
     <div class="user"><div class="c-bubble">is there snow this weekend?</div><button class="c-iconbtn c-iconbtn-sm" aria-label="Edit message"><svg class="ic" width="16" height="16"><use href="#i-edit"/></svg></button></div>
-    <div><button class="activity-pill" disabled><svg class="c-ring" width="28" height="28" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span>Searching the web</span></button></div>
+    <div><button class="activity-pill" disabled><svg class="c-ring" width="21" height="21" viewBox="-15 -15 30 30"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span>Searching the web</span></button></div>
     <div><button class="activity-pill" aria-expanded="true"><span class="c-tile c-tile-grey c-tile-sm chev" data-open="true"><svg class="ic" width="16" height="16"><use href="#i-chevron"/></svg></span><span>Searched the web, read a page · 2 steps</span></button>
       <div class="c-card activity-steps"><button class="toolline-btn"><span class="chev"><svg class="ic" width="16" height="16"><use href="#i-chevron"/></svg></span><span>Searched the web</span></button><button class="toolline-btn"><span class="chev"><svg class="ic" width="16" height="16"><use href="#i-chevron"/></svg></span><span>Read a page</span></button></div></div>
     <div class="body" style="color:var(--t1)">Light snow Saturday night, 2–4 cm. Sunday clears.</div>
@@ -607,7 +611,7 @@ print(total)</pre></div>
     <div class="composer-demo"><div class="ph">Reply or ask something else</div><button class="c-iconbtn" aria-label="Attach files"><svg class="ic" width="16" height="16"><use href="#i-paperclip"/></svg></button><button class="c-iconbtn send" aria-label="Send"><svg class="ic" width="16" height="16"><use href="#i-send"/></svg></button></div>
   </div>
   <div class="stack"><div class="tag">FeedbackNote · Card + Field, Send note busy (L2)</div>
-    <div class="c-card" style="gap:10px"><label class="c-field"><span class="c-field-label">What went wrong?</span><textarea class="c-in is-focus" rows="3">It used miles.</textarea></label><div class="c-acts"><button class="c-btn c-btn-quiet"><span class="c-btn-label"><span class="c-btn-idle">Cancel</span></span></button><button class="c-btn c-btn-primary" disabled aria-busy="true"><svg class="c-ring" width="16" height="16" viewBox="-20 -20 40 40"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span class="c-btn-label"><span class="c-btn-idle" data-off>Send note</span><span class="c-btn-busy">Sending</span></span></button></div></div>
+    <div class="c-card" style="gap:10px"><label class="c-field"><span class="c-field-label">What went wrong?</span><textarea class="c-in is-focus" rows="3">It used miles.</textarea></label><div class="c-acts"><button class="c-btn c-btn-quiet"><span class="c-btn-label"><span class="c-btn-idle">Cancel</span></span></button><button class="c-btn c-btn-primary" disabled aria-busy="true"><svg class="c-ring" width="16" height="16" viewBox="-15 -15 30 30"><path class="c-ring-edge"/><path class="c-ring-arc"/></svg><span class="c-btn-label"><span class="c-btn-idle" data-off>Send note</span><span class="c-btn-busy">Sending</span></span></button></div></div>
   </div>
 </div>
 </div><div class="shots"><figure class="shot" data-shot="chat"><img src="shots/chat-dark.png" alt="Chat: a finished turn with its ActivityRow open"><figcaption>Chat: a finished turn with its ActivityRow open</figcaption></figure></div></div>

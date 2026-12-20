@@ -41,7 +41,7 @@ Look at every PNG after a retake and redo any that is cut off, blank or on the w
 | L3 | A page or list is loading | `Loading`: a centred Ring where the content will be, only after 300 ms. |
 | L4 | A long job with steps | Ring and the current step (onboarding's KaRing). |
 
-**Clipping.** A wrapper with `overflow-x: clip` adds `c-bleed` (8px padding, -8px margin) so focus rings and shadows show.
+**Clipping.** A wrapper with `overflow-x: clip` adds `c-bleed` (8px padding, -8px margin) so focus rings and shadows show. Full-width controls in a clipping box (`.c-nav`, ActivityRow pill) draw focus inside (`outline-offset: -2px`); composer buttons keep 44px tap targets via a 4px `::after`.
 
 ## Components
 

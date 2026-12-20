@@ -44,6 +44,8 @@ main.screen > * { animation: ka-screen-o 220ms ease both, ka-screen-t 380ms var(
 .activity-pill { display: flex; align-items: center; gap: 10px; max-width: 100%; min-height: 44px; padding: 8px 14px 8px 8px; border: 0; border-radius: var(--r-ctl);
   background: var(--surf); box-shadow: var(--sh-row); color: var(--t2); font-size: 14.5px; text-align: left; }
 .activity-pill:not(:disabled):hover { color: var(--t1); }
+.activity-pill > .c-ring { margin: 0 3.5px; } /* the 21px Ring holds the done tile's 28px slot */
+.activity-pill:focus-visible { outline-offset: -2px; } /* inside the pill: the reveal wrapper clips anything above it */
 .activity-steps { margin-top: 8px; padding: 10px 14px; gap: 2px; }
 .activity-steps .md { color: var(--t2); font-size: 14px; padding-bottom: 6px; }
 /* ToolLine */
@@ -101,6 +103,7 @@ main.screen > * { animation: ka-screen-o 220ms ease both, ka-screen-t 380ms var(
 .composer input { position: absolute; inset: 0; width: 100%; height: 100%; padding: 0 60px 0 20px; border: 0; border-radius: var(--r-card); background: transparent; outline: none; font-size: 16px; transition: padding 300ms var(--E); }
 .composer[data-docked="true"] input { padding-left: 56px; }
 .composer > .c-iconbtn { position: absolute; right: 10px; bottom: 10px; transition: opacity 200ms ease, background-color 150ms ease; }
+.composer > .c-iconbtn::after { content: ""; position: absolute; inset: -4px; } /* 44px tap target around the 36px button */
 .composer > .send:not(:disabled) { background: var(--lapis-btn); color: #fff; }
 .composer[data-busy="true"] > .c-iconbtn { opacity: .3; }
 .composer .mic[data-state="starting"], .composer .mic[data-state="recording"] { color: var(--lapis-hi); }
@@ -109,15 +112,16 @@ main.screen > * { animation: ka-screen-o 220ms ease both, ka-screen-t 380ms var(
 .composer .wave { position: absolute; z-index: 2; left: 150px; right: 110px; top: 16px; height: 24px; width: calc(100% - 260px); color: var(--t2); pointer-events: none; }
 /* attachments: paperclip left of send, picked files as AttachmentChips above the box */
 .composer[data-attach="true"] input { padding-right: 104px; }
-.composer > .attach { right: 50px; }
-.attchips { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); display: flex; gap: 8px; overflow-x: auto; z-index: 2; }
-.attchip { flex: none; display: inline-flex; align-items: center; gap: 8px; height: 36px; max-width: 220px; padding: 0 2px 0 6px; border-radius: var(--r-tile); background: var(--surf2); font-size: 13.5px; }
+.composer > .attach { right: 54px; } /* 8px apart so the two tap targets do not overlap */
+.attchips { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); display: flex; align-items: flex-end; gap: 8px; overflow-x: auto; z-index: 2; }
+.attchip { flex: none; display: inline-flex; align-items: center; gap: 8px; min-height: 36px; max-width: 220px; padding: 0 0 0 6px; border-radius: var(--r-tile); background: var(--surf2); font-size: 13.5px; }
 .attchip img, .attchip-file { width: 24px; height: 24px; flex: none; border-radius: 6px; object-fit: cover; }
 .attchip-file { display: grid; place-items: center; background: var(--surf); color: var(--t2); }
 .attchip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .attchip[data-state="uploading"] { opacity: .6; }
 .attchip-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
-.attchip-error { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--err); }
+.attchip[data-state="error"] { max-width: min(300px, calc(100vw - 48px)); padding-block: 4px; }
+.attchip-error { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 12px; color: var(--err); } /* two lines: the title tooltip never shows on touch */
 .att-sent { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
 .att-sent img { width: 96px; height: 96px; object-fit: cover; border-radius: var(--r-sm); display: block; }
 .att-sent .att-doc { padding: 6px 10px; border-radius: var(--r-sm); background: var(--surf); color: var(--t1); text-decoration: none; font-size: 13px; }

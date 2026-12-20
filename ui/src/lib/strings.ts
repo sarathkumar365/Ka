@@ -58,7 +58,6 @@ export const S = {
     transcribing: 'Transcribing',
   },
   copy: { reply: 'Copy reply', code: 'Copy code', copied: 'Copied' },
-  replying: 'Ka is replying',
   editMessage: 'Edit message',
   editing: 'Editing message',
   cancelEdit: 'Cancel edit',

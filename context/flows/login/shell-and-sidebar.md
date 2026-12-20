@@ -6,7 +6,7 @@ Signed-in screens sit in the `Shell` (`ui/src/app/Shell.tsx`): from 900px up (`u
 
 ## Keyboard and focus
 
-On a phone the drawer closes on Escape, on a tap of the scrim and after any navigation. Opening it moves focus to the first link in the nav and hides the page behind it from Tab (`inert`); closing returns focus to the menu button, held by a ref so a new top-bar button cannot take it. Resizing across 900px resets the drawer to closed.
+On a phone the drawer closes on Escape, on a tap of the scrim and after any navigation. Opening it moves focus to the first link in the nav and hides the page behind it from Tab (`inert`); closing returns focus to the menu button, held by a ref so a new top-bar button cannot take it. Resizing across 900px resets the drawer to closed. The scrolling list clips sideways, so a link's focus ring is drawn inside it (`.c-nav:focus-visible`, `outline-offset: -2px`).
 
 ## Why this way
 

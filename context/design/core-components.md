@@ -9,7 +9,7 @@ Part of the [design rules](index.md). Every export of `ui/src/core/index.ts`, on
 | `IconButton` | Icon-only, `aria-label`; `pressed` toggles; `badge` adds a CountBadge; native props and ref pass through. |
 | `CountBadge` | Small count; always rendered, scales in above 0. |
 | `Icon` | One icon by name (`ICON_NAMES`, `IconName`). |
-| `Ring` | The loading mark; 16 default, 28 in chat; still under reduced motion. |
+| `Ring` | The loading mark; 16 default, 21 in chat (in the 28px slot of the done tile), 36 in `Loading`; the viewBox (-15..15) is the widest the ring gets, so it fills its box at every size; still under reduced motion. |
 | `Field` | Label, control, then hint or error; the control gets `aria-invalid` and `aria-describedby`. |
 | `Input`, `Textarea`, `Select` | Native controls, field look; native props and ref pass through. |
 | `Checkbox` | Native checkbox, drawn box. |
@@ -25,5 +25,5 @@ Part of the [design rules](index.md). Every export of `ui/src/core/index.ts`, on
 | `EmptyState` | Tile, title, line in a card; `tabIndex={-1}` for focus. |
 | `PageHeader`, `Section` | Title, line, action; a titled group. |
 | `SettingRow` | A line in a list Card; optional `lead` (a small Tile); `to` makes it a link with a chevron. |
-| `Menu`, `MenuItem`, `MenuSeparator` | Caller draws the trigger. Closes on Escape, outside click, Tab, a pick (not a `keepOpen` item); focus returns. |
+| `Menu`, `MenuItem`, `MenuSeparator` | Caller draws the trigger. Opens on the checked item (else the first); arrows, Home and End move. Closes on Escape, outside click, Tab, a pick (not a `keepOpen` item); focus returns. |
 | `Loading` | L3 Ring after `delayMs` (300), `role="status"`. |

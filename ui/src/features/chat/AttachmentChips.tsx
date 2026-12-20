@@ -21,7 +21,7 @@ export function PendingChips({ items, onRemove }: { items: PendingAttachment[]; 
             <span className="attchip-name">{x.name}</span>
             {x.error && <span className="attchip-error">{x.error}</span>}
           </span>
-          <IconButton size="sm" icon="close" label={S.remove(x.name)} onClick={() => onRemove(x.key)} />
+          <IconButton icon="close" label={S.remove(x.name)} onClick={() => onRemove(x.key)} />
         </div>
       ))}
     </div>

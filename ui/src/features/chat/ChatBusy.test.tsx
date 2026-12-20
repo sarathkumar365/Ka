@@ -46,4 +46,6 @@ test('while Ka works the ring is only in the activity row and the composer shows
   expect(rings[0].closest('.activity')).not.toBeNull()
   expect(screen.getByRole('textbox', { name: 'Message Ka' }).getAttribute('placeholder')).not.toMatch(/Thinking|Searching/)
   expect(container.querySelector('.chat')?.getAttribute('data-busy')).toBe('true')
+  // one live region speaks the step, or screen readers hear it twice
+  expect(screen.getAllByRole('status').map((r) => r.textContent)).toEqual(['Thinking'])
 })

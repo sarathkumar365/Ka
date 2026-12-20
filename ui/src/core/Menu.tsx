@@ -5,8 +5,9 @@ const MenuContext = createContext<() => void>(() => {})
 
 /**
  * A pop-up list of actions. The caller draws the trigger button and passes `ref` to it; the menu
- * renders nothing while closed, focuses its first item on open, and closes on Escape, an outside
- * click, Tab, or after an item is chosen, returning focus to the trigger.
+ * renders nothing while closed, focuses the checked item on open (else the first), moves with the
+ * arrow keys, Home and End, and closes on Escape, an outside click, Tab, or after an item is
+ * chosen, returning focus to the trigger.
  */
 export function Menu({
   label,
@@ -31,7 +32,8 @@ export function Menu({
 
   useEffect(() => {
     if (!open) return
-    list.current?.querySelector<HTMLElement>('[role^="menuitem"]')?.focus()
+    const first = list.current?.querySelector<HTMLElement>('[aria-checked="true"]') ?? list.current?.querySelector<HTMLElement>('[role^="menuitem"]')
+    first?.focus()
     const onKey = (e: globalThis.KeyboardEvent) => {
       if (e.key === 'Escape') close(true)
     }
@@ -50,12 +52,13 @@ export function Menu({
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === 'Tab') return close(false)
-    const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0
-    if (!step) return
-    e.preventDefault()
     const items = [...(list.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])]
     const at = items.indexOf(document.activeElement as HTMLElement)
-    items[(at + step + items.length) % items.length]?.focus()
+    const n = items.length
+    const to = ({ ArrowDown: (at + 1) % n, ArrowUp: (at - 1 + n) % n, Home: 0, End: n - 1 } as Record<string, number>)[e.key]
+    if (to === undefined) return
+    e.preventDefault()
+    items[to]?.focus()
   }
 
   return (

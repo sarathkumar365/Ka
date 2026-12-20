@@ -10,7 +10,8 @@ import { ToolLine } from './ToolLine'
 export function ActivityRow({ steps, running, status }: { steps: Step[]; running: boolean; status: string }) {
   const [open, setOpen] = useState(false)
   return (
-    <div className="activity" role={running ? 'status' : undefined} aria-label={running ? S.replying : undefined}>
+    // no live region here: ChatPage's hidden status line speaks the step, once
+    <div className="activity">
       <button
         type="button"
         className="activity-pill"
@@ -20,7 +21,7 @@ export function ActivityRow({ steps, running, status }: { steps: Step[]; running
         onClick={() => setOpen(!open)}
       >
         {running ? (
-          <Ring size={28} />
+          <Ring size={21} />
         ) : (
           <span className="c-tile c-tile-grey c-tile-sm chev" data-open={open}>
             <Icon name="chevron" size={16} />

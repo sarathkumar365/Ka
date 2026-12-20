@@ -40,3 +40,19 @@ test('choosing an item runs it, closes the menu and returns focus; a click outsi
   fireEvent.mouseDown(document.body)
   expect(screen.queryByRole('menu')).toBeNull()
 })
+
+test('a pick-one menu opens on the checked item; Home and End jump to the first and last', () => {
+  render(
+    <Menu label="Thinking" trigger={trigger}>
+      <MenuItem checked={false} onSelect={() => {}}>Low</MenuItem>
+      <MenuItem checked onSelect={() => {}}>Medium</MenuItem>
+      <MenuItem checked={false} onSelect={() => {}}>High</MenuItem>
+    </Menu>,
+  )
+  fireEvent.click(screen.getByRole('button', { name: 'More' }))
+  expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: 'Medium' }))
+  fireEvent.keyDown(document.activeElement!, { key: 'End' })
+  expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: 'High' }))
+  fireEvent.keyDown(document.activeElement!, { key: 'Home' })
+  expect(document.activeElement).toBe(screen.getByRole('menuitemradio', { name: 'Low' }))
+})
