@@ -84,7 +84,7 @@ def test_attachment_only_message_is_stored_and_listed(make_client, db):
 
 
 class _Down:
-    def complete(self, messages, tools):
+    def complete(self, messages, tools, tool_choice=None):
         raise AdapterError("down", user="The model is down.")
 
 

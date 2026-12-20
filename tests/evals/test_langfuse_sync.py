@@ -68,7 +68,7 @@ def test_judge_error_fails_when_trusted_and_is_unverified_otherwise():
     from types import SimpleNamespace
 
     class Boom:
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             raise RuntimeError("down")
 
     case = next(c for c in CASES if c.rubric)

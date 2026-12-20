@@ -121,7 +121,7 @@ def test_model_span_names_the_answering_model(memory_exporter):
     class Down:
         model = "local"
 
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             raise AdapterError("down")
 
     vendor = FakeAdapter([Reply(text="ok", model="vendor")])

@@ -49,8 +49,10 @@ class Costed:
         self.inner = inner
         self.cost = Decimal(0)
 
-    def complete(self, messages: list[dict], tools: list[dict]) -> Reply:
-        reply = self.inner.complete(messages, tools)
+    def complete(
+        self, messages: list[dict], tools: list[dict], tool_choice: str | None = None
+    ) -> Reply:
+        reply = self.inner.complete(messages, tools, tool_choice)
         self.cost += reply.usage.cost_usd or Decimal(0)
         return reply
 

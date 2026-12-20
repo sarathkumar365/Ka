@@ -82,7 +82,8 @@ def test_spent_tool_budget_ends_with_the_models_answer(ctx):
     assert answer == "From your profile: Avery Quinn."
     assert msgs[-1] == {**msgs[-1], "role": "assistant", "content": answer}
     assert len([t for t in texts if "Avery Quinn" in t]) == 2 * MAX_STEPS
-    assert adapter.tools[-1] == [] and adapter.calls[-1][-1]["content"] == FINAL_NOTE
+    assert adapter.tools[-1] == adapter.tools[0] and adapter.tool_choices[-1] == "none"
+    assert adapter.calls[-1][-1] == {"role": "user", "content": FINAL_NOTE}
 
 
 def test_declined_write_changes_nothing_and_model_is_told(ctx):
@@ -139,7 +140,7 @@ def test_approved_write_that_crashes_is_reported_not_raised(ctx, monkeypatch):
 
 def test_adapter_error_leaves_user_message_saved(ctx):
     class Down:
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             raise AdapterError("model unavailable after retries")
 
     ctx.db = Db(":memory:", "avery")

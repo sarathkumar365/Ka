@@ -43,7 +43,7 @@ flowchart TD
 | Unknown tool, bad JSON, invalid args | tool result `error: ...`; model retries |
 | Tool raises | `error: Type: msg`; loop continues |
 | Approved write fails at apply | `failed: ...` back to model; nothing half-written |
-| Tool budget used (8 tool steps, 8 calls per step) | extra calls get a `skipped: ...` result; one last call with no tools answers from the results (agent-core failure cases) |
+| Tool budget used (8 tool steps, 8 calls per step) | extra calls get a `skipped: ...` result; one last call with tool calls switched off answers from the results (agent-core failure cases) |
 | Provider down | `AdapterError` after retries; user message stays saved; chat continues |
 | Provider refuses a request field (400 with `param`) | `AdapterError` "model call failed: BadRequestError (field tools)": the type and the field name only, never the provider's message, which can echo keys. A refused `reasoning_effort` on OpenAI is dropped and the call repeated once instead |
 | Provider refuses earlier `reasoning_details` (400) | Repeated once without them; a second failure is an `AdapterError` as above |

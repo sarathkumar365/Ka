@@ -113,7 +113,7 @@ def test_retry_skips_conversations_already_extracted(ctx):
         def __init__(self, fail_on):
             self.calls, self.fail_on = 0, fail_on
 
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             self.calls += 1
             if self.calls in self.fail_on:
                 raise AdapterError("timeout")
@@ -148,7 +148,7 @@ def test_private_conversation_number_guard(ctx):
         def __init__(self):
             self.calls = 0
 
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             self.calls += 1
             return Reply(
                 text='[{"type": "fact", "text": "Pays 2100 a month rent"},'

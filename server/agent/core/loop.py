@@ -7,7 +7,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
-from .types import Adapter, PendingWrite, Reply, ToolCall, ToolInfo
+from .types import Adapter, AdapterError, PendingWrite, Reply, ToolCall, ToolInfo
 
 MAX_STEPS = 8  # model replies that ask for tools, per question; parallel calls are one step
 MAX_CALLS_PER_STEP = 8  # calls run from one reply
@@ -124,42 +124,46 @@ def run_loop(
             text = reply.text or "(no answer)"
             on_event(Event("answer", {"text": text, "message_id": message_id}))
             return text
-        if steps >= MAX_STEPS:  # every call still gets a tool message, so the history stays valid
+        # A skipped call never ran: its tool message keeps the history valid, but no tool_result
+        # event goes out, so nothing reports it as done.
+        if steps >= MAX_STEPS:
             for c in reply.tool_calls:
-                on_event(Event("tool_result", {"name": c.name, "result": BUDGET_SKIPPED}))
                 session.save({"role": "tool", "tool_call_id": c.id, "content": BUDGET_SKIPPED})
             return _final(session, adapter, on_event, last)
         steps += 1
+        run = reply.tool_calls[:MAX_CALLS_PER_STEP]
         # A risky call is blocked once outside text was read this turn, or when another call in
-        # the same reply reads some (the model may have planned both before seeing it). A call
-        # never taints itself, so an untrusted risky tool like a statement import still runs.
-        readers = {c.id for c in reply.tool_calls if c.name in tools and tools[c.name].untrusted}
-        for i, c in enumerate(reply.tool_calls):
-            if i >= MAX_CALLS_PER_STEP:
-                result = STEP_SKIPPED
+        # the same reply reads some (the model may have planned both before seeing it). Only
+        # calls that will run count. A call never taints itself, so an untrusted risky tool
+        # like a statement import still runs.
+        readers = {c.id for c in run if c.name in tools and tools[c.name].untrusted}
+        for c in run:
+            last = f"{c.name} {c.arguments}"
+            tool = tools.get(c.name)
+            if tool is None:  # not loaded, flagged off or made up: the model must not reach it
+                result = f"error: unknown tool: {c.name}"
             else:
-                last = f"{c.name} {c.arguments}"
-                tool = tools.get(c.name)
-                if tool is None:  # not loaded, flagged off or made up: the model must not reach it
-                    result = f"error: unknown tool: {c.name}"
+                others_read = tainted or bool(readers - {c.id})
+                # Outside text from earlier turns stays in the model input, so a planted line
+                # could still steer a memory tool a turn later.
+                stale = tool.memory and step.earlier_untrusted
+                risky = tool.risk == "risky"
+                if risky and queue_risky is not None:
+                    on_event(Event("tool_call", {"name": c.name, "args": {}}))
+                    result = _queue(session, c, tool, queue_risky, others_read or stale)
+                elif risky and (others_read or stale):
+                    result = BLOCKED if others_read else memory_blocked
+                    session.blocked(c.name)
                 else:
-                    others_read = tainted or bool(readers - {c.id})
-                    # Outside text from earlier turns stays in the model input, so a planted line
-                    # could still steer a memory tool a turn later.
-                    stale = tool.memory and step.earlier_untrusted
-                    risky = tool.risk == "risky"
-                    if risky and queue_risky is not None:
-                        on_event(Event("tool_call", {"name": c.name, "args": {}}))
-                        result = _queue(session, c, tool, queue_risky, others_read or stale)
-                    elif risky and (others_read or stale):
-                        result = BLOCKED if others_read else memory_blocked
-                        session.blocked(c.name)
-                    else:
-                        result = _execute(session, c, approve, on_event)
-                        tainted = tainted or tool.untrusted
-                    session.tool_done(c.name)
+                    result = _execute(session, c, approve, on_event)
+                    tainted = tainted or tool.untrusted
+                session.tool_done(c.name)
             on_event(Event("tool_result", {"name": c.name, "result": result}))
             session.save({"role": "tool", "tool_call_id": c.id, "content": result})
+        # on the last step, "ask again" would only meet the budget
+        skip = BUDGET_SKIPPED if steps == MAX_STEPS else STEP_SKIPPED
+        for c in reply.tool_calls[MAX_CALLS_PER_STEP:]:
+            session.save({"role": "tool", "tool_call_id": c.id, "content": skip})
 
 
 def _assistant(reply: Reply) -> dict:
@@ -176,12 +180,17 @@ def _assistant(reply: Reply) -> dict:
     return message
 
 
-def _final(session: Session, adapter: Adapter, on_event, last: str) -> str:
-    """The budget is spent: one last call with no tools, so the model answers from what it has.
-    The note is sent, not saved. Only an empty reply, or one that still asks for tools, stops."""
+def _final(session: Session, adapter: Adapter, on_event: Callable[[Event], None], last: str) -> str:
+    """The budget is spent: one last call where the model may not call tools, so it answers from
+    what it has. The specs still go out (providers refuse tool blocks in the history without
+    them) with tool_choice "none". The note is a user message, sent and never saved. An empty
+    reply, one that still asks for tools, or an AdapterError gets the canned stopped text."""
     step = session.step()
-    note = {"role": "system", "content": FINAL_NOTE}
-    reply = adapter.complete(step.messages + [note], [])
+    note = {"role": "user", "content": FINAL_NOTE}
+    try:
+        reply = adapter.complete(step.messages + [note], step.specs, tool_choice="none")
+    except AdapterError:
+        reply = Reply()
     if reply.text and reply.text.strip() and not reply.tool_calls:
         message_id = session.save(_assistant(reply))
         on_event(Event("answer", {"text": reply.text, "message_id": message_id}))

@@ -182,7 +182,7 @@ class TracedAdapter:
     def model(self) -> str:  # the model asked first; who answered is `Reply.model`
         return getattr(self.inner, "model", "unknown")
 
-    def complete(self, messages: list[dict], tools: list[dict]):
+    def complete(self, messages: list[dict], tools: list[dict], tool_choice: str | None = None):
         with _tracer().start_as_current_span("model") as span:
             _tag(span, "generation")
             span.set_attribute("gen_ai.request.model", self.model)
@@ -191,7 +191,7 @@ class TracedAdapter:
             if effort:
                 span.set_attribute("ka.effort", effort)
             span.set_attribute("langfuse.trace.metadata.task", self.task)
-            reply = self.inner.complete(messages, tools)
+            reply = self.inner.complete(messages, tools, tool_choice)
             if reply.model:  # a fallback changes who answered
                 span.set_attribute("gen_ai.response.model", reply.model)
             if not _private.get()():  # private chats hold finance data: counts and timings only

@@ -92,7 +92,7 @@ def test_unanswered_approval_times_out_and_declines(make_client, cfg):
 
 def test_provider_error_becomes_error_event_and_chat_stays_usable(make_client, db):
     class Down:
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             raise AdapterError("provider reports no credits remaining", user="The model provider has no credits left.")
 
     client = make_client(factory=Down)
@@ -202,7 +202,7 @@ def test_a_failing_end_turn_still_ends_the_stream_and_frees_the_chat(make_client
 
 def test_developer_detail_never_reaches_the_error_frame(make_client, db):
     class Bad:
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             raise AdapterError("model call failed: BadRequestError (field x)")
 
     ev = frames(make_client(factory=Bad), {"text": "hi"})
@@ -212,7 +212,7 @@ def test_developer_detail_never_reaches_the_error_frame(make_client, db):
 
 def test_missing_key_frame_is_plain_copy(make_client):
     class NoKey:
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             raise AdapterError(
                 "OPENAI_API_KEY not set",
                 user="The chat model is not set up. Check the server settings.",

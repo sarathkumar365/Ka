@@ -115,7 +115,9 @@ class OpenAICompatAdapter:
             base_url=base_url, api_key=api_key, timeout=60, max_retries=0, http_client=http
         )
 
-    def complete(self, messages: list[dict], tools: list[dict]) -> Reply:
+    def complete(
+        self, messages: list[dict], tools: list[dict], tool_choice: str | None = None
+    ) -> Reply:
         if self.cache:
             messages = [_cached(m) if m.get("role") == "system" else m for m in messages]
         caps = self.capabilities(self.model)
@@ -129,6 +131,8 @@ class OpenAICompatAdapter:
         }  # fmt: skip
         if tools:
             kwargs["tools"] = tools
+            if tool_choice:  # "none": the history keeps its tool blocks, the model may not call
+                kwargs["tool_choice"] = tool_choice
         extra: dict = {}
         provider: dict = {}
         if self.zdr:

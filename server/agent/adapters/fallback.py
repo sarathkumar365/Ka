@@ -18,9 +18,11 @@ class FallbackAdapter:
     def model(self) -> str:  # the model asked first; who answered is `Reply.model`
         return getattr(self.primary, "model", "unknown")
 
-    def complete(self, messages: list[dict], tools: list[dict]) -> Reply:
+    def complete(
+        self, messages: list[dict], tools: list[dict], tool_choice: str | None = None
+    ) -> Reply:
         try:
-            reply = self.primary.complete(messages, tools)
+            reply = self.primary.complete(messages, tools, tool_choice)
             if reply.tool_calls or (reply.text or "").strip():
                 return reply
             reason = "local model gave no answer"
@@ -30,4 +32,4 @@ class FallbackAdapter:
             log.warning("local model reply unreadable: %s", type(e).__name__)
             reason = "local model reply unreadable"
         self.on_fallback(reason)
-        return self.backup.complete(messages, tools)
+        return self.backup.complete(messages, tools, tool_choice)

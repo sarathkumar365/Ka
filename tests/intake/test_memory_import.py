@@ -32,7 +32,7 @@ def test_import_queues_unverified_items_with_replaces(ctx):
 
 def test_import_failure_is_readable(ctx):
     class Down:
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             raise AdapterError("provider reports no credits remaining", user="The model provider has no credits left.")
 
     with pytest.raises(IntakeError, match="no credits"):

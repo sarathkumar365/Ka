@@ -1,6 +1,6 @@
 # Flow: agent core
 
-**Summary.** The agent loop (ask the model, run the tools it asks for, ask the owner before a write, repeat) lives in `server/agent/core/` and imports nothing but the standard library. Everything Ka-specific (database, prompt, toolkits, attachments, tracing, even the wording that names Ka's tools) reaches it through one small `Session` protocol and a few `run_loop` arguments, so the loop can be tested with a list in memory and lifted out as a library later. The core owns the rules that must not drift: the step budget (8 tool steps per question, 8 calls per step, then one last call with no tools so the model answers from what it found), bad-JSON handling, the approval seam, the headless queue and the untrusted-content guard.
+**Summary.** The agent loop (ask the model, run the tools it asks for, ask the owner before a write, repeat) lives in `server/agent/core/` and imports nothing but the standard library. Everything Ka-specific (database, prompt, toolkits, attachments, tracing, even the wording that names Ka's tools) reaches it through one small `Session` protocol and a few `run_loop` arguments, so the loop can be tested with a list in memory and lifted out as a library later. The core owns the rules that must not drift: the step budget (8 tool steps per question, 8 calls per step, then one last call with tool calls switched off so the model answers from what it found), bad-JSON handling, the approval seam, the headless queue and the untrusted-content guard.
 
 ```mermaid
 flowchart TD
@@ -17,13 +17,13 @@ flowchart TD
     X -->|PendingWrite| AP[approve? apply : declined]
     U & Q & B & MB & X & AP --> T[session.save tool message]
     T -->|steps left| S
-    T -->|budget used, model asks again| F[skip those calls, one call with no tools + FINAL_NOTE]
+    T -->|budget used, model asks again| F[skip those calls, one call with tool_choice none + FINAL_NOTE]
     F --> A
 ```
 
 ## The pieces
 
-- **`core/types.py`**: what the loop speaks in. `Adapter` (one method, `complete(messages, specs) -> Reply`), `Reply`, `ToolCall`, `Usage`, `AdapterError`, `PendingWrite`, and `ToolInfo`, the five labels the guard reads off a tool (`name`, `risk`, `untrusted`, `approval`, `memory`).
+- **`core/types.py`**: what the loop speaks in. `Adapter` (one method, `complete(messages, specs, tool_choice=None) -> Reply`; `"none"` sends the specs but forbids calls), `Reply`, `ToolCall`, `Usage`, `AdapterError`, `PendingWrite`, and `ToolInfo`, the five labels the guard reads off a tool (`name`, `risk`, `untrusted`, `approval`, `memory`).
 - **`core/loop.py`**: `run_loop(session, adapter, *, approve, on_event, queue_risky, tainted, memory_blocked)`, `Session`, `Step`, `Event`, `MAX_STEPS`, `MAX_CALLS_PER_STEP`, `FINAL_NOTE`, `BLOCKED`, `MEMORY_BLOCKED` (the generic refusal; Ka passes its own).
 - **[Worked example](worked-example.md)**: one turn through `MemorySession`, the in-memory session the core tests use, from the first `step()` to the `answer` event.
 - **[Ka harness](harness.md)**: `server/agent/turn.py`, where `run_turn` and `KaSession` plug Ka's database, prompt, toolkits, attachments and tracing in.
@@ -32,7 +32,7 @@ flowchart TD
 ## Why this way
 
 - **A protocol, not callables or a separate package.** Passing Db and tracing as loose callables left nothing stopping the next change from importing `Db` again; a separate package with its own `pyproject` costs packaging before anyone else uses it. A `Session` plus `tests/agent/core/test_boundary.py`, which fails on any non-stdlib import and on any Ka tool name in core source, makes the line real at low cost.
-- **Budget steps, then answer.** A cap on single calls let one wide parallel reply spend the whole budget, and the turn ended with a canned stop while the results sat unread (KA-066). Counting model replies keeps parallel searches cheap; the final no-tools call, with a note that is sent but never saved, is the usual "final answer step". Only an empty final reply, or one that still asks for tools, gets the canned `stopped` text.
+- **Budget steps, then answer.** A cap on single calls let one wide parallel reply spend the whole budget, and the turn ended with a canned stop while the results sat unread (KA-066). Counting model replies keeps parallel searches cheap; the final call with `tool_choice="none"` and a user-role note that is sent but never saved is the usual "final answer step". The specs still go out because Anthropic refuses tool blocks in the history without tools defined; the note is a user message because a trailing system message gets a cache breakpoint and some providers hoist it. Only an empty final reply, one that still asks for tools, or an `AdapterError` gets the canned `stopped` text. Skipped calls get a tool message (the history stays valid) but no `tool_result` event, so chat never logs a call that did not run.
 - **The memory rule is a label.** The old guard checked `c.name == "remember"`. Now any tool with `memory=True` is refused while outside text from earlier turns is still in view (`step.earlier_untrusted`), because a planted line in an old statement could still steer it. The refusal text is an argument, since the way out (Ka: `propose_memory`, which queues a card) belongs to the system around the loop.
 
 Interview questions: [interview/agent-core.interview.md](../interview/agent-core.interview.md).

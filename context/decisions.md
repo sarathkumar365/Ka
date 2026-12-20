@@ -96,7 +96,7 @@ Finance sheet layout (in the .dev account's Ka folder):
 - System prompt: role (Ka, my personal assistant), my profile and guardrails loaded every call, rules (use only stored facts, cite their IDs, ask before risky writes), and tool hints.
 - Loop: build the messages, call the model, run the tools it asks for, feed errors back as results, repeat until it answers. Every step is logged.
 - Approval: for a risky write the agent shows the diff in chat and waits for yes or no.
-- Step budget: 8 tool steps per question (parallel calls in one reply are one step, at most 8 calls each), then one last call with no tools so the agent answers from what it found and says what is still unknown (was 10 single calls and a canned stop until KA-066).
+- Step budget: 8 tool steps per question (parallel calls in one reply are one step, at most 8 calls each), then one last call with tool calls switched off so the agent answers from what it found and says what is still unknown (was 10 single calls and a canned stop until KA-066).
 - Sessions start fresh. Conversations are saved and searchable through search\_conversations.
 - Inner loop only for now; no outer loop until the agent needs to run on its own.
 
@@ -104,7 +104,7 @@ Finance sheet layout (in the .dev account's Ka folder):
 
 The loop only talks to interfaces; it never knows which model or tool it is calling.
 
-- loop: run\_turn builds the messages, calls the adapter, runs requested tools, feeds results and errors back, stops at 10 steps.
+- loop: run\_turn builds the messages, calls the adapter, runs requested tools, feeds results and errors back, and after 8 tool steps makes one last call with tool calls switched off so it answers from what it has.
 - adapters: one interface (complete), one class per provider. Translates requests out and replies back, retries timeouts and rate limits, config from environment variables. OpenRouter and Ollama share one class to start.
 - tools: a registry. Each tool has a name, description, Pydantic args model, function and READ or WRITE label; registered with a decorator; args validated before running.
 - prompt: system prompt text in a template file, built once per session (role, profile, guardrails, tool hints), re-sent with every call.

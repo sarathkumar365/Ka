@@ -47,7 +47,10 @@ class Reply:
 
 
 class Adapter(Protocol):
-    def complete(self, messages: list[dict], tools: list[dict]) -> Reply: ...
+    # tool_choice "none": the specs are sent but the model may not call them
+    def complete(
+        self, messages: list[dict], tools: list[dict], tool_choice: str | None = None
+    ) -> Reply: ...
 
 
 @dataclass

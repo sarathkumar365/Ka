@@ -12,7 +12,7 @@ from .test_openai_compat import REQ, FakeClient, httpx
 class Boom:
     model = "qwen3:8b"
 
-    def complete(self, messages, tools):
+    def complete(self, messages, tools, tool_choice=None):
         raise AdapterError("model unavailable after retries")
 
 
@@ -59,7 +59,7 @@ def test_unreadable_local_reply_falls_back():
     class Garbled:
         model = "qwen3:8b"
 
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             raise AttributeError("'NoneType' object has no attribute 'name'")
 
     seen = []

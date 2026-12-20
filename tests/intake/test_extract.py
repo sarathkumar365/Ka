@@ -57,7 +57,7 @@ def test_invalid_json_is_retried_once_then_fails_readably():
 
 def test_provider_error_is_readable():
     class Down:
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             raise AdapterError(
                 "provider reports no credits remaining",
                 user="The model provider has no credits left.",
@@ -133,7 +133,7 @@ def test_odd_types_and_dates_from_the_model_do_not_crash():
 
 def test_adapter_detail_never_reaches_the_job_message():
     class Bad:
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             raise AdapterError("model call failed: BadRequestError (field x)")
 
     with pytest.raises(IntakeError) as e:

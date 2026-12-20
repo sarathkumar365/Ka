@@ -55,11 +55,11 @@ def test_local_first_records_fallback(tmp_path):
     factories, status, _ = build(cfg(tmp_path), "local_first")
     adapter = factories["chat"]()
 
-    def down(messages, tools):
+    def down(messages, tools, tool_choice=None):
         raise AdapterError("model unavailable after retries")
 
     adapter.primary.complete = down
-    adapter.backup.complete = lambda messages, tools: Reply(text="vendor")
+    adapter.backup.complete = lambda messages, tools, tool_choice=None: Reply(text="vendor")
     assert adapter.complete([], []).text == "vendor"
     assert status.as_dict()["fallbacks"] == {
         "chat": {"count": 1, "last_reason": "model unavailable after retries"}

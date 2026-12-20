@@ -57,7 +57,7 @@ def test_unexpected_error_is_generic_and_does_not_stick(setup):
     cfg, db, resume = setup
 
     class Boom:
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             raise RuntimeError("secret path /Users/x")
 
     job = start(db)
@@ -115,7 +115,7 @@ def test_memory_job_several_assistants(setup):
         def __init__(self):
             self.calls = []
 
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             self.calls.append(messages)
             if len(self.calls) == 2:
                 raise AdapterError("timeout")
@@ -139,7 +139,7 @@ def test_memory_job_all_sources_fail(setup):
     job = db.new_intake_job("memory", NOW)
 
     class Down:
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             raise AdapterError("down")
 
     run_memory_job(job, [("claude", "a"), ("chatgpt", "b")], cfg, Down(), lambda: NOW)
@@ -182,7 +182,7 @@ def test_onboarding_job_all_parts(setup):
         def __init__(self):
             self.n = 0
 
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             self.n += 1
             if self.n == 1:
                 return Reply(text=GOOD)
@@ -211,7 +211,7 @@ def test_onboarding_job_nothing_usable_fails(setup, tmp_path):
     job = db.new_intake_job("onboarding", NOW)
 
     class Down:
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             raise AdapterError("down")
 
     run_onboarding_job(job, [bad], None, [("claude", "a")], cfg, Down(), lambda: NOW)
@@ -260,7 +260,7 @@ def test_onboarding_job_reports_each_part(setup):
     class Script:
         n = 0
 
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             Script.n += 1
             if Script.n == 1:
                 return Reply(text=GOOD)

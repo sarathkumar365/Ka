@@ -75,9 +75,9 @@ class BudgetAdapter:
     def model(self) -> str:  # the inner adapter's, read live: a fallback inside changes it
         return getattr(self.inner, "model", "unknown")
 
-    def complete(self, messages: list[dict], tools: list[dict]):
+    def complete(self, messages: list[dict], tools: list[dict], tool_choice: str | None = None):
         self.budget.check()
-        reply = self.inner.complete(messages, tools)
+        reply = self.inner.complete(messages, tools, tool_choice)
         self.budget.charge_model(reply.usage, reply.model or self.model)
         return reply
 

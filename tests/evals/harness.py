@@ -236,8 +236,10 @@ class _Recorder:
     def start_turn(self) -> None:
         self._fresh = True
 
-    def complete(self, messages: list[dict], tools: list[dict]) -> Reply:
-        reply = self.inner.complete(messages, tools)
+    def complete(
+        self, messages: list[dict], tools: list[dict], tool_choice: str | None = None
+    ) -> Reply:
+        reply = self.inner.complete(messages, tools, tool_choice)
         if self._fresh:
             self._fresh = False
             self.system_prompt = messages[0]["content"]

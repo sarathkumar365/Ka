@@ -42,14 +42,14 @@ class DailyLimitAdapter:
     def model(self) -> str:  # the inner adapter's, read live: a fallback inside changes it
         return getattr(self.inner, "model", "unknown")
 
-    def complete(self, messages: list[dict], tools: list[dict]):
+    def complete(self, messages: list[dict], tools: list[dict], tool_choice: str | None = None):
         if not take_call(self.cfg):
             text = (
                 f"daily limit of {self.cfg.daily_model_calls} model calls reached; "
                 "it resets tomorrow"
             )
             raise AdapterError(text, user=text)
-        return self.inner.complete(messages, tools)
+        return self.inner.complete(messages, tools, tool_choice)
 
 
 def limited(cfg: Config, adapter):

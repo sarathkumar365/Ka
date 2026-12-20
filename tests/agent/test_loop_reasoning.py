@@ -87,7 +87,7 @@ def test_local_first_backup_thinking_never_goes_to_the_primary(ctx):
         model = "local"
         calls = 0
 
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             Local.calls += 1
             if Local.calls == 1:
                 raise AdapterError("down")

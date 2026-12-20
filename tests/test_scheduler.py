@@ -96,7 +96,7 @@ def test_provider_outage_does_not_mark_day_done(ctx):
     db.conn.close()
 
     class Down:
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             raise AdapterError("provider timeout")
 
     nightly_job(cfg, lambda: Down(), today=lambda: TODAY).run()

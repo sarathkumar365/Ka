@@ -47,7 +47,7 @@ def test_loop_run_cannot_see_schedule_or_remember(ctx):
     seen = []
 
     class Spy(FakeAdapter):
-        def complete(self, messages, tools):
+        def complete(self, messages, tools, tool_choice=None):
             seen.extend(t["function"]["name"] for t in tools)
             return super().complete(messages, tools)
 
