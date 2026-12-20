@@ -89,6 +89,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-061 | Memory | Nightly extraction showed nothing about what it read or got back; an unreadable reply counted as "no facts" | medium | fixed |
 | KA-062 | Chat | The loading ring sometimes vanished while Ka was still working; a busy turn showed a row per tool step | medium | fixed |
 | KA-063 | Chat | Selects and text boxes had cut edges (feedback note, Settings, Loops form) | low | fixed |
+| KA-064 | Chat | Reply text flickers and jumps while it appears (priority) | high | open |
 
 ## Buckets
 
@@ -1062,6 +1063,48 @@ desktop, and by the review after it.
   the Loops form labels did not use the shared `.field` style.
 - **Fix:** one base style for every `select` and `textarea` in `styles.css`; animated chat rows keep
   6 px of room on each side; the Loops form uses `.field`.
+
+### KA-064 Reply text flickers and jumps while it appears (priority)
+
+- **Status:** open, priority
+- **Severity:** high
+- **Found:** 2026-12-19, owner on iPhone and desktop. While a reply types out, lines jump down,
+  words hop between lines and the paragraph shifts sideways and up and down. It is hard on the eyes
+  and can cause nausea. The Claude app shows new text a line at a time at the bottom, and the
+  paragraph shifts once per new line.
+- **Likely causes in Ka (from reading the code, not yet measured):**
+  1. `useTypewriter` (`ui/src/features/chat/useTypewriter.ts`) reveals 2 characters every 24 ms,
+     so a word grows letter by letter and jumps to the next line when it no longer fits.
+  2. Each step re-parses the whole reply as Markdown (`Markdown.tsx`, about 40 times a second).
+     Half-typed syntax (`**`, `-`, `#`, a code fence) flips between plain text and an element,
+     so text moves sideways.
+  3. `.md { text-wrap: pretty }` in `styles.css` re-balances the line breaks of the whole paragraph
+     on every change, so lines that were already shown reflow.
+  4. Two scroll mechanisms fight: a smooth `scrollTo` on each change (`ChatPage.tsx`) and an
+     instant `scrollTop` from `followGrowth` (`follow.ts`), which gives vertical judder.
+  5. The row's opening animation (`.reveal`, height 0fr to 1fr) runs while its text is growing.
+- **What others found:**
+  - Pace by words or lines, not characters, from a buffer at a steady rate (Vercel AI SDK
+    `smoothStream`, word chunks by default; LibreChat smooth streaming).
+  - Fade new words in with opacity only, which changes no layout; skip the fade inside code blocks
+    and tables (LibreChat).
+  - Hold back Markdown that is still ambiguous (an unclosed `*` or fence) until it completes, then
+    render it as one element (Shopify Sidekick).
+  - Freeze finished blocks and re-render only the last open block (block memoisation); append
+    instead of re-rendering (Chrome's guidance for streamed LLM responses).
+  - Keep containers from pushing content around while they grow (Smashing Magazine, "Designing
+    Stable Interfaces For Streaming Content").
+- **Direction for the fix (to design later, not done):** reveal by whole words or lines from a
+  buffer; render finished blocks once and only the last block per step; hold incomplete Markdown;
+  apply `text-wrap: pretty` only after the reply is complete; one scroll mechanism that pins the end
+  in a single `requestAnimationFrame` write, never smooth scroll while following; no height
+  animation on a row whose text is still growing. Check against a screen recording on iPhone before
+  and after.
+- **Sources:** https://developer.chrome.com/docs/ai/render-llm-responses ;
+  https://shopify.engineering/sidekicks-improved-streaming ;
+  https://smashingmagazine.com/2026/05/designing-stable-interfaces-streaming-content/ ;
+  https://ai-sdk.dev/docs/reference/ai-sdk-core/smooth-stream.md ;
+  https://www.librechat.ai/docs/features/smooth_streaming
 
 ## Security
 
