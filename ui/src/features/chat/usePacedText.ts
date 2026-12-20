@@ -39,7 +39,8 @@ export function usePacedText(text: string, arriving: boolean): string {
     let budget = 0
     const tick = (now: number) => {
       const { text: full, arriving: open, shown } = live.current
-      const dt = Math.min((now - last) / 1000, 0.1)
+      // no small cap: a throttled or hidden pane runs few frames, and must still catch up
+      const dt = Math.max(0, (now - last) / 1000)
       last = now
       if (shown < full.length) {
         budget += Math.max(MIN_WPS, wordsIn(full.slice(shown))) * dt
