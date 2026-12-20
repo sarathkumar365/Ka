@@ -1,3 +1,4 @@
+import { Field, Input } from '../../core'
 import type { BasicsDraft } from './draft'
 
 export function StepBasics({ value, onChange }: { value: BasicsDraft; onChange: (v: BasicsDraft) => void }) {
@@ -6,18 +7,15 @@ export function StepBasics({ value, onChange }: { value: BasicsDraft; onChange: 
     <div className="step">
       <h1>First, the basics</h1>
       <p className="lead">Only what you want Ka to know. You can change any of it later.</p>
-      <label className="field">
-        <span>What should Ka call you?</span>
-        <input value={value.name} onChange={set('name')} />
-      </label>
-      <label className="field">
-        <span>Where do you live?</span>
-        <input value={value.where} onChange={set('where')} />
-      </label>
-      <label className="field">
-        <span>What do you do for work?</span>
-        <input value={value.role} onChange={set('role')} />
-      </label>
+      <Field label="What should Ka call you?">
+        <Input value={value.name} onChange={set('name')} />
+      </Field>
+      <Field label="Where do you live?">
+        <Input value={value.where} onChange={set('where')} />
+      </Field>
+      <Field label="What do you do for work?">
+        <Input value={value.role} onChange={set('role')} />
+      </Field>
     </div>
   )
 }

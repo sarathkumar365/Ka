@@ -202,6 +202,7 @@ select.c-in { padding-right: 40px; }
 .c-section { display: flex; flex-direction: column; gap: 10px; }
 .c-section-title { margin: 0; font-size: 13px; font-weight: 500; color: var(--t3); text-transform: uppercase; letter-spacing: .06em; }
 .c-setrow { display: flex; align-items: center; gap: 12px; padding: 12px 0; color: inherit; text-decoration: none; }
+.c-setrow-title { overflow-wrap: anywhere; }
 .c-setrow + .c-setrow { border-top: 1px solid var(--line); }
 .c-setrow-link > .ic:last-child { color: var(--t3); }
 .c-setrow-link:hover .c-setrow-title { color: var(--lapis-hi); }
@@ -328,6 +329,10 @@ svg.ic { flex: none; }
 .model-chip:hover, .model-chip[aria-expanded="true"] { background: color-mix(in srgb, var(--t1) 6%, transparent); color: var(--t1); }
 .model-chip-name { overflow: hidden; text-overflow: ellipsis; }
 .model-chip-effort { color: var(--t3); text-transform: capitalize; }
+.model-thinking { display: flex; flex-direction: column; gap: 6px; padding: 4px 6px 6px; }
+.model-levels { display: flex; flex-wrap: wrap; gap: 2px; }
+.model-levels .c-menu-item { width: auto; height: 32px; padding: 0 10px; text-transform: capitalize; }
+.model-levels .c-menu-item[aria-checked="true"] { background: color-mix(in srgb, var(--t1) 9%, transparent); }
 /* sheet-only stand-ins for layout the app does with absolute positioning */
 .chatcol { display: flex; flex-direction: column; gap: 12px; }
 .chatcol .user { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
@@ -472,8 +477,8 @@ svg.ic { flex: none; }
     <div data-component="Checkbox" class="stack"><div class="tag">Checkbox</div>
       <div class="row wrap" style="gap:20px"><label class="c-check"><input type="checkbox" checked><span class="c-check-box" aria-hidden="true"><svg class="ic" width="12" height="12"><use href="#i-check"/></svg></span><span>May use finance</span></label><label class="c-check"><input type="checkbox"><span class="c-check-box" aria-hidden="true"><svg class="ic" width="12" height="12"><use href="#i-check"/></svg></span><span>Ask first</span></label></div>
     </div>
-    <div data-component="Switch" class="stack"><div class="tag">Switch · on, off, read only</div>
-      <div class="row wrap"><button class="c-switch" type="button" role="switch" aria-checked="true" aria-label="On"><span></span></button><button class="c-switch" type="button" role="switch" aria-checked="false" aria-label="Off"><span></span></button><button class="c-switch" type="button" role="switch" aria-checked="true" aria-disabled="true" aria-label="Read only"><span></span></button></div>
+    <div data-component="Switch" class="stack"><div class="tag">Switch · on, off, read only (optional title: hover hint)</div>
+      <div class="row wrap"><button class="c-switch" type="button" role="switch" aria-checked="true" aria-label="On"><span></span></button><button class="c-switch" type="button" role="switch" aria-checked="false" aria-label="Off"><span></span></button><button class="c-switch" type="button" role="switch" aria-checked="true" aria-disabled="true" aria-label="Read only" title="Set in config.yaml"><span></span></button></div>
     </div>
     <div data-component="Segmented" class="stack"><div class="tag">Segmented</div>
       <div class="c-seg" role="group" aria-label="Thinking"><button type="button" aria-pressed="false">Low</button><button type="button" aria-pressed="true">Medium</button><button type="button" aria-pressed="false">High</button></div>
@@ -550,7 +555,7 @@ svg.ic { flex: none; }
     <div class="c-menu-wrap" style="min-height:190px"><div class="c-menu" role="menu" aria-label="Task actions" style="position:static"><button class="c-menu-item" role="menuitem" tabindex="-1"><svg class="ic" width="16" height="16"><use href="#i-pause"/></svg><span class="c-grow">Pause</span></button><button class="c-menu-item" role="menuitem" tabindex="-1"><svg class="ic" width="16" height="16"><use href="#i-check"/></svg><span class="c-grow">Allow direct writes</span></button><button class="c-menu-item" role="menuitem" tabindex="-1"><svg class="ic" width="16" height="16"><use href="#i-list"/></svg><span class="c-grow">Show runs</span></button><hr class="c-menu-sep"><button class="c-menu-item c-menu-danger" role="menuitem" tabindex="-1"><svg class="ic" width="16" height="16"><use href="#i-trash"/></svg><span class="c-grow">Delete</span></button></div></div>
   </div>
   <div class="stack" data-component="MenuItem"><div class="tag">MenuItem · icon, danger, checked (model picker), keepOpen (thinking levels: chosen without closing)</div>
-    <div class="c-menu-wrap"><div class="c-menu" role="menu" aria-label="Model" style="position:static"><button class="c-menu-item" role="menuitemradio" aria-checked="true" tabindex="-1"><span class="c-grow">Model A</span><svg class="ic" width="16" height="16"><use href="#i-check"/></svg></button><button class="c-menu-item" role="menuitemradio" aria-checked="false" tabindex="-1"><span class="c-grow">Model B</span></button><hr class="c-menu-sep"><div class="row" style="padding:4px 10px 6px"><span class="c-meta c-grow">Thinking</span><div class="c-seg" role="group" aria-label="Thinking"><button type="button" aria-pressed="false">Low</button><button type="button" aria-pressed="true">Med</button><button type="button" aria-pressed="false">High</button></div></div></div></div>
+    <div class="c-menu-wrap"><div class="c-menu" role="menu" aria-label="Model" style="position:static"><button class="c-menu-item" role="menuitemradio" aria-checked="true" tabindex="-1"><span class="c-grow">Model A</span><svg class="ic" width="16" height="16"><use href="#i-check"/></svg></button><button class="c-menu-item" role="menuitemradio" aria-checked="false" tabindex="-1"><span class="c-grow">Model B</span></button><hr class="c-menu-sep"><div class="model-thinking" role="group" aria-label="Thinking"><span class="c-meta" aria-hidden="true">Thinking</span><div class="model-levels"><button class="c-menu-item" role="menuitemradio" aria-checked="false" tabindex="-1"><span class="c-grow">Low</span></button><button class="c-menu-item" role="menuitemradio" aria-checked="true" tabindex="-1"><span class="c-grow">Medium</span></button><button class="c-menu-item" role="menuitemradio" aria-checked="false" tabindex="-1"><span class="c-grow">High</span></button></div></div></div></div>
   </div>
   <div class="stack" data-component="MenuSeparator"><div class="tag">MenuSeparator · a hairline between groups (above Delete in the first menu)</div><div class="c-menu-wrap"><div class="c-menu" role="menu" aria-label="Separator sample" style="position:static"><button class="c-menu-item" role="menuitem" tabindex="-1"><span class="c-grow">Pause</span></button><hr class="c-menu-sep"><button class="c-menu-item c-menu-danger" role="menuitem" tabindex="-1"><span class="c-grow">Delete</span></button></div></div></div>
   <div class="stack" data-component="PageHeader"><div class="tag">PageHeader · title, one line, main action</div>

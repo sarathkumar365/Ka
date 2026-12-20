@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { useKaRing } from './KaRing'
+import { Button, Notice } from '../../core'
 import { api, errorText, keys, type PartState } from '../../lib/api'
 import { basicsFilled, type Draft, hasInput, summaryLine, toForm } from './draft'
 import { toItems } from './memory'
 import { reducedMotion } from './ring'
 import { useIntakeJob } from './useIntakeJob'
 import { providerName } from './provider'
+import { S } from '../../lib/strings'
 
 export type SendPhase = 'idle' | 'sending' | 'running' | 'done' | 'failed'
 
@@ -203,9 +205,9 @@ export function StepSend({
                 </div>
               ))}
               <div>
-                <button className="primary" disabled={reviewing} onClick={review}>
-                  Review in Pending
-                </button>
+                <Button kind="primary" disabled={reviewing} onClick={review}>
+                  {S.onboarding.review}
+                </Button>
               </div>
             </>
           )}
@@ -223,20 +225,18 @@ export function StepSend({
       </ul>
       <div className="sub">Ka sends this to {provider} to read it.</div>
       {phase === 'failed' && (
-        <div className="notice" role="alert">
-          {send.isError ? errorText(send.error) : job?.message}
-        </div>
+        <Notice tone="error">{send.isError ? errorText(send.error) : job?.message}</Notice>
       )}
       <div>
-        <button
+        <Button
           ref={buttonRef}
-          className="primary"
+          kind="primary"
           style={buttonHidden ? { visibility: 'hidden' } : undefined}
           disabled={!hasInput(draft) || send.isPending || (leaving && phase !== 'failed')}
           onClick={() => (phase === 'failed' ? retry() : start())}
         >
-          {phase === 'failed' ? 'Try again' : 'Send to Ka'}
-        </button>
+          {phase === 'failed' ? S.onboarding.retry : S.onboarding.send}
+        </Button>
       </div>
     </div>
   )

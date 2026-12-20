@@ -36,7 +36,7 @@ type Shape = {
 };
 
 const K60 = 0.085;
-const BUTTON_RADIUS = 10; // matches button.primary border-radius in styles.css
+const BUTTON_RADIUS = 12; // matches Button's --r-ctl radius (core/tokens.css)
 const RING_STROKE = 7;
 const BREATH_S = 3.2;
 

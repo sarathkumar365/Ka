@@ -30,11 +30,14 @@ export function Switch({
   label,
   onClick,
   describedBy,
+  title,
 }: {
   on: boolean
   label: string
   onClick?: () => void
   describedBy?: string
+  /** A hover hint for mouse users, e.g. why a read-only switch cannot be changed. */
+  title?: string
 }) {
   return (
     <button
@@ -45,6 +48,7 @@ export function Switch({
       className="c-switch"
       aria-disabled={!onClick || undefined}
       aria-describedby={describedBy}
+      title={title}
       onClick={onClick}
     >
       <span />

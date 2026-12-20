@@ -153,33 +153,18 @@ main.screen > * { animation: ka-screen-o 220ms ease both, ka-screen-t 380ms var(
 [data-theme="light"] .entity-light > div { background: var(--lapis); box-shadow: 0 0 6px rgba(47,79,196,.5); }
 
 /* pages */
-/* pre-core shared looks still used by Loops, onboarding, settings and sign-in (they move to core in later tasks) */
+/* pre-core shared looks, still used by Loops (it moves to core in a later task) */
 .card { margin-bottom: 20px; padding: 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surf); display: flex; flex-direction: column; gap: 12px; }
 .hint { font-size: 14px; color: var(--t2); }
 button.primary { height: 44px; min-width: 88px; padding: 0 20px; border: 0; border-radius: 10px; background: var(--lapis-btn); color: #fff; font-weight: 500; }
 button.secondary { height: 44px; min-width: 88px; padding: 0 20px; border: 1px solid var(--line); border-radius: 10px; background: transparent; }
 .notice { margin-bottom: 20px; padding: 10px 14px; border-radius: 8px; background: var(--surf2); color: var(--t2); font-size: 14px; }
 .page { padding-top: 32px; padding-bottom: calc(32px + var(--safe-b)); }
-.page h1 { margin: 0; font-size: 20px; font-weight: 500; }
-.page h2 { margin: 28px 0 8px; font-size: 14px; font-weight: 500; color: var(--t2); }
+:where(.page) h1 { margin: 0; font-size: 20px; font-weight: 500; } /* :where keeps PageHeader's own title size */
+.page-stack { display: flex; flex-direction: column; gap: 28px; } /* a page of PageHeader and Sections */
 .sub { color: var(--t2); font-size: 14px; margin: 0 0 12px; }
-.log { list-style: none; margin: 0; padding: 0; }
-.log li { display: flex; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
-.log .t { flex: none; width: 56px; color: var(--t3); font-size: 14px; line-height: 1.85; }
-.day + .day { margin-top: 24px; }
-.day h2 { margin: 0 0 8px; }
-/* settings: sections 32px apart, rows as in the design */
-.settings { display: flex; flex-direction: column; gap: 32px; }
-.settings h1 { margin: 0; }
-.settings section { display: flex; flex-direction: column; }
-.settings h2 { margin: 0 0 8px; }
-.srow { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 0; border-top: 1px solid var(--line); }
-.srow.wrap { flex-wrap: wrap; gap: 8px 12px; }
-.stext { display: flex; flex-direction: column; min-width: 0; }
-.stext span + span { font-size: 14px; color: var(--t2); overflow-wrap: anywhere; }
-
-.pick:disabled { opacity: 1; }
-button.slim { flex: none; min-width: 0; padding: 0 16px; }
+/* settings values: the model name or id on the right of its row */
+.setvalue { min-width: 0; max-width: 60%; text-align: right; overflow-wrap: anywhere; }
 /* pending: one card at a time in a single grid cell (design) */
 .pagehead { display: flex; flex-direction: column; gap: 4px; margin-bottom: 24px; }
 .pagehead h1 { margin: 0; }
@@ -205,14 +190,13 @@ button.slim { flex: none; min-width: 0; padding: 0 16px; }
 .onboarding { display: flex; flex-direction: column; gap: 32px; }
 .onboarding .step { display: flex; flex-direction: column; gap: 20px; }
 .onboarding .step .sub { margin: 0; color: var(--t3); }
+.obskip { margin-left: auto; }
 .steplabel { font-size: 14px; color: var(--t2); }
 .obstack { display: grid; position: relative; overflow-x: clip; } /* hidden steps sit 40px to the side: no sideways scroll */
 .obstep { grid-area: 1 / 1; align-self: start; min-width: 0; transition: opacity 240ms ease, transform 420ms var(--S), visibility 0s linear 0s; }
 .obstep[data-pos="before"], .obstep[data-pos="after"] { opacity: 0; visibility: hidden; transition-delay: 0s, 0s, 260ms; position: absolute; inset: 0; align-self: stretch; overflow: hidden; } /* only the current step sets the height, and a hidden one adds no scroll */
 .obstep[data-pos="before"] { transform: translateX(-40px); }
 .obstep[data-pos="after"] { transform: translateX(40px); }
-.onboarding button.back { min-width: 0; transition: opacity 200ms ease; }
-.onboarding button.back:disabled { opacity: .35; }
 .onboarding h1 { font-size: 28px; line-height: 1.3; }
 .lead { margin: 0; color: var(--t2); }
 .field { display: flex; flex-direction: column; gap: 6px; }
@@ -222,18 +206,15 @@ button.slim { flex: none; min-width: 0; padding: 0 16px; }
 .field textarea { font-size: 16px; }
 .check { display: flex; align-items: center; gap: 8px; color: var(--t2); }
 .check input { width: 18px; height: 18px; accent-color: var(--lapis-btn); flex: none; }
-.dropzone { min-height: 160px; padding: 24px; border: 1px dashed var(--t3); border-radius: 12px; background: transparent; color: var(--t2); }
-.srcrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.obdrop { min-height: 160px; padding: 24px; border: 1px dashed var(--t3); border-radius: var(--r-card); background: transparent; color: var(--t2); }
+.obrows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.obname { overflow-wrap: anywhere; }
+.obmem { display: flex; flex-direction: column; gap: 14px; }
+.obmem-head { display: flex; align-items: flex-end; gap: 8px; }
 .dot { width: 10px; height: 4px; border-radius: 2px; background: var(--line); transition: width 380ms var(--S), background-color 240ms ease; }
 .dot[data-on="true"] { background: var(--t1); }
 .dot[data-current="true"] { width: 28px; }
-button.next { height: 44px; padding: 0 20px; border: 0; border-radius: 10px; background: var(--surf2); font-weight: 500; display: inline-flex; align-items: center; text-decoration: none; color: inherit; }
-.linkbtn { border: 0; background: transparent; color: var(--lapis-hi); padding: 0; text-decoration: underline; }
-.morerow { min-height: 48px; padding: 12px 0; display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); color: inherit; text-decoration: none; }
-.morerow .ic { color: var(--t3); }
 .lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.lines label { display: flex; gap: 10px; align-items: flex-start; min-height: 32px; }
-.lines input[type="checkbox"] { margin-top: 5px; width: 18px; height: 18px; accent-color: var(--lapis-btn); flex: none; }
 
 /* Onboarding send stage: the canvas ring (app/KaRing.tsx) is drawn over .ringslot */
 .sendstage { min-height: 60vh; align-items: center; justify-content: center; text-align: center; gap: 18px; display: flex; flex-direction: column; }
@@ -254,29 +235,21 @@ button.next { height: 44px; padding: 0 20px; border: 0; border-radius: 10px; bac
 .wordmark { display: inline-flex; align-items: center; }
 .auth { padding-bottom: calc(32px + var(--safe-b)); }
 .auth .step { gap: 18px; }
-.field .hint { font-size: 13px; color: var(--t3); transition: color 200ms ease; }
-.field .hint[data-ok="true"] { color: var(--sage); }
-.formerr { margin: 0; padding: 10px 14px; border-radius: 10px; background: color-mix(in srgb, var(--err) 12%, transparent); color: var(--err); font-size: 14px; }
-.auth button.primary { align-self: flex-start; }
-.auth button.primary:disabled { opacity: .6; }
+.auth .auth-submit { align-self: flex-start; }
 @media (max-width: 600px) {
   .auth { min-height: 100%; }
-  .auth button.primary { align-self: stretch; height: 48px; margin-top: auto; font-size: 16px; } /* thumb reach on phones */
+  .auth .auth-submit { align-self: stretch; height: 48px; margin-top: auto; font-size: 16px; } /* thumb reach on phones */
 }
-.gids { display: flex; flex-direction: column; gap: 14px; padding: 12px 0; }
-.gids button { align-self: flex-start; }
 
 /* home screen: the empty chat's entity and spacing, with the two ways in */
 .welcome { position: relative; height: 100%; min-height: 520px; }
 .welcome-copy { position: absolute; left: 20px; right: 20px; top: calc(40% + 104px); display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .welcome-copy h1 { margin: 0; font-size: 28px; font-weight: 500; line-height: 1.3; }
 .welcome-actions { position: absolute; left: 20px; right: 20px; top: calc(40% + 210px); display: flex; justify-content: center; gap: 12px; }
-.btnlink { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; color: inherit; }
-a.primary { height: 44px; min-width: 140px; padding: 0 20px; border-radius: 10px; background: var(--lapis-btn); color: #fff; font-weight: 500; }
-a.secondary { height: 44px; min-width: 140px; padding: 0 20px; border: 1px solid var(--line); border-radius: 10px; }
+.welcome-actions .c-btn { min-width: 140px; }
 @media (max-width: 600px) {
   .welcome-actions { top: auto; bottom: calc(24px + var(--safe-b)); flex-direction: column; }
-  .welcome-actions a { height: 48px; font-size: 16px; }
+  .welcome-actions .c-btn { height: 48px; font-size: 16px; }
 }
 @media (max-width: 600px) and (max-height: 640px) { .welcome-copy { top: calc(40% + 92px); } .welcome-copy .lead { display: none; } }
 /* sideways phones: the blob sits left (see .entity-stage), the words and buttons beside it */
@@ -289,7 +262,6 @@ a.secondary { height: 44px; min-width: 140px; padding: 0 20px; border: 1px solid
 .auth .authswitch a { color: var(--lapis-hi); text-decoration: none; font-weight: 500; }
 @media (min-width: 601px) { .auth .authswitch { text-align: left; } }
 a.wordmark { color: inherit; text-decoration: none; }
-.morerow .who { color: var(--t3); font-size: 14px; }
 /* iOS keyboard: keep the focused field and the bottom button scrollable into view */
 main.screen { scroll-padding-bottom: calc(96px + var(--safe-b)); }
 

@@ -25,20 +25,23 @@ export function Section({ title, children }: { title: string; children: ReactNod
   )
 }
 
-/** A line inside a list Card: title, detail, then a control. With `to` the whole line is a link. */
+/** A line inside a list Card: optional lead (a small Tile), title, detail, then a control. With `to` the whole line is a link. */
 export function SettingRow({
   title,
   detail,
   action,
   to,
+  lead,
 }: {
   title: ReactNode
   detail?: ReactNode
   action?: ReactNode
   to?: string
+  lead?: ReactNode
 }) {
   const body = (
     <>
+      {lead}
       <div className="c-grow">
         <div className="c-setrow-title">{title}</div>
         {detail && <div className="c-meta">{detail}</div>}

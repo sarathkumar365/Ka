@@ -48,7 +48,7 @@ Each core export has a block marked `data-component="Name"`. `ui/src/core/sheet.
 | `Field` | Label, control, then hint or error; the control gets `aria-invalid` and `aria-describedby`. |
 | `Input`, `Textarea`, `Select` | Native controls, field look; native props and ref pass through. |
 | `Checkbox` | Native checkbox, drawn box. |
-| `Switch` | `role="switch"`; without `onClick` it only shows state. |
+| `Switch` | `role="switch"`; without `onClick` it only shows state; optional `title` is the hover hint (why it is read only). |
 | `Segmented` | Exclusive options. |
 | `Chip` | Status pill: grey, lapis, sage, err; optional dot. |
 | `Notice` | Message in the page: info, error, ok. |
@@ -59,7 +59,7 @@ Each core export has a block marked `data-component="Name"`. `ui/src/core/sheet.
 | `Stats` | Labelled figures on a recessed strip. |
 | `EmptyState` | Tile, title, line in a card; `tabIndex={-1}` for focus. |
 | `PageHeader`, `Section` | Title, line, action; a titled group. |
-| `SettingRow` | A line in a list Card; `to` makes it a link with a chevron. |
+| `SettingRow` | A line in a list Card; optional `lead` (a small Tile); `to` makes it a link with a chevron. |
 | `Menu`, `MenuItem`, `MenuSeparator` | Caller draws the trigger. Closes on Escape, outside click, Tab, a pick (not a `keepOpen` item); focus returns. |
 | `Loading` | L3 Ring after `delayMs` (300), `role="status"`. |
 

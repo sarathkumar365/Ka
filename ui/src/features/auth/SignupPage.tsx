@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Field, Input } from '../../core'
 import { api, errorText, keys } from '../../lib/api'
 import { AuthFrame } from './AuthFrame'
 import { setupProblem } from './rules'
@@ -49,9 +50,8 @@ export function SignupPage() {
       onSubmit={submit}
       switchTo={{ prompt: 'Already have an account?', label: 'Sign in', to: '/login' }}
     >
-      <label className="field">
-        <span>Username</span>
-        <input
+      <Field label="Username" hint="Letters, numbers, - or _, starting with a letter">
+        <Input
           autoComplete="username"
           autoCapitalize="none"
           autoCorrect="off"
@@ -59,20 +59,13 @@ export function SignupPage() {
           value={username}
           onChange={edit((v) => setUsername(v.toLowerCase()))}
         />
-        <small className="hint">Letters, numbers, - or _, starting with a letter</small>
-      </label>
-      <label className="field">
-        <span>Password</span>
-        <input type="password" autoComplete="new-password" value={password} onChange={edit(setPassword)} />
-        <small className="hint" data-ok={password.length >= rules.min_password}>
-          {rules.min_password} characters or more
-        </small>
-      </label>
-      <label className="field">
-        <span>Password again</span>
-        <input type="password" autoComplete="new-password" value={again} onChange={edit(setAgain)} />
-        {mismatch && <small className="hint">Does not match yet</small>}
-      </label>
+      </Field>
+      <Field label="Password" hint={`${rules.min_password} characters or more`}>
+        <Input type="password" autoComplete="new-password" value={password} onChange={edit(setPassword)} />
+      </Field>
+      <Field label="Password again" hint={mismatch ? 'Does not match yet' : undefined}>
+        <Input type="password" autoComplete="new-password" value={again} onChange={edit(setAgain)} />
+      </Field>
     </AuthFrame>
   )
 }

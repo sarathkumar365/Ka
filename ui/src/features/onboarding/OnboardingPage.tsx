@@ -1,7 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Button } from '../../core'
 import { keys } from '../../lib/api'
+import { S } from '../../lib/strings'
 import { type Draft, emptyDraft, hasInput } from './draft'
 import { StepBasics } from './StepBasics'
 import { StepDocuments } from './StepDocuments'
@@ -48,7 +50,7 @@ export function OnboardingPage() {
         <Progress current={step + 1} />
       )}
       {/* steps share one grid cell and slide 40px left or right, as in the design */}
-      <div className="obstack">
+      <div className="obstack c-bleed">
         {[
           <StepBasics key="b" value={draft.basics} onChange={(basics) => setDraft({ ...draft, basics })} />,
           <StepDocuments key="d" files={draft.files} onChange={(files) => setDraft({ ...draft, files })} />,
@@ -67,17 +69,17 @@ export function OnboardingPage() {
       </div>
       {!busy && (
         <div className="row" style={{ gap: 8 }}>
-          <button className="secondary back" disabled={step === 0} onClick={() => setStep(step - 1)}>
-            Back
-          </button>
+          <Button disabled={step === 0} onClick={() => setStep(step - 1)}>
+            {S.onboarding.back}
+          </Button>
           {!last && (
-            <button className="next" onClick={() => setStep(step + 1)}>
-              Continue
-            </button>
+            <Button kind="primary" onClick={() => setStep(step + 1)}>
+              {S.onboarding.next}
+            </Button>
           )}
-          <button className="linkbtn" style={{ marginLeft: 'auto' }} onClick={skip}>
-            Skip for now
-          </button>
+          <Button kind="quiet" className="obskip" onClick={skip}>
+            {S.onboarding.skip}
+          </Button>
         </div>
       )}
     </div>

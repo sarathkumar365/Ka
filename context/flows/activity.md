@@ -1,6 +1,6 @@
 # Flow: activity
 
-**Summary.** Every tool call in a web chat and every pending approval or rejection writes one sentence to the `activity` table. `GET /api/activity` returns them newest first; the screen groups them by day. Sheet copy failures (`sheet`) and nightly extraction runs or failures (`extraction`) also write a row.
+**Summary.** Every tool call in a web chat and every pending approval or rejection writes one sentence to the `activity` table. `GET /api/activity` returns them newest first; the screen groups them by day: a `Loading` ring while it loads, an `EmptyState` when there is nothing yet, and each day a `Section` holding a `Card` of rows with the time under the sentence. A small `Tile` marks the kind: a repeat arrow for jobs (`loop`, `extraction`), a check for approvals and rejections (`pending`), an info mark for everything else. Sheet copy failures (`sheet`) and nightly extraction runs or failures (`extraction`) also write a row.
 
 ## Worked example
 

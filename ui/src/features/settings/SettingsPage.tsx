@@ -1,9 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Button, Card, PageHeader, Section, SettingRow, Switch } from '../../core'
 import { api, keys, type Routing } from '../../lib/api'
-import { Icon } from '../../core/Icon'
-import { Switch } from '../../core/Toggle'
+import { S } from '../../lib/strings'
 import { getTheme, setTheme } from '../../lib/theme'
 import { GoogleSection } from './GoogleSection'
 
@@ -32,75 +31,46 @@ const JOBS: Record<string, string> = {
   loops: 'Loops',
 }
 
-function Row({ title, detail }: { title: string; detail: string }) {
-  return (
-    <div className="srow">
-      <div className="stext">
-        <span>{title}</span>
-        <span>{detail}</span>
-      </div>
-    </div>
-  )
-}
-
 /** What ka serve decided at boot, and how often the local model could not answer since then. */
 function LocalRouting({ routing }: { routing: Routing }) {
   const { mode, local, detected, fallbacks } = routing
   return (
-    <section>
-      <h2>Local models</h2>
-      <Row title={MODES[mode]} detail="Set in config.yaml or with ka serve --mode." />
-      <Row
-        title="Local model"
-        detail={local ? `${local.model} at ${local.base_url}` : 'None found: vendor models answer.'}
-      />
-      {detected.map((s) => (
-        <Row key={s.base_url} title={`Found ${s.name}`} detail={s.models.join(', ')} />
-      ))}
-      {Object.entries(fallbacks).map(([job, f]) => (
-        <Row
-          key={job}
-          title={`${JOBS[job] ?? job}: ${f.count} sent to the vendor`}
-          detail={f.last_reason}
+    <Section title="Local models">
+      <Card className="c-card-list">
+        <SettingRow title={MODES[mode]} detail="Set in config.yaml or with ka serve --mode." />
+        <SettingRow
+          title="Local model"
+          detail={local ? `${local.model} at ${local.base_url}` : 'None found: vendor models answer.'}
         />
-      ))}
-    </section>
-  )
-}
-
-function Model({ label, value }: { label: string; value: string }) {
-  return (
-    <label className="srow wrap">
-      <span>{label}</span>
-      <select className="pick" disabled title="Set in config.yaml" value={value}>
-        <option>{value}</option>
-      </select>
-    </label>
+        {detected.map((s) => (
+          <SettingRow key={s.base_url} title={`Found ${s.name}`} detail={s.models.join(', ')} />
+        ))}
+        {Object.entries(fallbacks).map(([job, f]) => (
+          <SettingRow key={job} title={`${JOBS[job] ?? job}: ${f.count} sent to the vendor`} detail={f.last_reason} />
+        ))}
+      </Card>
+    </Section>
   )
 }
 
 /** One switch that pauses every scheduled task at once. */
-function LoopsSwitch({ paused }: { paused: boolean }) {
+function LoopsSection({ paused }: { paused: boolean }) {
   const qc = useQueryClient()
   const set = useMutation({
     mutationFn: (p: boolean) => api.setLoopsPaused(p),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.settings }),
   })
   return (
-    <section>
-      <h2>Loops</h2>
-      <div className="srow">
-        <div className="stext">
-          <span>Pause all loops</span>
-          <span>Stops every scheduled task until you switch it back.</span>
-        </div>
-        <Switch on={paused} label="Pause all loops" onClick={() => set.mutate(!paused)} />
-      </div>
-      <Link className="morerow" to="/loops">
-        <span>Scheduled tasks</span>
-        <Icon name="chevron" />
-      </Link>
-    </section>
+    <Section title="Loops">
+      <Card className="c-card-list">
+        <SettingRow
+          title="Pause all loops"
+          detail="Stops every scheduled task until you switch it back."
+          action={<Switch on={paused} label="Pause all loops" onClick={() => set.mutate(!paused)} />}
+        />
+        <SettingRow title="Scheduled tasks" to="/loops" />
+      </Card>
+    </Section>
   )
 }
 
@@ -108,65 +78,87 @@ export function SettingsPage() {
   const { data: auth } = useQuery({ queryKey: keys.auth, queryFn: api.authStatus, retry: false })
   const { data } = useQuery({ queryKey: keys.settings, queryFn: api.settings })
   const [light, setLight] = useState(getTheme() === 'light')
+  const [leaving, setLeaving] = useState(false)
   const toggle = () => {
     setTheme(light ? 'dark' : 'light')
     setLight(!light)
   }
+  const signOut = () => {
+    setLeaving(true)
+    api.logout().then(
+      () => window.location.assign('/welcome'),
+      () => setLeaving(false),
+    )
+  }
+  const T = S.settings
   const flags = Object.entries(data?.flags ?? {}).filter(([k]) => k in FLAGS) // known features only
   return (
-    <div className="col page settings">
-      <h1>Settings</h1>
+    <div className="col page page-stack">
+      <PageHeader title="Settings" />
       {/* vendor models are never called in local only */}
-      {data?.routing?.mode !== 'local_only' && (
-        <section>
-          <h2>Models</h2>
-          {Object.entries(data?.models ?? {}).map(([role, m]) => (
-            <Model key={role} label={ROLES[role] ?? role} value={m.model} />
-          ))}
-        </section>
+      {data?.routing?.mode !== 'local_only' && Object.keys(data?.models ?? {}).length > 0 && (
+        <Section title="Models">
+          <Card className="c-card-list">
+            {Object.entries(data?.models ?? {}).map(([role, m]) => (
+              <SettingRow
+                key={role}
+                title={ROLES[role] ?? role}
+                action={
+                  <span className="setvalue c-meta" title={T.readOnly}>
+                    {m.model}
+                  </span>
+                }
+              />
+            ))}
+          </Card>
+        </Section>
       )}
       {data?.routing && data.routing.mode !== 'vendor' && <LocalRouting routing={data.routing} />}
       {data?.flags.google && <GoogleSection />}
-      <section>
-        <h2>Features</h2>
-        <span id="flags-note" className="vh">
-          Set in config.yaml
-        </span>
-        {flags.map(([name, on]) => {
-          const [label, desc] = FLAGS[name] ?? [name, '']
-          return (
-            <div key={name} className="srow">
-              <div className="stext">
-                <span>{label}</span>
-                {desc && <span>{desc}</span>}
-              </div>
-              <Switch on={on} label={label} describedBy="flags-note" />
-            </div>
-          )
-        })}
-      </section>
-      {data && <LoopsSwitch paused={data.loops_paused} />}
-      <section>
-        <h2>Appearance</h2>
-        <div className="srow">
-          <div className="stext">
-            <span>Light mode</span>
-            <span>Soft dark grey is the default.</span>
-          </div>
-          <Switch on={light} label="Light mode" onClick={toggle} />
-        </div>
-      </section>
-      <section>
-        <h2>More</h2>
-        <Link className="morerow" to="/onboarding">
-          <span>Go through setup again</span>
-          <Icon name="chevron" />
-        </Link>
-        <button className="morerow" type="button" onClick={() => api.logout().then(() => window.location.assign('/welcome'))}>
-          <span>Sign out</span>
-          {auth?.username && <span className="who">{auth.username}</span>}
-        </button>
-      </section>
+      {flags.length > 0 && (
+        <Section title="Features">
+          <span id="flags-note" className="vh">
+            {T.readOnly}
+          </span>
+          <Card className="c-card-list">
+            {flags.map(([name, on]) => {
+              const [label, desc] = FLAGS[name] ?? [name, '']
+              return (
+                <SettingRow
+                  key={name}
+                  title={label}
+                  detail={desc}
+                  action={<Switch on={on} label={label} describedBy="flags-note" title={T.readOnly} />}
+                />
+              )
+            })}
+          </Card>
+        </Section>
+      )}
+      {data && <LoopsSection paused={data.loops_paused} />}
+      <Section title="Appearance">
+        <Card className="c-card-list">
+          <SettingRow
+            title="Light mode"
+            detail="Soft dark grey is the default."
+            action={<Switch on={light} label="Light mode" onClick={toggle} />}
+          />
+        </Card>
+      </Section>
+      <Section title="More">
+        <Card className="c-card-list">
+          <SettingRow title="Go through setup again" to="/onboarding" />
+          <SettingRow
+            title={T.account}
+            detail={auth?.username}
+            action={
+              <Button size="sm" busy={leaving} busyLabel={T.signOut.busy} onClick={signOut}>
+                {T.signOut.label}
+              </Button>
+            }
+          />
+        </Card>
+      </Section>
     </div>
   )
 }

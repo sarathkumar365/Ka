@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { ButtonLink } from '../../core'
 import { api, keys } from '../../lib/api'
 import { Entity } from '../chat/Entity'
 
@@ -22,13 +22,13 @@ export function WelcomePage() {
           </div>
           <div className="welcome-actions">
             {auth?.signup && (
-              <Link className="primary btnlink" to="/signup">
+              <ButtonLink kind="primary" to="/signup">
                 Create account
-              </Link>
+              </ButtonLink>
             )}
-            <Link className={auth?.signup ? 'secondary btnlink' : 'primary btnlink'} to="/login">
+            <ButtonLink kind={auth?.signup ? 'secondary' : 'primary'} to="/login">
               Sign in
-            </Link>
+            </ButtonLink>
           </div>
         </div>
       </main>

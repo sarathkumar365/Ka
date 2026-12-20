@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type FormEvent, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Field, Input } from '../../core'
 import { api, errorText, keys } from '../../lib/api'
 import { AuthFrame } from './AuthFrame'
 import { takeReturn } from './session'
@@ -44,9 +45,8 @@ export function LoginPage() {
       onSubmit={submit}
       switchTo={auth?.signup ? { prompt: 'New here?', label: 'Create an account', to: '/signup' } : undefined}
     >
-      <label className="field">
-        <span>Username</span>
-        <input
+      <Field label="Username">
+        <Input
           autoComplete="username"
           autoCapitalize="none"
           autoCorrect="off"
@@ -57,14 +57,18 @@ export function LoginPage() {
             setError(null)
           }}
         />
-      </label>
-      <label className="field">
-        <span>Password</span>
-        <input type="password" autoComplete="current-password" value={password} onChange={(e) => {
+      </Field>
+      <Field label="Password">
+        <Input
+          type="password"
+          autoComplete="current-password"
+          value={password}
+          onChange={(e) => {
             setPassword(e.target.value)
             setError(null)
-          }} />
-      </label>
+          }}
+        />
+      </Field>
     </AuthFrame>
   )
 }

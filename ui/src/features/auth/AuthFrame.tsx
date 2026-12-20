@@ -1,5 +1,7 @@
 import type { FormEvent, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { Button, Notice } from '../../core'
+import { S } from '../../lib/strings'
 import { STEPS } from './rules'
 
 export function Progress({ current }: { current: number }) {
@@ -49,15 +51,11 @@ export function AuthFrame(props: {
             <h1>{props.title}</h1>
             <p className="lead">{props.lead}</p>
             {props.children}
-            {props.error && (
-              <p className="formerr" role="alert">
-                {props.error}
-              </p>
-            )}
+            {props.error && <Notice tone="error">{props.error}</Notice>}
           </div>
-          <button className="primary" type="submit" disabled={props.busy} aria-busy={props.busy}>
-            {props.busy ? 'One moment…' : props.submit}
-          </button>
+          <Button className="auth-submit" kind="primary" type="submit" busy={props.busy} busyLabel={S.auth.wait}>
+            {props.submit}
+          </Button>
           {props.switchTo && (
             <p className="authswitch">
               {props.switchTo.prompt} <Link to={props.switchTo.to}>{props.switchTo.label}</Link>
