@@ -23,22 +23,23 @@ const wordsIn = (s: string) => s.split(/\s+/).filter(Boolean).length
  * so a word never grows letter by letter or hops to the next line (KA-064). A reply that was
  * never streamed here (history, flag off) shows whole at once, as does any with reduced motion.
  */
-export function usePacedText(text: string, arriving: boolean): string {
+export function usePacedText(text: string, arriving: boolean): { text: string; busy: boolean } {
   const [paced] = useState(arriving) // this reply streamed in front of the reader
   const [n, setN] = useState(0)
-  const live = useRef({ text, arriving, shown: 0 })
+  const live = useRef({ text, arriving, shown: 0, raf: 0 })
   useEffect(() => {
     live.current.text = text
     live.current.arriving = arriving
   }, [text, arriving])
 
+  // The frame loop stops once caught up with a finished reply; new text starts it again.
   useEffect(() => {
-    if (!paced || reduced()) return
-    let raf = 0
+    const box = live.current
+    if (!paced || reduced() || box.raf) return // a running loop reads the new text itself
     let last = performance.now()
     let budget = 0
     const tick = (now: number) => {
-      const { text: full, arriving: open, shown } = live.current
+      const { text: full, arriving: open, shown } = box
       // no small cap: a throttled or hidden pane runs few frames, and must still catch up
       const dt = Math.max(0, (now - last) / 1000)
       last = now
@@ -49,17 +50,28 @@ export function usePacedText(text: string, arriving: boolean): string {
           budget -= words
           const next = advance(full, shown, words, open)
           if (next !== shown) {
-            live.current.shown = next
+            box.shown = next
             setN(next)
           }
         }
-      } else if (!open) return // caught up with a finished reply: stop
-      raf = requestAnimationFrame(tick)
+      } else if (!open) {
+        box.raf = 0 // caught up with a finished reply: stop
+        return
+      }
+      box.raf = requestAnimationFrame(tick)
     }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [paced])
+    box.raf = requestAnimationFrame(tick)
+  }, [paced, text])
+  // stop the loop only when the reply leaves the page
+  useEffect(() => {
+    const box = live.current
+    return () => {
+      cancelAnimationFrame(box.raf)
+      box.raf = 0
+    }
+  }, [])
 
-  if (!paced || reduced()) return text
-  return text.slice(0, Math.min(n, text.length))
+  if (!paced || reduced()) return { text, busy: arriving }
+  const shown = text.slice(0, Math.min(n, text.length))
+  return { text: shown, busy: arriving || shown.length < text.length }
 }

@@ -53,12 +53,14 @@ function placeholderFor(phase: Phase, hasItems: boolean, voice?: Dictation, seco
 /** a user row being edited: sending replaces it and everything after it (design: edit keeps attachments) */
 type Editing = { index: number; messageId: number; attachments?: AttachmentRef[]; chat: string | null }
 
-/** A reply: paced word by word while it streams; `aria-busy` until it is done (no live region on
- *  growing text: the status line says once that Ka replied). */
+/** A reply: paced word by word while it streams; `aria-busy` until the last word is shown (no live
+ *  region on growing text: the status line says once that Ka replied). Pacing runs behind the model,
+ *  so the reply counts as arriving until it catches up, not only until the answer event. */
 function Answer({ text, arriving }: { text: string; arriving: boolean }) {
+  const paced = usePacedText(text, arriving)
   return (
-    <div aria-busy={arriving}>
-      <Markdown text={usePacedText(text, arriving)} arriving={arriving} />
+    <div aria-busy={paced.busy}>
+      <Markdown text={paced.text} arriving={paced.busy} />
     </div>
   )
 }
@@ -362,7 +364,7 @@ export function ChatPage() {
             r.kind === 'item' ? (
               // new rows open from 0fr to 1fr and fade in (design: 380ms var(--E), opacity 220ms)
               // a reply only fades: a height animation while its text grows makes it jump (KA-064)
-              <div key={r.index} className={r.index < base ? undefined : r.item.kind === 'assistant' ? 'fade' : 'reveal'}>
+              <div key={`${state.epoch}:${r.index}`} className={r.index < base ? undefined : r.item.kind === 'assistant' ? 'fade' : 'reveal'}>
                 <div>{row(r.item, r.index)}</div>
               </div>
             ) : (

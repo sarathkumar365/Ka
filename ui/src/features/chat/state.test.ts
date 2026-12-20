@@ -87,3 +87,10 @@ test('an error mid-reply keeps the text, marked stopped', () => {
   expect(s.items.at(-2)).toEqual({ kind: 'assistant', text: 'Half\n\n' + S.replyStopped, status: 'stopped' })
   expect(s.items.at(-1)).toEqual({ kind: 'notice', text: 'Something went wrong. Try again.' })
 })
+
+test('every load starts a new epoch, so rows of the next chat never reuse the last one\'s', () => {
+  const a = reduce(initialState, { type: 'load', conversationId: 'A', items: [] })
+  const b = reduce(a, { type: 'load', conversationId: 'B', items: [] })
+  expect(b.epoch).toBe(a.epoch + 1)
+  expect(reduce(b, { type: 'conversation', id: 'B' }).epoch).toBe(b.epoch)
+})

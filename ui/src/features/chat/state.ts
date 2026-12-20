@@ -35,7 +35,8 @@ export type ChatItem =
 
 export type ReplyStatus = 'arriving' | 'done' | 'stopped'
 export type Phase = 'idle' | 'thinking' | 'searching' | 'answering' | 'waiting'
-type ChatState = { items: ChatItem[]; phase: Phase; conversationId: string | null }
+/** epoch: bumped on every load, so row keys of the next chat never reuse the last chat's rows */
+type ChatState = { items: ChatItem[]; phase: Phase; conversationId: string | null; epoch: number }
 export type ChatAction =
   | ChatEvent
   | { type: 'send'; text: string; attachments?: AttachmentRef[] }
@@ -63,7 +64,7 @@ export function fromHistory(items: HistoryItem[]): ChatItem[] {
   })
 }
 
-export const initialState: ChatState = { items: [], phase: 'idle', conversationId: null }
+export const initialState: ChatState = { items: [], phase: 'idle', conversationId: null, epoch: 0 }
 
 export function reduce(state: ChatState, a: ChatAction): ChatState {
   const add = (item: ChatItem, phase: Phase = state.phase): ChatState => ({
@@ -83,6 +84,7 @@ export function reduce(state: ChatState, a: ChatAction): ChatState {
         items: a.notice ? [...a.items, { kind: 'notice', text: a.notice }] : a.items,
         phase: 'idle',
         conversationId: a.conversationId,
+        epoch: state.epoch + 1,
       }
     case 'send':
       return add(userItem(a.text, a.attachments), 'thinking')
