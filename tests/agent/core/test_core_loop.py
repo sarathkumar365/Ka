@@ -315,3 +315,14 @@ def test_stream_failure_saves_partial_with_note_and_raises():
     assert session.saved[-1] == {
         "role": "assistant", "content": "Half a\n\n" + REPLY_STOPPED, "model": ""
     }  # fmt: skip
+
+
+def test_stream_final_call_that_shows_text_then_asks_for_tools_keeps_the_text():
+    session = MemorySession(tools={"lookup": FakeTool("lookup")})
+    greedy = [_calls(("lookup", "{}"))] * MAX_STEPS
+    final = Reply(text="Here is what I", tool_calls=_calls(("lookup", "{}")).tool_calls)
+    events: list = []
+    adapter = StreamingAdapter([*greedy, final])
+    run_loop(session, adapter, approve=lambda p: True, on_event=events.append, stream=True)
+    assert session.saved[-1]["content"] == f"Here is what I\n\n{REPLY_STOPPED}"  # matches the screen
+    assert events[-1].kind == "stopped"

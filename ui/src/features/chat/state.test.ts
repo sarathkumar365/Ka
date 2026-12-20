@@ -94,3 +94,12 @@ test('every load starts a new epoch, so rows of the next chat never reuse the la
   expect(b.epoch).toBe(a.epoch + 1)
   expect(reduce(b, { type: 'conversation', id: 'B' }).epoch).toBe(b.epoch)
 })
+
+test('a stop while a reply arrives keeps its text, marked stopped, beside the notice', () => {
+  let s = reduce(initialState, { type: 'send', text: 'hi' })
+  s = reduce(s, { type: 'delta', text: 'Here is what I' })
+  s = reduce(s, { type: 'stopped', text: 'Stopped after 8 tool steps' })
+  expect(s.items.at(-2)).toMatchObject({ kind: 'assistant', status: 'stopped', text: `Here is what I\n\n${S.replyStopped}` })
+  expect(s.items.at(-1)).toMatchObject({ kind: 'notice' })
+  expect(s.phase).toBe('idle')
+})

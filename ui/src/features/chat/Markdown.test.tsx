@@ -37,3 +37,11 @@ test('an open code fence shows as plain text until it closes, with no copy butto
   expect(container.querySelector('.codeblock')).toBeNull()
   expect(container.textContent).toContain('print(1)')
 })
+
+test('a closed code block keeps its bar from the moment it closes, so nothing shifts at the end', () => {
+  const { container, rerender } = render(<Markdown arriving text={'```py\nprint(1)\n```\n\nThen more'} />)
+  expect(container.querySelector('.codeblock-bar')).not.toBeNull()
+  const bar = container.querySelector('.codeblock-bar')
+  rerender(<Markdown text={'```py\nprint(1)\n```\n\nThen more text.'} />)
+  expect(container.querySelector('.codeblock-bar')).toBe(bar)
+})

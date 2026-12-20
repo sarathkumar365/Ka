@@ -127,13 +127,14 @@ export function reduce(state: ChatState, a: ChatAction): ChatState {
       const done: ChatItem = { kind: 'assistant', text: a.text, messageId: a.messageId, status: 'done' }
       return arriving ? settle(done, 'answering') : add(done, 'answering')
     }
+    // a turn that ends with a reply still arriving keeps its text, marked stopped, as the server saved it
     case 'stopped':
-      return add({ kind: 'notice', text: a.text }, 'idle')
     case 'error': {
       const kept = arriving ? settle({ ...arriving, text: `${arriving.text}\n\n${S.replyStopped}`, status: 'stopped' }, 'idle') : state
-      return { ...kept, items: [...kept.items, { kind: 'notice', text: a.message }], phase: 'idle' }
+      const notice = a.type === 'stopped' ? a.text : a.message
+      return { ...kept, items: [...kept.items, { kind: 'notice', text: notice }], phase: 'idle' }
     }
     case 'done':
-      return { ...state, phase: 'idle' }
+      return arriving ? settle({ ...arriving, status: 'stopped' }, 'idle') : { ...state, phase: 'idle' }
   }
 }

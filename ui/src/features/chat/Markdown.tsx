@@ -44,8 +44,9 @@ function CodeBlock({ children }: { children?: ReactNode }) {
 // Raw HTML is never enabled (no rehype-raw) and react-markdown's default URL transform drops
 // javascript: links, so model or tool output stays inert text.
 /** One block of a reply. Memoised: while a reply arrives, finished blocks keep their DOM and only
- *  the last one re-renders (KA-064). `copy` is off until the reply is done. */
-const Block = memo(function Block({ text, copy }: { text: string; copy: boolean }) {
+ *  the last one re-renders (KA-064). A closed code block has its copy bar from the start, so the
+ *  bar never appears at the end and shifts what is below it. */
+const Block = memo(function Block({ text }: { text: string }) {
   return (
     <ReactMarkdown
       remarkPlugins={[remarkGfm]}
@@ -58,7 +59,7 @@ const Block = memo(function Block({ text, copy }: { text: string; copy: boolean 
             {children}
           </a>
         ),
-        pre: ({ children }) => (copy ? <CodeBlock>{children}</CodeBlock> : <pre>{children}</pre>),
+        pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
         table: ({ children }) => (
           <div className="tablewrap">
             <table>{children}</table>
@@ -78,14 +79,14 @@ export function Markdown({ text, arriving = false }: { text: string; arriving?: 
   return (
     <div className="md" data-done={arriving ? undefined : ''}>
       {blocks.map((block, i) => {
-        if (!arriving || i < blocks.length - 1) return <Block key={i} text={block} copy={!arriving} />
+        if (!arriving || i < blocks.length - 1) return <Block key={i} text={block} />
         const now = settle(block)
         return now.plain ? (
           <pre key={i} className="md-plain">
             {now.text}
           </pre>
         ) : (
-          <Block key={i} text={now.text} copy={false} />
+          <Block key={i} text={now.text} />
         )
       })}
     </div>

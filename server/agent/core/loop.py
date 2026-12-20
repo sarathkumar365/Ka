@@ -229,7 +229,8 @@ def _final(
     what it has. The specs still go out (providers refuse tool blocks in the history without
     them) with tool_choice "none". The note is a user message, sent and never saved. An empty
     reply, one that still asks for tools, or an AdapterError gets the canned stopped text.
-    Streaming, text already shown is never followed by the canned text: the error goes up."""
+    Streaming, text already shown is never replaced by the canned text: on an error it goes up;
+    on an unusable reply the shown text is saved with the stopped note."""
     step = session.step()
     note = {"role": "user", "content": FINAL_NOTE}
     shown: list[str] = []
@@ -246,6 +247,15 @@ def _final(
         on_event(Event("answer", {"text": reply.text, "message_id": message_id}))
         return reply.text
     answer = f"Stopped after {MAX_STEPS} tool steps without an answer. Last step: {last}"
-    message_id = session.save({"role": "assistant", "content": answer})
+    # Text already on screen stays as the saved reply, with the stopped note, so a reload shows
+    # what the reader saw; the canned text goes out as the notice beside it.
+    seen = "".join(shown)
+    if seen.strip():
+        model = getattr(adapter, "model", "")
+        message_id = session.save(
+            {"role": "assistant", "content": f"{seen}\n\n{REPLY_STOPPED}", "model": model}
+        )
+    else:
+        message_id = session.save({"role": "assistant", "content": answer})
     on_event(Event("stopped", {"text": answer, "message_id": message_id}))
     return answer

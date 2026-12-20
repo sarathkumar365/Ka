@@ -55,7 +55,6 @@ main.screen > * { animation: ka-screen-o 220ms ease both, ka-screen-t 380ms var(
 .detail { margin: 0 0 8px 24px; font-size: 13.5px; color: var(--t3); white-space: pre-wrap; overflow-wrap: anywhere; }
 /* answer text */
 .md { padding-bottom: 12px; overflow-wrap: anywhere; }
-.md[data-done] { text-wrap: pretty; } /* only once done: re-balancing lines while text arrives moves them (KA-064) */
 .md .md-plain { margin: 0 0 12px; white-space: pre-wrap; font-family: ui-monospace, Menlo, monospace; font-size: .92em; color: var(--t2); }
 .md p { margin: 0 0 12px; }
 .md > :last-child, .md > .tablewrap:last-child { margin-bottom: 0; }
