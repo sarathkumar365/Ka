@@ -1147,7 +1147,7 @@ desktop, and by the review after it.
 
 ### KA-064 Reply text flickers and jumps while it appears (priority)
 
-- **Status:** fixed in `cd20090` (F-009, behind flag `streaming`; the fake typing is removed for everyone). `verified` after the owner's iPhone screen recording.
+- **Status:** fixed in `2fe16e1` (F-009, behind flag `streaming`; the fake typing is removed for everyone). `verified` after the owner's iPhone screen recording.
 - **Severity:** high
 - **Found:** 2026-12-19, owner on iPhone and desktop. While a reply types out, lines jump down,
   words hop between lines and the paragraph shifts sideways and up and down. It is hard on the eyes

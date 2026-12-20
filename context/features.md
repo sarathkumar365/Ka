@@ -122,7 +122,7 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 
 ### F-009 Streaming replies: text appears as the model writes it
 
-- **Status:** in-progress (built 2026-12-20 on branch `worktree-streaming`, commits `2caac84`..`cd20090`).
+- **Status:** in-progress (built 2026-12-20 on branch `worktree-streaming`, commits `2caac84`..`2fe16e1`).
   Behind flag `streaming`, default off, until checked on the iPhone. The fake typing is gone for
   everyone: with the flag off the reply shows at once. Checked live on a throwaway copy
   (OpenRouter, GPT-6.1 Terra): real deltas, no sideways jumps, reload matches, thinking blocks
