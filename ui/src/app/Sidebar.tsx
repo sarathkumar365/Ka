@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
 import { api, keys, type ConversationRow } from '../lib/api'
 import { Button } from '../core/Button'
@@ -61,10 +62,14 @@ export function Sidebar({
   const { id } = useParams()
   const { data = [] } = useQuery({ queryKey: keys.conversations, queryFn: api.conversations })
   const shown = mode === 'fixed' || open
+  const side = useRef<HTMLElement>(null)
+  useEffect(() => {
+    if (mode === 'drawer' && open) side.current?.querySelector<HTMLElement>('a, button')?.focus()
+  }, [mode, open])
   return (
     <>
       {mode === 'drawer' && <button className="c-scrim" data-open={open} aria-label={S.nav.close} tabIndex={-1} onClick={onClose} />}
-      <aside className="c-sidebar" data-mode={mode} data-open={shown} aria-hidden={!shown} inert={!shown}>
+      <aside className="c-sidebar" ref={side} data-mode={mode} data-open={shown} aria-hidden={!shown} inert={!shown}>
         <nav aria-label={S.ka}>
           <div className="c-side-head">
             <Link to="/chat" className="c-wordmark">

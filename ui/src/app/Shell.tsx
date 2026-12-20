@@ -50,13 +50,32 @@ function SignedIn({ username }: { username: string | null }) {
     nav(lastChat.current)
   }
   const wide = useWide()
+  // Crossing 900px starts the drawer closed, so going wide then narrow does not reopen it.
+  const [prevWide, setPrevWide] = useState(wide)
+  if (prevWide !== wide) {
+    setPrevWide(wide)
+    setOpen(false)
+  }
+  const topbar = useRef<HTMLElement>(null)
+  const wasOpen = useRef(false)
+  useEffect(() => {
+    // closing the drawer gives focus back to the menu button
+    if (wasOpen.current && !open && !wide) topbar.current?.querySelector('button')?.focus()
+    wasOpen.current = open
+  }, [open, wide])
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [open])
   return (
     <KaRingLayer>
       <div className="app app-shell" data-wide={wide}>
         <Sidebar mode={wide ? 'fixed' : 'drawer'} open={open} onClose={() => setOpen(false)} pending={count} username={username} />
-        <div className="c-pane">
+        <div className="c-pane" inert={!wide && open}>
           {!wide && (
-            <header className="c-topbar">
+            <header className="c-topbar" ref={topbar}>
               <div className="c-topbar-side">
                 <IconButton icon="menu" label={S.nav.openMenu} onClick={() => setOpen(true)} />
                 <Link to="/chat" className="c-wordmark">

@@ -46,3 +46,13 @@ test('on a phone the sidebar opens from the menu button and closes after navigat
   fireEvent.click(screen.getByRole('link', { name: 'Loops' }))
   await waitFor(() => expect(document.querySelector('.c-sidebar')?.getAttribute('data-open')).toBe('false'))
 })
+
+test('Escape closes the drawer and focus returns to the menu button', async () => {
+  renderSignedIn('/chat', { wide: false })
+  const menu = await screen.findByRole('button', { name: 'Open menu' })
+  fireEvent.click(menu)
+  await waitFor(() => expect(document.activeElement?.closest('.c-sidebar')).not.toBeNull())
+  fireEvent.keyDown(document, { key: 'Escape' })
+  await waitFor(() => expect(document.querySelector('.c-sidebar')?.getAttribute('data-open')).toBe('false'))
+  expect(document.activeElement).toBe(menu)
+})

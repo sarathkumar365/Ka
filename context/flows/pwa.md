@@ -23,7 +23,7 @@ The app fills the dynamic viewport (`100dvh`), so Safari's toolbar never hides t
 
 ## Why this way
 
-- **Tailnet plus accounts, no public bind.** The tailnet limits who can reach Ka; accounts and sessions limit what each person sees (sign-up is open to anyone on the tailnet, see [login.md](login.md)). The `Host` allow-list blocks DNS-rebinding from web pages, and writes must come from Ka's own origin.
+- **Tailnet plus accounts, no public bind.** The tailnet limits who can reach Ka; accounts and sessions limit what each person sees (sign-up is open to anyone on the tailnet, see [login](login/index.md)). The `Host` allow-list blocks DNS-rebinding from web pages, and writes must come from Ka's own origin.
 - **Shell-only cache.** Offline shows the app; data calls fail visibly instead of showing stale money figures.
 
 ## Not verified here
