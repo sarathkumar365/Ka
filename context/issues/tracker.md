@@ -99,6 +99,10 @@ here; any change that fixes one updates its status in the same commit.
 | KA-071 | Ops | Ten flow docs are over the 700-word limit | low | open |
 | KA-072 | Feedback | UI tests miss keyboard, retry and confirm paths, and two tests leave patches behind | low | open |
 | KA-073 | UI | Two hard-coded radii and a faint focus ring on a checked Checkbox | low | open |
+| KA-074 | Memory | The extraction model answers the chat instead of extracting facts | medium | open |
+| KA-075 | Tools | No loops tool lists or explains scheduled tasks, so Ka cannot say what is scheduled | medium | open |
+| KA-076 | Tools | `loops_schedule_task` result hides that the owner approved it, so Ka says "pending approval" | low | open |
+| KA-077 | Prompt | An ambiguous film title gets one confident answer, the older film, with no mention of the other | low | open |
 
 ## Buckets
 
@@ -265,6 +269,28 @@ here; any change that fixes one updates its status in the same commit.
   never counts toward the cap: an outage still stops the day. Each run also drops `extraction_log`
   rows of days more than 30 days old.
 
+### KA-074 The extraction model answers the chat instead of extracting facts
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-21 (review of recent chats)
+- **Evidence:** `extraction_log` rows 2, 3 and 5, day 2026-12-20. For
+  `C-20261220-cef1b5b22b396ebd` (the owner said only "Hi") the model replied "Hi there! How can
+  I help you today?". For `C-20261220-e0cdc6b04852e16c` (a question about the film Orijinal) it
+  twice answered the question ("I can't verify details about a recent film like that...").
+  3 of the 6 runs that night were `unreadable`; the film chat needed three runs, an hour apart,
+  and row 6 still began with a paragraph of reasoning before `[]`. One more unreadable reply and
+  `MAX_UNREADABLE = 3` would have given the chat up.
+- **Root cause:** `server/memory/extract.py` sends the transcript as the whole user message
+  (`_transcript` gives lines like `user: Hi`), so to the model it looks like a live chat turn. The
+  instruction to reply with only a JSON array sits in the system message, and Haiku 5.5 with
+  reasoning off follows the user turn instead.
+- **Fix idea:** put the transcript inside a labelled block in the user message ("Transcript to
+  read, not to answer: <transcript>...</transcript>. Reply with the JSON array only."), or ask
+  for the array through a tool call or JSON response format so a plain chat reply is impossible.
+  Add an eval case with a short greeting and one with a question.
+- **Related:** KA-061, KA-065.
+
 ## Tools
 
 ### KA-006 "Find jobs" answered with the owner's own work history
@@ -383,6 +409,11 @@ here; any change that fixes one updates its status in the same commit.
   130 to 139: five `loops_schedule_task` calls with trigger types `once`, `one_time`, `at`,
   `one_off` and `date`, each refused with "bad trigger: unknown trigger type: ...". Msg 140 tells
   the owner the tool failed.
+  Again on 2026-12-21, `C-20261221-4236164342104f21` msg 443 to 448: a daily 8 a.m. task took
+  three calls. `{"type": "cron", "cron": "0 8 * * *"}` was refused with "bad trigger: 'hour'"
+  (a `KeyError` shown as is), then `{"type": "daily"}` with "unknown trigger type: daily". The
+  third call passed, and its extra `"timezone": "America/Toronto"` was stored but never used: the
+  scheduler takes the zone from the profile, and the profile has none.
 - **Root cause:** `server/toolkits/loops/tools.py:14` types `trigger` as a bare `dict`. The allowed
   shapes (`interval` with `minutes` of at least 15, `cron` with `hour`, `minute`, `day_of_week`)
   sit in a Python comment the model never sees. The error from `server/loops/triggers.py:29`
@@ -423,6 +454,37 @@ here; any change that fixes one updates its status in the same commit.
   item count, the first items) or let the model read further parts, like `files_read` does for
   attachments.
 - **Related:** KA-023.
+
+### KA-075 No loops tool lists or explains scheduled tasks, so Ka cannot say what is scheduled
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-21 (review of recent chats)
+- **Evidence:** `C-20261221-51bc558b7f1d6089` msg 450 asks "How many scheduled tasks do i have".
+  msg 451 loads the `loops` toolkit; its only tool is `loops_schedule_task`. msg 453: "I can't
+  see how many scheduled tasks you have right now." Two tasks existed, one made a minute earlier
+  in `C-20261221-4236164342104f21`.
+- **Root cause:** `server/toolkits/loops/` has a tool to create a task and nothing to read them.
+  Listing, pausing and running tasks exist only on the Loops page and in `ka loops`.
+- **Fix idea:** add a read tool `loops_list_tasks` (name, schedule in words, status, mode, last
+  and next run) to the `loops` toolkit; pause and resume can follow as approval tools.
+- **Related:** KA-041, KA-042.
+
+### KA-076 `loops_schedule_task` result hides that the owner approved it, so Ka says "pending approval"
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-21 (review of recent chats)
+- **Evidence:** `C-20261221-4236164342104f21` msg 448: the tool result is "scheduled
+  T-20261221-4cefb73858ad5cdc (shadow mode: its changes wait in Pending)", and the activity log
+  says "Proposed a scheduled task. You approved it." msg 449 still tells the owner the task is
+  scheduled "pending your approval".
+- **Root cause:** the result text in `server/toolkits/loops/tools.py` does not say the owner
+  approved it, while the toolkit instructions say "The owner approves it first", so the model
+  assumes the approval is still to come.
+- **Fix idea:** have the result say it plainly: "The owner approved it. Scheduled T-...: <schedule
+  in words>, shadow mode, so its changes wait in Pending."
+- **Related:** KA-041.
 
 ## Prompt
 
@@ -579,6 +641,23 @@ here; any change that fixes one updates its status in the same commit.
 - **Fix idea:** add a rule to `web.md`: reuse results already in this chat; search again only for
   a new question or when the owner asks to re-check. Add an eval case for a remark after a search.
 - **Related:** KA-007, KA-033.
+
+### KA-077 An ambiguous film title gets one confident answer, the older film, with no mention of the other
+
+- **Status:** open
+- **Severity:** low
+- **Found:** 2026-12-21 (review of recent chats)
+- **Evidence:** `C-20261221-d4669a71811d7569` msg 454 asks "When was maayan released". msg 455
+  searches without a language or year, and msg 457 answers with the 2001 Tamil film. msg 458:
+  "No the malayalam filim"; msg 461 gives the Malayalam *Maayan: Chapter 1*, released 3 December
+  2026. Memory says the owner speaks both Tamil and Malayalam, and the day before they asked
+  about a new Malayalam release (`C-20261220-e0cdc6b04852e16c`).
+- **Root cause:** nothing in the web rules says what to do when a title matches several works:
+  the model took the first search hit and did not mention that others exist.
+- **Fix idea:** a rule in `server/toolkits/core/web.md`: when a title matches several works,
+  answer for the most likely one (a recent release first) and name the others in one line, or
+  ask which one. Add an eval case with a shared film title.
+- **Related:** KA-057.
 
 ## Routing
 
