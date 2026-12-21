@@ -104,6 +104,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-076 | Tools | `loops_schedule_task` result hides that the owner approved it, so Ka says "pending approval" | low | open |
 | KA-077 | Prompt | An ambiguous film title gets one confident answer, the older film, with no mention of the other | low | open |
 | KA-078 | UI | Reply tables on a phone break words mid-word, one or two letters per line | medium | open |
+| KA-079 | Chat | The sidebar chat list does not follow the chat open on the main screen | medium | open |
 
 ## Buckets
 
@@ -1318,6 +1319,25 @@ desktop, and by the review after it.
   can also stay after a newer action on the same row succeeds.
 - **Fix idea:** tick `now` once a minute; reset only settled mutations; clear the row error on
   each new success.
+
+### KA-079 The sidebar chat list does not follow the chat open on the main screen
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-21, owner report from the phone.
+- **Evidence:** owner report: the chats in the side panel are not updated to match the chat
+  opened on the main screen. Not yet reproduced; no conversation id.
+- **Root cause (likely, from the code):** `ui/src/app/Sidebar.tsx:64` reads the list from the
+  `keys.conversations` query, and the only refresh is in `ui/src/features/chat/ChatPage.tsx:202`,
+  on the stream's `done` event. A new chat changes the URL to `/chat/<id>` on the `conversation`
+  event (line 201), so the panel neither lists nor highlights it (`aria-current`, line 93) until
+  the reply finishes, and never if the turn stops or fails. Chats made on another device appear
+  only when the query refetches.
+- **Fix idea:** refresh (or add the row to) `keys.conversations` on the `conversation` event and
+  on `stopped` and `error` as well as `done`; check that the open chat is highlighted when it is
+  opened from a link, the history or another device. Reproduce on the phone first, and add a
+  `Shell` test for a new chat appearing and being highlighted before its reply ends.
+- **Related:** KA-062.
 
 ## Security
 
