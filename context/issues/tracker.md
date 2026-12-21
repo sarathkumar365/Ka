@@ -638,6 +638,8 @@ here; any change that fixes one updates its status in the same commit.
   chat history.
 - **Root cause:** the web rules (`server/toolkits/core/web.md`) say when to search, not when the
   answer is already in the chat; nothing says that a remark or a reaction needs no tool.
+  Again on 2026-12-21, `C-20261221-b767a90111eb8df5` msg 484 read the Koobit ticket page a
+  second time; msg 477 had read it two questions earlier.
 - **Fix idea:** add a rule to `web.md`: reuse results already in this chat; search again only for
   a new question or when the owner asks to re-check. Add an eval case for a remark after a search.
 - **Related:** KA-007, KA-033.
@@ -652,6 +654,8 @@ here; any change that fixes one updates its status in the same commit.
   "No the malayalam filim"; msg 461 gives the Malayalam *Maayan: Chapter 1*, released 3 December
   2026. Memory says the owner speaks both Tamil and Malayalam, and the day before they asked
   about a new Malayalam release (`C-20261220-e0cdc6b04852e16c`).
+  The owner rated msg 461 thumbs down with the note "Intend not correct" (`feedback` row,
+  2026-12-21 09:57).
 - **Root cause:** nothing in the web rules says what to do when a title matches several works:
   the model took the first search hit and did not mention that others exist.
 - **Fix idea:** a rule in `server/toolkits/core/web.md`: when a title matches several works,
