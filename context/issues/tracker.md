@@ -103,6 +103,7 @@ here; any change that fixes one updates its status in the same commit.
 | KA-075 | Tools | No loops tool lists or explains scheduled tasks, so Ka cannot say what is scheduled | medium | open |
 | KA-076 | Tools | `loops_schedule_task` result hides that the owner approved it, so Ka says "pending approval" | low | open |
 | KA-077 | Prompt | An ambiguous film title gets one confident answer, the older film, with no mention of the other | low | open |
+| KA-078 | UI | Reply tables on a phone break words mid-word, one or two letters per line | medium | open |
 
 ## Buckets
 
@@ -1396,3 +1397,25 @@ attacked live, and three reviewers read the code. Fixes are on branch `security-
 - **Fix idea:** use `--r-tile` (or the pill radius) for both; give the checked Checkbox a ring
   colour that contrasts with lapis. Update `context/design/components.html` and retake shots.
 - **Related:** KA-065.
+
+### KA-078 Reply tables on a phone break words mid-word, one or two letters per line
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-21, owner screenshot from the iPhone.
+- **Evidence:** `C-20261221-f618769d8e03d9e2` msg 497, a four-column price table (Store, Size and
+  flavour, Price, Price per kg). On the phone the cells wrap inside words: "Cost / co / Sam / e- /
+  Day", "Pric / e / per / kg", "$41 / .19", "Ab / out / $4 / 3.5 / 2". The table never scrolls
+  sideways, so the narrow columns stay unreadable. Text columns such as "Size and flavour" are
+  right-aligned like numbers.
+- **Root cause:** `ui/src/styles.css:57` gives `.md` `overflow-wrap: anywhere`, which the table
+  cells inherit. With `anywhere`, a cell's smallest width is one character, so the auto table
+  layout in `.md table` (`width: 100%; min-width: 320px`, line 70) squeezes the columns to fit
+  the screen instead of growing and letting `.tablewrap` scroll. Line 72 right-aligns every
+  column after the first, whatever it holds.
+- **Fix idea:** in table cells, set `overflow-wrap: normal` and keep numbers and short values on
+  one line (`white-space: nowrap` for numeric cells); let the table be `width: max-content;
+  min-width: 100%` so `.tablewrap` scrolls sideways on a narrow screen. Right-align only columns
+  whose cells are numbers (the Markdown renderer can mark them). Check on a 375 px viewport and
+  update `context/design/components.html` if the table moves into core.
+- **Related:** KA-064, KA-073.
