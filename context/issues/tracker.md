@@ -105,6 +105,8 @@ here; any change that fixes one updates its status in the same commit.
 | KA-077 | Prompt | An ambiguous film title gets one confident answer, the older film, with no mention of the other | low | open |
 | KA-078 | UI | Reply tables on a phone break words mid-word, one or two letters per line | medium | open |
 | KA-079 | Chat | The sidebar chat list does not follow the chat open on the main screen | medium | open |
+| KA-080 | Context | A scheduled run does not know it is the scheduled run, so it tries to schedule itself and repeats old results | medium | open |
+| KA-081 | Memory | No screen shows what Ka remembers about the owner | medium | open |
 
 ## Buckets
 
@@ -144,6 +146,34 @@ here; any change that fixes one updates its status in the same commit.
   system, plus retrieval for detail.
 - **Fix:** prompt carries core-topic memory plus untopiced entries and a one-line list of other topics; `read_memory` reads the rest. Fix in 055745b.
 - **Related:** KA-002, KA-003, KA-006.
+
+### KA-080 A scheduled run does not know it is the scheduled run, so it tries to schedule itself and repeats old results
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-28, review of the daily job search task `T-20261221-4cefb73858ad5cdc`.
+- **Symptom:** every report opens by saying the daily search could not be set up and nothing is
+  scheduled, although the task is active and that report came from it. The same postings return
+  day after day, and many are senior or staff roles.
+- **Evidence:** `task_runs` 51 to 57 (2026-12-22 to 2026-12-28), all `ok`, 0 changes queued.
+  - `C-20261228-9399b4b3b8c13f54` msg 750 is the brief alone ("Every morning, search ..."). Msg
+    751 loads the `loops` toolkit "to set up a recurring daily task", msg 754 calls
+    `loops_schedule_task`, msg 755 returns "unknown tool: loops_schedule_task", and msg 760 tells
+    the owner nothing is scheduled. All seven answers make the same claim.
+  - One posting is in all seven answers, although the brief asks to avoid repeats. The answers of
+    runs 54 and 56 say Ka cannot track postings between runs.
+- **Root cause:** `server/loops/agent_task.py` `agent_task_body` starts a new chat and passes
+  `task.brief` as if the owner had just typed it. Nothing says that this is a run of a saved
+  task, what its schedule is, that no one is watching, or what earlier runs reported.
+  `HEADLESS_HIDDEN` hides `loops_schedule_task` on purpose, but `load_toolkit` still returns the
+  loops instructions that describe it. The brief states no level, and the prompt's owner section
+  has no level or years of experience either (KA-001).
+- **Fix idea:** give a headless run a short context block: task name, schedule, "this is the
+  scheduled run, already set up; do the work once and report", the last run time, and what recent
+  runs reported (for a search, the links already sent). Leave a toolkit out of a headless run
+  when all its tools are hidden. Put the owner's level in the context. Add an eval case with a
+  brief that starts "Every morning".
+- **Related:** KA-001, KA-074, KA-075, KA-076.
 
 ## Memory
 
@@ -291,7 +321,32 @@ here; any change that fixes one updates its status in the same commit.
   read, not to answer: <transcript>...</transcript>. Reply with the JSON array only."), or ask
   for the array through a tool call or JSON response format so a plain chat reply is impossible.
   Add an eval case with a short greeting and one with a question.
-- **Related:** KA-061, KA-065.
+- **More evidence (2026-12-28):** still happening every night but one. `extraction_log` rows 1 to
+  49 (days 2026-12-20 to 2026-12-27): 32 of 49 replies `unreadable`, 8 of 25 chats given up after
+  three tries, 0 facts found. Rows 47 to 49 are three failed tries on one chat. Some of these
+  chats hold nothing lasting, so 0 is not all loss, but the owner sees no sign of learning. No
+  extracted fact is in the account's `pending` table: its memory cards all come from the
+  onboarding import.
+- **Also:** the chats of scheduled runs are read too. Their only `user` message is the saved
+  brief, not something the owner typed that day, so each one costs up to three model calls a
+  night for nothing (`C-20261227-aaa0e9a7c228c6b4`). Skip chats that a loop started.
+- **Related:** KA-061, KA-067, KA-080, KA-081.
+
+### KA-081 No screen shows what Ka remembers about the owner
+
+- **Status:** open
+- **Severity:** medium
+- **Found:** 2026-12-28, owner feedback: "I don't know what it knows about me".
+- **Evidence:** memory lives in the data repo (`users/<account>/memory/*.yaml`, 17 active
+  entries). `server/api/` has no route that lists it, and `ui/src/features/` has no memory page.
+  Pending shows a memory only until it is approved; after that the owner can only ask in chat
+  or open the file. 14 of the 17 entries are still marked "(imported, unverified)".
+- **Root cause:** memory was built for the prompt and the approval queue, with no read view for
+  the owner.
+- **Fix idea:** a Memory page: entries grouped by topic with type, source and date; edit, delete
+  and "confirm" for imported ones; and the last extraction result ("read 2 chats, 0 new facts" or
+  "failed"), so no news and a failure look different.
+- **Related:** KA-028, KA-061, KA-074.
 
 ## Tools
 
