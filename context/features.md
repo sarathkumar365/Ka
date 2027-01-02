@@ -18,7 +18,7 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 | F-007 | Reasoning with tools, kept across the tool loop | done | 1 |
 | F-008 | The thinking shown live while the model works | parked | 3 |
 | F-009 | Streaming replies: text appears as the model writes it (fixes KA-064 at the root) | in-progress | 1 |
-| F-010 | Background tasks: give Ka a goal, walk away, and it works for hours until done (long-horizon autonomy) | needs-design | 2, after the memory redesign |
+| F-010 | Autonomous Ka: full capability, given a goal it works on its own until done (long-horizon autonomy) | needs-design | 2, after the memory redesign |
 
 ---
 
@@ -241,11 +241,16 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 
 - F-008 (thinking shown live) can reuse the same stream for reasoning summaries.
 
-### F-010 Background tasks: give Ka a goal, walk away, and it works until done
+### F-010 Autonomous Ka: full capability, given a goal it works on its own until done
 
 - **Status:** needs-design. A large feature, not a task: it is built in milestones, each usable on its
   own. Owner decision 2027-01-02: build it after the memory redesign, because a long task needs
   reliable memory to stay on track.
+- **What this is (owner, 2027-01-02):** not a "background task" feature. The aim is a fully capable,
+  autonomous Ka: it can use everything a person at a computer can (files, code, a browser, the
+  owner's apps and the machine itself, all inside set limits), decides its own steps toward a goal,
+  and keeps going without the owner until the goal is met. Running unattended is one part of that,
+  not the point of it.
 - **End goal:** the owner gives Ka a goal in plain words from the phone ("find ten AI engineering
   roles in Toronto that match my experience, draft a tailored resume for the best three, and tell me
   when they are ready"), closes the app, and comes back to a finished result. Ka plans the work,
@@ -267,7 +272,7 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
   results.
 - **Few hands**: no code execution (F-004), no browser, no file output such as a PDF resume.
 
-#### What it needs (industry pattern: durable agent runs)
+#### What it needs (industry patterns: durable agent runs, computer use, long-horizon planning)
 
 1. **Task runs as durable jobs.** A task is a database row (goal, status, plan, budget, owner), run by
    a worker outside the request, so it keeps going when the app is closed and resumes after a
@@ -287,9 +292,11 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 6. **Long-run context management.** Clear old tool results and keep a running summary plus the plan,
    so hour-long runs stay inside the context window and the cache stays warm; notes and results are
    saved to files or memory, never lost (the Manus "restorable compression" rule).
-7. **Hands.** Sandboxed code execution (F-004), a browser for pages that need clicking, and file
-   output into one folder (PDF or Word from a template), each behind the existing safe or risky
-   labels.
+7. **Full capability (the hands).** Sandboxed code execution (F-004); a browser it drives for pages
+   that need clicking and forms; file output into one folder (PDF or Word from a template); acting on
+   the host machine inside one allowed folder (download, organise, convert files); and the owner's
+   connected apps. Each is a tool with the existing safe or risky labels, so new power never skips
+   approval.
 8. **Safety for unattended work.** The same taint rules as chat (outside text blocks risky and memory
    tools), no money movement or sending messages without approval, a kill switch, and a full
    activity log and trace of every step.
@@ -303,7 +310,8 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 2. **Approvals and push**: waiting-for-approval state without a thread, web push notifications,
    progress on request.
 3. **Long runs**: context clearing and running summary; evals on multi-hour tasks.
-4. **Hands**: file output (resume PDF), code execution, then a browser.
+4. **Full capability**: file output (resume PDF), code execution, acting on the host machine in one
+   folder, then a browser, then connected apps.
 
 #### Done when
 
