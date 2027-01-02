@@ -18,6 +18,7 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 | F-007 | Reasoning with tools, kept across the tool loop | done | 1 |
 | F-008 | The thinking shown live while the model works | parked | 3 |
 | F-009 | Streaming replies: text appears as the model writes it (fixes KA-064 at the root) | in-progress | 1 |
+| F-010 | Background tasks: give Ka a goal, walk away, and it works for hours until done (long-horizon autonomy) | needs-design | 2, after the memory redesign |
 
 ---
 
@@ -239,3 +240,80 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 #### Later, not in this feature
 
 - F-008 (thinking shown live) can reuse the same stream for reasoning summaries.
+
+### F-010 Background tasks: give Ka a goal, walk away, and it works until done
+
+- **Status:** needs-design. A large feature, not a task: it is built in milestones, each usable on its
+  own. Owner decision 2027-01-02: build it after the memory redesign, because a long task needs
+  reliable memory to stay on track.
+- **End goal:** the owner gives Ka a goal in plain words from the phone ("find ten AI engineering
+  roles in Toronto that match my experience, draft a tailored resume for the best three, and tell me
+  when they are ready"), closes the app, and comes back to a finished result. Ka plans the work,
+  works for minutes or hours across many steps, survives a restart, asks only when it must (an
+  approval, a real ambiguity), reports progress on demand, and ends with a clear summary of what it
+  did, what it produced, and what it could not do. Nothing risky happens without the owner's yes.
+
+#### Why today's Ka cannot do this
+
+- **A chat turn lives only while the browser is connected**, and the loop stops after `MAX_STEPS`
+  (8) tool steps (`server/agent/core/loop.py`). Closing the app ends the work.
+- **Loops run without the owner, but only on a fixed brief and tight limits** (`RunLimits`:
+  300 seconds, 20 model calls, 30 tool calls, $0.50 in `server/loops/tasks.py`); they are scheduled
+  jobs, not goals started from chat.
+- **No saved plan or progress**: nothing records "step 4 of 9 done", so a crash or restart loses the
+  work.
+- **No way to reach the owner** except a pending card they have to go and look for (no push).
+- **Context grows without limit** over a long run; there is no clearing or summarising of old tool
+  results.
+- **Few hands**: no code execution (F-004), no browser, no file output such as a PDF resume.
+
+#### What it needs (industry pattern: durable agent runs)
+
+1. **Task runs as durable jobs.** A task is a database row (goal, status, plan, budget, owner), run by
+   a worker outside the request, so it keeps going when the app is closed and resumes after a
+   restart from its last saved step. Start, pause, resume and cancel from chat and from a Tasks page.
+2. **Plan and progress, saved.** Ka writes a plan as a checklist, updates it as it works, and saves
+   each step's outcome, so progress is visible and a resumed run knows where it was. The plan is
+   re-read and revised when a step fails or new facts arrive.
+3. **Budgets instead of a fixed step cap.** Per task: time, model calls, tool calls and cost, set when
+   the task starts (with sensible defaults), checked every step, with a warning near the limit and a
+   clean stop that reports what was done.
+4. **Approvals that wait without holding a thread.** A risky step becomes a card; the run is saved as
+   "waiting for approval" and resumes when the owner answers (the paused-turn design discussed for
+   many users, see chat flow "Why this way").
+5. **Reaching the owner.** Push notification (web push for the home-screen app) when a task finishes,
+   fails, or needs an approval or an answer. A short progress summary on request ("how is the job
+   search going?").
+6. **Long-run context management.** Clear old tool results and keep a running summary plus the plan,
+   so hour-long runs stay inside the context window and the cache stays warm; notes and results are
+   saved to files or memory, never lost (the Manus "restorable compression" rule).
+7. **Hands.** Sandboxed code execution (F-004), a browser for pages that need clicking, and file
+   output into one folder (PDF or Word from a template), each behind the existing safe or risky
+   labels.
+8. **Safety for unattended work.** The same taint rules as chat (outside text blocks risky and memory
+   tools), no money movement or sending messages without approval, a kill switch, and a full
+   activity log and trace of every step.
+9. **Honest ending.** A final report: result, files produced, steps taken, cost, and anything skipped
+   or failed, with links.
+
+#### Milestones
+
+1. **Run a chat goal in the background**: durable task row, worker, saved plan and progress, budgets,
+   Tasks page, resume after restart. No new tools.
+2. **Approvals and push**: waiting-for-approval state without a thread, web push notifications,
+   progress on request.
+3. **Long runs**: context clearing and running summary; evals on multi-hour tasks.
+4. **Hands**: file output (resume PDF), code execution, then a browser.
+
+#### Done when
+
+- The end-goal job-search task above runs start to finish with the app closed, survives a server
+  restart midway, asks for approval before anything risky, sends a push when done, and its final
+  report matches what actually happened.
+- Evals cover: a task resumed after a restart, a task stopped by its budget, a task that needs an
+  approval, and a task where a step fails and the plan is revised. Each runs several times.
+
+#### Depends on
+
+- The memory redesign (in design), F-004 code execution, and the job-search workflow as the first
+  real task.
