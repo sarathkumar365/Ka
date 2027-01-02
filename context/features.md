@@ -19,6 +19,7 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 | F-008 | The thinking shown live while the model works | parked | 3 |
 | F-009 | Streaming replies: text appears as the model writes it (fixes KA-064 at the root) | in-progress | 1 |
 | F-010 | Autonomous Ka: full capability, given a goal it works on its own until done (long-horizon autonomy) | needs-design | 2, after the memory redesign |
+| F-011 | Memory redesign: small pinned core in the prompt, everything else found by hybrid search in Postgres | needs-design | 1 |
 
 ---
 
@@ -325,3 +326,68 @@ and adds the commit. Each one goes behind a flag in `config.yaml`, default off, 
 
 - The memory redesign (in design), F-004 code execution, and the job-search workflow as the first
   real task.
+
+### F-011 Memory redesign
+
+- **Status:** needs-design. Decisions below were made with the owner on 2027-01-02; the detailed
+  design (tables, evals) is still to do. Build before F-010.
+- **Fixes:** KA-028 (imported rules on every reply), KA-025 (memory taken for a guardrail), KA-023
+  (guessed topic names), KA-081 (no Memory page), and the performance limits found in the code
+  (the whole data repo re-read on every access, a full repo copy and git commit on every save, one git
+  lock for all accounts, a prompt that grows without a cap). KA-074 (extraction prompt) rides along.
+
+#### Root cause (first principles)
+
+Ka treats all memory as one pile: facts about the owner, preferences for how Ka talks, and Ka's own
+rules are stored, loaded and found the same way, and found only by exact topic name.
+
+#### Decided
+
+1. **Two fixed layers in the system prompt, ordered for the provider's cache** (stable first, changing
+   last): app rules and guardrails (same for every user, rarely change), then the user's own
+   preferences, then a few pinned basics (name, role, location, current focus), then the date and
+   anything for this chat, then the conversation. Guardrails and memory live in separate sections.
+2. **Everything else is not in the prompt.** It is found when needed by one memory search tool, using
+   keyword search plus vector search (hybrid), top few current results with dates, with a minimum
+   score tuned by evals. The prompt tells Ka to search before saying it does not know something about
+   the owner. No separate tool per memory type (rejected as over-engineering).
+3. **Storage moves to Postgres.** One memory table: each row has the text, the user id, a type (fact,
+   preference, rule), a scope (default everywhere; e.g. voice, work, a toolkit), pinned or not, the
+   date it became true, and its embedding. Old facts are marked replaced, never deleted (kept as today).
+4. **One database:** SQLite is replaced by Postgres for everything, not run beside it.
+5. **Writing:** before saving, search the user's similar memories; a small model decides add, replace
+   or skip. Replaced rows keep their date. Runs in the background so chat never waits. Per-user, so it
+   scales to many users (one cheap call per save, not per message).
+6. **Kept as today:** pinned core topics, `replaced_by` history, approval for inferred memories,
+   safety blocks after outside text.
+7. **Imported memories** (from other assistants) are searchable but never pinned automatically.
+8. **The owner's current 17 memories are not copied over;** the owner will go through a new onboarding
+   to fill the table and test onboarding.
+
+#### Task order
+
+0. Memory evals from the owner's own chats (recall of the right memory, updates, not-found), run
+   several times, to measure before and after.
+1. Move all of SQLite to Postgres, nothing else changing; everything still passes.
+2. Build the memory table with keyword search, then add vector search; new onboarding fills it.
+3. Writing step: similar-memory check, then add, replace or skip.
+4. Reading step: the search tool, top results, minimum score, the "search before saying you don't
+   know" rule, and the new prompt order.
+5. Memory page: see, edit and delete memories (KA-081).
+6. Rerun the evals and compare.
+
+#### Open
+
+- Detailed table design and the eval set.
+- Which embedding model, and whether embeddings run locally.
+
+#### Research behind it (2027-01-02)
+
+Letta (small capped always-on block plus searchable archive, Postgres and pgvector), Mem0 (extract
+then add, update, delete; later ADD-only with ranking at read time), Zep and Graphiti (facts with
+dates), ChatGPT (saved memories plus a changing chat-history summary), Claude's file memory tool,
+Meta Muse and OpenClaw (small index file loaded, the rest searched; OpenClaw keeps imports searchable
+but never auto-loaded), Manus (file system as memory, stable prompt start for the cache), Anthropic's
+memory research (small memory beat large stale memory; offline "dreaming" cleanup), and a Redis
+practitioner test (ranked facts with ids fixed stale answers; raw transcripts remain the ground truth;
+automatic cleanup deleted real records).
